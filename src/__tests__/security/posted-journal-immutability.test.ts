@@ -52,9 +52,15 @@ describe("Posted Journal Immutability — DB Invariants", () => {
       (l.credit_amount > 0 && l.debit_amount === 0) ||
       (l.debit_amount === 0 && l.credit_amount === 0);
 
-    expect(isValidLine({ account_id: "x", debit_amount: 10, credit_amount: 0 })).toBe(true);
-    expect(isValidLine({ account_id: "x", debit_amount: 0, credit_amount: 10 })).toBe(true);
-    expect(isValidLine({ account_id: "x", debit_amount: 10, credit_amount: 10 })).toBe(false);
+    expect(
+      isValidLine({ account_id: "x", debit_amount: 10, credit_amount: 0 }),
+    ).toBe(true);
+    expect(
+      isValidLine({ account_id: "x", debit_amount: 0, credit_amount: 10 }),
+    ).toBe(true);
+    expect(
+      isValidLine({ account_id: "x", debit_amount: 10, credit_amount: 10 }),
+    ).toBe(false);
   });
 
   it("financial precision: two-decimal rounding standard", () => {

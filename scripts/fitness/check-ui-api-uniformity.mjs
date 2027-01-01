@@ -21,11 +21,19 @@ function walk(dir, acc = []) {
       const full = join(dir, name);
       const s = statSync(full);
       if (s.isDirectory()) {
-        if (name === "__tests__" || name === "__demo__" || name === "__fixtures__" || name === "_internal") continue;
+        if (
+          name === "__tests__" ||
+          name === "__demo__" ||
+          name === "__fixtures__" ||
+          name === "_internal"
+        )
+          continue;
         walk(full, acc);
       } else if (EXTS.has(extname(name))) acc.push(full);
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   return acc;
 }
 
@@ -41,7 +49,8 @@ for (const layer of LAYERS) {
     const acceptsClassName = /className\s*[?:]/.test(src);
 
     const issues = [];
-    if (isForwardRef && !hasDisplayName) issues.push("missing displayName on forwardRef");
+    if (isForwardRef && !hasDisplayName)
+      issues.push("missing displayName on forwardRef");
     if (!hasCanonicalTag) issues.push("missing @canonicalState JSDoc tag");
     if (hasAny) issues.push("`any` in exported types");
     if (!acceptsClassName) issues.push("does not accept `className` prop");
@@ -50,7 +59,10 @@ for (const layer of LAYERS) {
 }
 
 const mode = ENFORCING ? "ENFORCING" : "WARN";
-console.log(`[check-ui-api-uniformity] ${mode} — ${violations.length} components with issues`);
-for (const v of violations.slice(0, 40)) console.log(`  ${v.file}: ${v.issues.join(", ")}`);
+console.log(
+  `[check-ui-api-uniformity] ${mode} — ${violations.length} components with issues`,
+);
+for (const v of violations.slice(0, 40))
+  console.log(`  ${v.file}: ${v.issues.join(", ")}`);
 if (violations.length > 40) console.log(`  … (${violations.length - 40} more)`);
 process.exit(ENFORCING && violations.length ? 1 : 0);

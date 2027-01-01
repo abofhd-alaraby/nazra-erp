@@ -16,9 +16,9 @@ import {
   Loader2,
 } from "@/ui/icons";
 import type { Database } from "@/integrations/supabase/types";
-import { SURFACE_TONE_CLASS } from '@/ui/composites';
+import { SURFACE_TONE_CLASS } from "@/ui/composites";
 
-type Supplier = Database['public']['Tables']['suppliers']['Row'] & {
+type Supplier = Database["public"]["Tables"]["suppliers"]["Row"] & {
   supplier_type?: string | null;
   category?: string | null;
   bank_name?: string | null;
@@ -38,18 +38,18 @@ interface SupplierProfileHeaderProps {
 }
 
 const supplierTypeLabels: Record<string, string> = {
-  local: 'محلي',
-  international: 'دولي',
+  local: "محلي",
+  international: "دولي",
 };
 
 const categoryLabels: Record<string, string> = {
-  raw_materials: 'مواد خام',
-  spare_parts: 'قطع غيار',
-  services: 'خدمات',
-  equipment: 'معدات',
-  packaging: 'تغليف',
-  logistics: 'خدمات لوجستية',
-  other: 'أخرى',
+  raw_materials: "مواد خام",
+  spare_parts: "قطع غيار",
+  services: "خدمات",
+  equipment: "معدات",
+  packaging: "تغليف",
+  logistics: "خدمات لوجستية",
+  other: "أخرى",
 };
 
 const SupplierProfileHeader = ({
@@ -61,9 +61,9 @@ const SupplierProfileHeader = ({
   isPrintingStatement = false,
 }: SupplierProfileHeaderProps) => {
   const initials = supplier.name
-    .split(' ')
+    .split(" ")
     .map((n) => n[0])
-    .join('')
+    .join("")
     .slice(0, 2)
     .toUpperCase();
 
@@ -73,7 +73,7 @@ const SupplierProfileHeader = ({
         {/* Avatar and Basic Info */}
         <div className="flex items-start gap-4">
           <Avatar className="h-24 w-24 border-4 border-background shadow-lg">
-            <AvatarImage src={supplier.image_url || ''} alt={supplier.name} />
+            <AvatarImage src={supplier.image_url || ""} alt={supplier.name} />
             <AvatarFallback className="text-2xl font-bold bg-primary text-primary-foreground">
               {initials}
             </AvatarFallback>
@@ -81,14 +81,22 @@ const SupplierProfileHeader = ({
 
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-3 flex-wrap">
-              <h1 className="text-2xl font-bold text-foreground">{supplier.name}</h1>
+              <h1 className="text-2xl font-bold text-foreground">
+                {supplier.name}
+              </h1>
               {supplier.is_active ? (
-                <Badge variant="default" className={`bg-success/10 border-success/20 ${SURFACE_TONE_CLASS.success.text}`}>
+                <Badge
+                  variant="default"
+                  className={`bg-success/10 border-success/20 ${SURFACE_TONE_CLASS.success.text}`}
+                >
                   <CheckCircle className="h-3 w-3 ms-1" />
                   نشط
                 </Badge>
               ) : (
-                <Badge variant="secondary" className={`bg-muted border-border ${SURFACE_TONE_CLASS.neutral.text}`}>
+                <Badge
+                  variant="secondary"
+                  className={`bg-muted border-border ${SURFACE_TONE_CLASS.neutral.text}`}
+                >
                   <XCircle className="h-3 w-3 ms-1" />
                   غير نشط
                 </Badge>
@@ -100,7 +108,8 @@ const SupplierProfileHeader = ({
               {supplier.supplier_type && (
                 <Badge variant="outline" className="bg-background">
                   <Building2 className="h-3 w-3 ms-1" />
-                  {supplierTypeLabels[supplier.supplier_type] || supplier.supplier_type}
+                  {supplierTypeLabels[supplier.supplier_type] ||
+                    supplier.supplier_type}
                 </Badge>
               )}
               {supplier.category && (
@@ -109,8 +118,12 @@ const SupplierProfileHeader = ({
                 </Badge>
               )}
               {supplier.rating && supplier.rating > 0 && (
-                <Badge variant="outline" className={`bg-warning/10 border-warning/20 ${SURFACE_TONE_CLASS.warning.text}`}>
-                  {'★'.repeat(supplier.rating)}{'☆'.repeat(5 - supplier.rating)}
+                <Badge
+                  variant="outline"
+                  className={`bg-warning/10 border-warning/20 ${SURFACE_TONE_CLASS.warning.text}`}
+                >
+                  {"★".repeat(supplier.rating)}
+                  {"☆".repeat(5 - supplier.rating)}
                 </Badge>
               )}
             </div>
@@ -124,19 +137,30 @@ const SupplierProfileHeader = ({
                 </span>
               )}
               {supplier.phone && (
-                <a href={`tel:${supplier.phone}`} className="flex items-center gap-1 hover:text-primary transition-colors">
+                <a
+                  href={`tel:${supplier.phone}`}
+                  className="flex items-center gap-1 hover:text-primary transition-colors"
+                >
                   <Phone className="h-4 w-4" />
                   {supplier.phone}
                 </a>
               )}
               {supplier.email && (
-                <a href={`mailto:${supplier.email}`} className="flex items-center gap-1 hover:text-primary transition-colors">
+                <a
+                  href={`mailto:${supplier.email}`}
+                  className="flex items-center gap-1 hover:text-primary transition-colors"
+                >
                   <Mail className="h-4 w-4" />
                   {supplier.email}
                 </a>
               )}
               {supplier.website && (
-                <a href={supplier.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-primary transition-colors">
+                <a
+                  href={supplier.website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1 hover:text-primary transition-colors"
+                >
                   <Globe className="h-4 w-4" />
                   الموقع الإلكتروني
                 </a>
@@ -144,7 +168,9 @@ const SupplierProfileHeader = ({
               {(supplier.governorate || supplier.city) && (
                 <span className="flex items-center gap-1">
                   <MapPin className="h-4 w-4" />
-                  {[supplier.governorate, supplier.city].filter(Boolean).join(' - ')}
+                  {[supplier.governorate, supplier.city]
+                    .filter(Boolean)
+                    .join(" - ")}
                 </span>
               )}
               {!supplier.governorate && supplier.address && (
@@ -163,11 +189,22 @@ const SupplierProfileHeader = ({
             <ShoppingCart className="h-4 w-4" />
             أمر شراء
           </Button>
-          <Button onClick={onRecordPayment} variant="outline" size="sm" className="gap-2">
+          <Button
+            onClick={onRecordPayment}
+            variant="outline"
+            size="sm"
+            className="gap-2"
+          >
             <CreditCard className="h-4 w-4" />
             تسجيل دفعة
           </Button>
-          <Button onClick={onPrintStatement} variant="outline" size="sm" className="gap-2" disabled={isPrintingStatement}>
+          <Button
+            onClick={onPrintStatement}
+            variant="outline"
+            size="sm"
+            className="gap-2"
+            disabled={isPrintingStatement}
+          >
             {isPrintingStatement ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (

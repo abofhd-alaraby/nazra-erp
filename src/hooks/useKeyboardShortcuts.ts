@@ -1,6 +1,6 @@
-import { useEffect, useCallback, useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
-import { useCustomShortcuts, ShortcutDefinition } from './useCustomShortcuts';
+import { useEffect, useCallback, useState } from "react";
+import { useNavigate } from "@/lib/router-compat";
+import { useCustomShortcuts, ShortcutDefinition } from "./useCustomShortcuts";
 
 interface ShortcutAction {
   key: string;
@@ -13,7 +13,8 @@ interface ShortcutAction {
 
 export function useKeyboardShortcuts(customActions?: ShortcutAction[]) {
   const navigate = useNavigate();
-  const { shortcuts, findShortcutByKey, getShortcutLabel } = useCustomShortcuts();
+  const { shortcuts, findShortcutByKey, getShortcutLabel } =
+    useCustomShortcuts();
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
 
   const handleKeyDown = useCallback(
@@ -57,49 +58,49 @@ export function useKeyboardShortcuts(customActions?: ShortcutAction[]) {
       }
 
       // Escape: Go back or close modals
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         // This will be handled by individual modals
         return;
       }
     },
-    [customActions, findShortcutByKey]
+    [customActions, findShortcutByKey],
   );
 
   const handleShortcutAction = (shortcut: ShortcutDefinition) => {
     switch (shortcut.action) {
-      case 'show-shortcuts':
+      case "show-shortcuts":
         setShowShortcutsModal(true);
         break;
-      case 'new-item':
+      case "new-item":
         // Dispatch custom event for page-specific handling
-        window.dispatchEvent(new CustomEvent('keyboard-new-item'));
+        window.dispatchEvent(new CustomEvent("keyboard-new-item"));
         break;
-      case 'save':
-        window.dispatchEvent(new CustomEvent('keyboard-save'));
+      case "save":
+        window.dispatchEvent(new CustomEvent("keyboard-save"));
         break;
-      case 'print':
+      case "print":
         window.print();
         break;
-      case 'export':
-        window.dispatchEvent(new CustomEvent('keyboard-export'));
+      case "export":
+        window.dispatchEvent(new CustomEvent("keyboard-export"));
         break;
       default:
         // Navigation paths
-        if (shortcut.action.startsWith('/')) {
+        if (shortcut.action.startsWith("/")) {
           navigate(shortcut.action);
         }
     }
   };
 
   useEffect(() => {
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleKeyDown]);
 
   // Get displayable shortcuts list
   const displayableShortcuts = shortcuts
-    .filter(s => s.enabled)
-    .map(s => ({
+    .filter((s) => s.enabled)
+    .map((s) => ({
       key: getShortcutLabel(s),
       description: s.description,
     }));
@@ -107,8 +108,8 @@ export function useKeyboardShortcuts(customActions?: ShortcutAction[]) {
   // Add custom actions to display list
   const allShortcuts = [
     ...displayableShortcuts,
-    ...(customActions || []).map(a => ({
-      key: `${a.ctrlKey ? 'Ctrl+' : ''}${a.altKey ? 'Alt+' : ''}${a.shiftKey ? 'Shift+' : ''}${a.key.toUpperCase()}`,
+    ...(customActions || []).map((a) => ({
+      key: `${a.ctrlKey ? "Ctrl+" : ""}${a.altKey ? "Alt+" : ""}${a.shiftKey ? "Shift+" : ""}${a.key.toUpperCase()}`,
       description: a.description,
     })),
   ];

@@ -1,40 +1,45 @@
-import { useState } from 'react';
-import { RestoreBackupDialog } from '@/components/admin/RestoreBackupDialog';
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Badge } from '@/components/ui/badge';
-import { 
-  Database, 
-  Download, 
-  FileSpreadsheet, 
-  FileJson, 
-  Loader2, 
+import { useState } from "react";
+import { RestoreBackupDialog } from "@/components/admin/RestoreBackupDialog";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import {
+  Database,
+  Download,
+  FileSpreadsheet,
+  FileJson,
+  Loader2,
   Table as TableIcon,
   Upload,
   FileText,
   AlertTriangle,
   CheckCircle2,
   Clock,
-  HardDrive
-} from '@/ui/icons';
-import { toast } from 'sonner';
-import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
+  HardDrive,
+} from "@/ui/icons";
+import { toast } from "sonner";
+import { format } from "date-fns";
+import { ar } from "date-fns/locale";
 import {
   exportBackupToExcel,
   exportBackupToJson,
   exportBackupToCsv,
   exportBackupToSql,
-} from '@/lib/services/backupExportService';
-import { formatNumber } from '@/lib/format';
-
+} from "@/lib/services/backupExportService";
+import { formatNumber } from "@/lib/format";
 
 interface TableInfo {
   name: string;
@@ -44,51 +49,53 @@ interface TableInfo {
 
 const BackupPage = () => {
   const [selectedTables, setSelectedTables] = useState<string[]>([]);
-  const [exportFormat, setExportFormat] = useState<'excel' | 'json' | 'csv' | 'sql'>('excel');
+  const [exportFormat, setExportFormat] = useState<
+    "excel" | "json" | "csv" | "sql"
+  >("excel");
   const [isExporting, setIsExporting] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
 
   const tables: { name: string; label: string }[] = [
-    { name: 'customers', label: 'العملاء' },
-    { name: 'customer_addresses', label: 'عناوين العملاء' },
-    { name: 'customer_categories', label: 'تصنيفات العملاء' },
-    { name: 'suppliers', label: 'الموردين' },
-    { name: 'products', label: 'المنتجات' },
-    { name: 'product_categories', label: 'تصنيفات المنتجات' },
-    { name: 'product_variants', label: 'متغيرات المنتجات' },
-    { name: 'product_stock', label: 'المخزون' },
-    { name: 'warehouses', label: 'المخازن' },
-    { name: 'quotations', label: 'عروض الأسعار' },
-    { name: 'quotation_items', label: 'بنود عروض الأسعار' },
-    { name: 'sales_orders', label: 'أوامر البيع' },
-    { name: 'sales_order_items', label: 'بنود أوامر البيع' },
-    { name: 'invoices', label: 'الفواتير' },
-    { name: 'invoice_items', label: 'بنود الفواتير' },
-    { name: 'payments', label: 'المدفوعات' },
-    { name: 'purchase_orders', label: 'أوامر الشراء' },
-    { name: 'purchase_order_items', label: 'بنود أوامر الشراء' },
-    { name: 'supplier_payments', label: 'مدفوعات الموردين' },
-    { name: 'stock_movements', label: 'حركات المخزون' },
-    { name: 'employees', label: 'الموظفين' },
-    { name: 'tasks', label: 'المهام' },
+    { name: "customers", label: "العملاء" },
+    { name: "customer_addresses", label: "عناوين العملاء" },
+    { name: "customer_categories", label: "تصنيفات العملاء" },
+    { name: "suppliers", label: "الموردين" },
+    { name: "products", label: "المنتجات" },
+    { name: "product_categories", label: "تصنيفات المنتجات" },
+    { name: "product_variants", label: "متغيرات المنتجات" },
+    { name: "product_stock", label: "المخزون" },
+    { name: "warehouses", label: "المخازن" },
+    { name: "quotations", label: "عروض الأسعار" },
+    { name: "quotation_items", label: "بنود عروض الأسعار" },
+    { name: "sales_orders", label: "أوامر البيع" },
+    { name: "sales_order_items", label: "بنود أوامر البيع" },
+    { name: "invoices", label: "الفواتير" },
+    { name: "invoice_items", label: "بنود الفواتير" },
+    { name: "payments", label: "المدفوعات" },
+    { name: "purchase_orders", label: "أوامر الشراء" },
+    { name: "purchase_order_items", label: "بنود أوامر الشراء" },
+    { name: "supplier_payments", label: "مدفوعات الموردين" },
+    { name: "stock_movements", label: "حركات المخزون" },
+    { name: "employees", label: "الموظفين" },
+    { name: "tasks", label: "المهام" },
   ];
 
   // Fetch table counts
   const { data: tableCounts = {}, isLoading } = useQuery({
-    queryKey: ['table-counts'],
+    queryKey: ["table-counts"],
     queryFn: async () => {
       const counts: Record<string, number> = {};
-      
+
       for (const table of tables) {
         const { count, error } = await supabase
           .from(table.name as never)
-          .select('*', { count: 'exact', head: true });
-        
+          .select("*", { count: "exact", head: true });
+
         if (!error) {
           counts[table.name] = count || 0;
         }
       }
-      
+
       return counts;
     },
   });
@@ -111,7 +118,7 @@ const BackupPage = () => {
 
   const handleExport = async () => {
     if (selectedTables.length === 0) {
-      toast.error('يرجى اختيار جدول واحد على الأقل');
+      toast.error("يرجى اختيار جدول واحد على الأقل");
       return;
     }
 
@@ -122,7 +129,7 @@ const BackupPage = () => {
       for (const tableName of selectedTables) {
         const { data, error } = await supabase
           .from(tableName as never)
-          .select('*');
+          .select("*");
 
         if (error) {
           if (import.meta.env.DEV) {
@@ -135,43 +142,60 @@ const BackupPage = () => {
       }
 
       switch (exportFormat) {
-        case 'excel':
+        case "excel":
           await exportBackupToExcel(allData, tables);
           break;
-        case 'json':
+        case "json":
           exportBackupToJson(allData);
           break;
-        case 'csv':
+        case "csv":
           exportBackupToCsv(allData, tables);
           break;
-        case 'sql':
+        case "sql":
           exportBackupToSql(allData);
           break;
       }
 
-      toast.success('تم تصدير النسخة الاحتياطية بنجاح');
+      toast.success("تم تصدير النسخة الاحتياطية بنجاح");
     } catch (error) {
       if (import.meta.env.DEV) {
-        console.error('Export error:', error);
+        console.error("Export error:", error);
       }
-      toast.error('حدث خطأ أثناء التصدير');
+      toast.error("حدث خطأ أثناء التصدير");
     } finally {
       setIsExporting(false);
     }
   };
 
-
-  const totalRecords = Object.values(tableCounts).reduce((sum, count) => sum + count, 0);
+  const totalRecords = Object.values(tableCounts).reduce(
+    (sum, count) => sum + count,
+    0,
+  );
   const selectedRecords = selectedTables.reduce(
     (sum, table) => sum + (tableCounts[table] || 0),
-    0
+    0,
   );
 
   const formatOptions = [
-    { id: 'excel', label: 'Excel', icon: FileSpreadsheet, description: 'ملف Excel بأوراق متعددة' },
-    { id: 'json', label: 'JSON', icon: FileJson, description: 'ملف JSON منظم' },
-    { id: 'csv', label: 'CSV', icon: FileText, description: 'ملف CSV مع جميع الجداول' },
-    { id: 'sql', label: 'SQL', icon: Database, description: 'أوامر SQL للاستيراد' },
+    {
+      id: "excel",
+      label: "Excel",
+      icon: FileSpreadsheet,
+      description: "ملف Excel بأوراق متعددة",
+    },
+    { id: "json", label: "JSON", icon: FileJson, description: "ملف JSON منظم" },
+    {
+      id: "csv",
+      label: "CSV",
+      icon: FileText,
+      description: "ملف CSV مع جميع الجداول",
+    },
+    {
+      id: "sql",
+      label: "SQL",
+      icon: Database,
+      description: "أوامر SQL للاستيراد",
+    },
   ];
 
   return (
@@ -219,11 +243,15 @@ const BackupPage = () => {
                 </div>
                 <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
                   <span className="text-sm">إجمالي السجلات</span>
-                  <span className="font-bold">{formatNumber(totalRecords)}</span>
+                  <span className="font-bold">
+                    {formatNumber(totalRecords)}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between p-3 bg-primary/10 rounded-lg">
                   <span className="text-sm">السجلات المحددة</span>
-                  <span className="font-bold text-primary">{formatNumber(selectedRecords)}</span>
+                  <span className="font-bold text-primary">
+                    {formatNumber(selectedRecords)}
+                  </span>
                 </div>
               </CardContent>
             </Card>
@@ -234,7 +262,9 @@ const BackupPage = () => {
                 <div className="flex items-center justify-between">
                   <div>
                     <CardTitle>اختر الجداول</CardTitle>
-                    <CardDescription>حدد الجداول التي تريد تصديرها</CardDescription>
+                    <CardDescription>
+                      حدد الجداول التي تريد تصديرها
+                    </CardDescription>
                   </div>
                   <div className="flex gap-2">
                     <Button variant="outline" size="sm" onClick={selectAll}>
@@ -261,8 +291,8 @@ const BackupPage = () => {
                           key={table.name}
                           className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-colors ${
                             selectedTables.includes(table.name)
-                              ? 'border-primary bg-primary/5'
-                              : 'hover:bg-muted/50'
+                              ? "border-primary bg-primary/5"
+                              : "hover:bg-muted/50"
                           }`}
                           onClick={() => toggleTable(table.name)}
                         >
@@ -277,7 +307,7 @@ const BackupPage = () => {
                             </div>
                           </div>
                           <span className="text-xs text-muted-foreground">
-                            {formatNumber((tableCounts[table.name] || 0))} سجل
+                            {formatNumber(tableCounts[table.name] || 0)} سجل
                           </span>
                         </div>
                       ))}
@@ -303,15 +333,23 @@ const BackupPage = () => {
                       key={format.id}
                       className={`p-4 rounded-lg border cursor-pointer transition-all ${
                         exportFormat === format.id
-                          ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
-                          : 'hover:bg-muted/50'
+                          ? "border-primary bg-primary/5 ring-2 ring-primary/20"
+                          : "hover:bg-muted/50"
                       }`}
-                      onClick={() => setExportFormat(format.id as 'json' | 'csv' | 'excel' | 'sql')}
+                      onClick={() =>
+                        setExportFormat(
+                          format.id as "json" | "csv" | "excel" | "sql",
+                        )
+                      }
                     >
                       <div className="flex flex-col items-center text-center gap-2">
-                        <Icon className={`h-8 w-8 ${exportFormat === format.id ? 'text-primary' : 'text-muted-foreground'}`} />
+                        <Icon
+                          className={`h-8 w-8 ${exportFormat === format.id ? "text-primary" : "text-muted-foreground"}`}
+                        />
                         <span className="font-medium">{format.label}</span>
-                        <span className="text-xs text-muted-foreground">{format.description}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {format.description}
+                        </span>
                       </div>
                     </div>
                   );
@@ -356,7 +394,9 @@ const BackupPage = () => {
                 </div>
                 <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
                   <span className="text-sm">إجمالي البيانات</span>
-                  <span className="font-bold">{formatNumber(totalRecords)} سجل</span>
+                  <span className="font-bold">
+                    {formatNumber(totalRecords)} سجل
+                  </span>
                 </div>
                 <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
                   <span className="text-sm">عدد الجداول</span>
@@ -379,7 +419,8 @@ const BackupPage = () => {
                     <div>
                       <p className="font-medium">النسخ الاحتياطي مُفعّل</p>
                       <p className="text-sm text-muted-foreground mt-1">
-                        يتم إنشاء نسخة احتياطية تلقائياً بشكل يومي من خلال Lovable Cloud
+                        يتم إنشاء نسخة احتياطية تلقائياً بشكل يومي من خلال
+                        Lovable Cloud
                       </p>
                     </div>
                   </div>

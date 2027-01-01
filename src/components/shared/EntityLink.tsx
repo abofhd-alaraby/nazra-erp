@@ -1,16 +1,16 @@
 import { Link } from "@/lib/router-compat";
 import { cn } from "@/lib/utils";
 
-type EntityType = 
-  | 'customer' 
-  | 'supplier' 
-  | 'product' 
-  | 'employee' 
-  | 'invoice' 
-  | 'sales-order' 
-  | 'purchase-order' 
-  | 'quotation' 
-  | 'payment';
+type EntityType =
+  | "customer"
+  | "supplier"
+  | "product"
+  | "employee"
+  | "invoice"
+  | "sales-order"
+  | "purchase-order"
+  | "quotation"
+  | "payment";
 
 interface EntityLinkProps {
   type: EntityType;
@@ -21,18 +21,24 @@ interface EntityLinkProps {
 }
 
 const entityRoutes: Record<EntityType, string> = {
-  customer: '/customers',
-  supplier: '/suppliers',
-  product: '/products',
-  employee: '/employees',
-  invoice: '/invoices',
-  'sales-order': '/sales-orders',
-  'purchase-order': '/purchase-orders',
-  quotation: '/quotations',
-  payment: '/payments',
+  customer: "/customers",
+  supplier: "/suppliers",
+  product: "/products",
+  employee: "/employees",
+  invoice: "/invoices",
+  "sales-order": "/sales-orders",
+  "purchase-order": "/purchase-orders",
+  quotation: "/quotations",
+  payment: "/payments",
 };
 
-export const EntityLink = ({ type, id, children, className, onClick }: EntityLinkProps) => {
+export const EntityLink = ({
+  type,
+  id,
+  children,
+  className,
+  onClick,
+}: EntityLinkProps) => {
   const basePath = entityRoutes[type];
   if (!id) return <span className={className}>{children}</span>;
   const to = `${basePath}/${id}`;
@@ -42,7 +48,7 @@ export const EntityLink = ({ type, id, children, className, onClick }: EntityLin
       to={to}
       className={cn(
         "text-primary hover:text-primary/80 hover:underline transition-colors font-medium",
-        className
+        className,
       )}
       onClick={(e) => {
         e.stopPropagation();

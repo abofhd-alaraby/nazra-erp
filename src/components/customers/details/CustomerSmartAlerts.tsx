@@ -1,29 +1,36 @@
 import { memo, useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { X, AlertTriangle, Clock, UserX, Sparkles, ChevronDown, ChevronUp } from "@/ui/icons";
+import {
+  X,
+  AlertTriangle,
+  Clock,
+  UserX,
+  Sparkles,
+  ChevronDown,
+  ChevronUp,
+} from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { usePersistentState } from "@/hooks/usePersistentState";
 import type { Database } from "@/integrations/supabase/types";
 import { tooltips, regions } from "@/lib/uiCopy";
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatMoney } from "@/lib/format";
 
-
-type Invoice = Database['public']['Tables']['invoices']['Row'];
+type Invoice = Database["public"]["Tables"]["invoices"]["Row"];
 
 interface AlertItem {
   id: string;
   icon: React.ElementType;
   message: string;
   action: string;
-  variant: 'destructive' | 'warning' | 'info' | 'success';
+  variant: "destructive" | "warning" | "info" | "success";
   onAction: () => void;
 }
 
 const variantStyles = {
-  destructive: 'bg-destructive/10 border-destructive/30 text-destructive',
-  warning: 'bg-warning/10 border-warning/30 text-warning',
-  info: 'bg-primary/10 border-primary/30 text-primary-text',
-  success: 'bg-success/10 border-success/30 text-success',
+  destructive: "bg-destructive/10 border-destructive/30 text-destructive",
+  warning: "bg-warning/10 border-warning/30 text-warning",
+  info: "bg-primary/10 border-primary/30 text-primary-text",
+  success: "bg-success/10 border-success/30 text-success",
 };
 
 interface CustomerSmartAlertsProps {
@@ -41,15 +48,25 @@ interface CustomerSmartAlertsProps {
 }
 
 export const CustomerSmartAlerts = memo(function CustomerSmartAlerts({
-  currentBalance, creditLimit, invoices, lastPurchaseDate, lastCommunicationAt,
-  onEditCreditLimit, onSendReminder, onNewInvoice, onContact, persistKey,
+  currentBalance,
+  creditLimit,
+  invoices,
+  lastPurchaseDate,
+  lastCommunicationAt,
+  onEditCreditLimit,
+  onSendReminder,
+  onNewInvoice,
+  onContact,
+  persistKey,
 }: CustomerSmartAlertsProps) {
-  const scope = persistKey ?? 'global';
+  const scope = persistKey ?? "global";
   const [dismissedArr, setDismissedArr] = usePersistentState<string[]>(
-    `smart_alerts_dismissed_${scope}`, [],
+    `smart_alerts_dismissed_${scope}`,
+    [],
   );
   const [expanded, setExpanded] = usePersistentState<boolean>(
-    `smart_alerts_expanded_${scope}`, false,
+    `smart_alerts_expanded_${scope}`,
+    false,
   );
   const dismissed = useMemo(() => new Set(dismissedArr), [dismissedArr]);
 
@@ -59,42 +76,46 @@ export const CustomerSmartAlerts = memo(function CustomerSmartAlerts({
 
     if (creditLimit > 0 && currentBalance >= creditLimit) {
       list.push({
-        id: 'credit-exceeded',
+        id: "credit-exceeded",
         icon: AlertTriangle,
-        message: `تجاوز حد الائتمان — الرصيد ${formatNumber(currentBalance)} من أصل ${formatNumber(creditLimit)} ج.م`,
-        action: 'تعديل الحد',
-        variant: 'destructive',
+        message: `تجاوز حد الائتمان — الرصيد ${formatNumber(currentBalance)} من أصل ${formatMoney(creditLimit)}`,
+        action: "تعديل الحد",
+        variant: "destructive",
         onAction: onEditCreditLimit,
       });
     }
 
-    const overdueCount = invoices.filter(inv => {
-      if (inv.payment_status === 'paid') return false;
-      const due = inv.due_date ? new Date(inv.due_date).getTime() : new Date(inv.created_at).getTime();
-      return (now - due) > 60 * 24 * 60 * 60 * 1000;
+    const overdueCount = invoices.filter((inv) => {
+      if (inv.payment_status === "paid") return false;
+      const due = inv.due_date
+        ? new Date(inv.due_date).getTime()
+        : new Date(inv.created_at).getTime();
+      return now - due > 60 * 24 * 60 * 60 * 1000;
     }).length;
 
     if (overdueCount > 0) {
       list.push({
-        id: 'overdue',
+        id: "overdue",
         icon: Clock,
         message: `${overdueCount} فاتورة متأخرة أكثر من 60 يوم`,
-        action: 'إرسال تذكير',
-        variant: 'warning',
+        action: "إرسال تذكير",
+        variant: "warning",
         onAction: onSendReminder,
       });
     }
 
     const lastActivity = lastPurchaseDate || lastCommunicationAt;
     if (lastActivity && invoices.length > 0) {
-      const daysSince = Math.floor((now - new Date(lastActivity).getTime()) / (1000 * 60 * 60 * 24));
+      const daysSince = Math.floor(
+        (now - new Date(lastActivity).getTime()) / (1000 * 60 * 60 * 24),
+      );
       if (daysSince > 30) {
         list.push({
-          id: 'inactive',
+          id: "inactive",
           icon: UserX,
           message: `عميل خامل منذ ${daysSince} يوم — آخر نشاط ${formatDate(new Date(lastActivity))}`,
-          action: 'تواصل',
-          variant: 'info',
+          action: "تواصل",
+          variant: "info",
           onAction: onContact,
         });
       }
@@ -102,19 +123,29 @@ export const CustomerSmartAlerts = memo(function CustomerSmartAlerts({
 
     if (invoices.length === 0) {
       list.push({
-        id: 'new-customer',
+        id: "new-customer",
         icon: Sparkles,
-        message: 'عميل جديد — لم يتم إنشاء أي فاتورة بعد',
-        action: 'إنشاء فاتورة',
-        variant: 'success',
+        message: "عميل جديد — لم يتم إنشاء أي فاتورة بعد",
+        action: "إنشاء فاتورة",
+        variant: "success",
         onAction: onNewInvoice,
       });
     }
 
     return list;
-  }, [currentBalance, creditLimit, invoices, lastPurchaseDate, lastCommunicationAt, onEditCreditLimit, onSendReminder, onContact, onNewInvoice]);
+  }, [
+    currentBalance,
+    creditLimit,
+    invoices,
+    lastPurchaseDate,
+    lastCommunicationAt,
+    onEditCreditLimit,
+    onSendReminder,
+    onContact,
+    onNewInvoice,
+  ]);
 
-  const visibleAlerts = alerts.filter(a => !dismissed.has(a.id));
+  const visibleAlerts = alerts.filter((a) => !dismissed.has(a.id));
   if (visibleAlerts.length === 0) return null;
 
   // Show first alert always; collapse the rest behind a toggle when 2+
@@ -122,8 +153,13 @@ export const CustomerSmartAlerts = memo(function CustomerSmartAlerts({
   const hiddenCount = visibleAlerts.length - shown.length;
 
   return (
-    <div className="space-y-2 w-full" role="region" aria-label={regions.customerAlerts} aria-live="polite">
-      {shown.map(alert => {
+    <div
+      className="space-y-2 w-full"
+      role="region"
+      aria-label={regions.customerAlerts}
+      aria-live="polite"
+    >
+      {shown.map((alert) => {
         const Icon = alert.icon;
         return (
           <div
@@ -131,7 +167,7 @@ export const CustomerSmartAlerts = memo(function CustomerSmartAlerts({
             role="alert"
             className={cn(
               "flex items-center gap-3 px-4 py-2.5 rounded-lg border text-sm",
-              variantStyles[alert.variant]
+              variantStyles[alert.variant],
             )}
           >
             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -146,7 +182,11 @@ export const CustomerSmartAlerts = memo(function CustomerSmartAlerts({
               {alert.action}
             </Button>
             <button
-              onClick={() => setDismissedArr(prev => prev.includes(alert.id) ? prev : [...prev, alert.id])}
+              onClick={() =>
+                setDismissedArr((prev) =>
+                  prev.includes(alert.id) ? prev : [...prev, alert.id],
+                )
+              }
               className="shrink-0 p-0.5 rounded hover:bg-background/50"
               aria-label={tooltips.dismissAlert}
             >
@@ -158,7 +198,7 @@ export const CustomerSmartAlerts = memo(function CustomerSmartAlerts({
       {visibleAlerts.length > 1 && (
         <button
           type="button"
-          onClick={() => setExpanded(v => !v)}
+          onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
           className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1 px-2 py-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >

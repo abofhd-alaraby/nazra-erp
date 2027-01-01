@@ -1,7 +1,7 @@
-import { Plus, FileText, Users, Package, Receipt, Store } from '@/ui/icons';
-import { useNavigate } from '@/lib/router-compat';
-import { useAuth } from '@/hooks/useAuth';
-import { Button } from '@/components/ui/button';
+import { Plus, FileText, Users, Package, Receipt, Store } from "@/ui/icons";
+import { useNavigate } from "@/lib/router-compat";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,7 +9,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+} from "@/components/ui/dropdown-menu";
 
 interface QuickAction {
   title: string;
@@ -22,44 +22,44 @@ interface QuickAction {
 
 const quickActions: QuickAction[] = [
   {
-    title: 'عميل جديد',
+    title: "عميل جديد",
     icon: Users,
-    href: '/customers',
-    action: 'new',
-    roles: ['admin', 'sales'],
-    color: 'text-blue-600',
+    href: "/customers",
+    action: "new",
+    roles: ["admin", "sales"],
+    color: "text-blue-600",
   },
   {
-    title: 'منتج جديد',
+    title: "منتج جديد",
     icon: Package,
-    href: '/products',
-    action: 'new',
-    roles: ['admin', 'warehouse'],
-    color: 'text-emerald-600',
+    href: "/products",
+    action: "new",
+    roles: ["admin", "warehouse"],
+    color: "text-emerald-600",
   },
   {
-    title: 'عرض سعر',
+    title: "عرض سعر",
     icon: FileText,
-    href: '/quotes',
-    action: 'new',
-    roles: ['admin', 'sales'],
-    color: 'text-blue-600',
+    href: "/quotes",
+    action: "new",
+    roles: ["admin", "sales"],
+    color: "text-blue-600",
   },
   {
-    title: 'أمر بيع',
+    title: "أمر بيع",
     icon: Store,
-    href: '/sales-orders',
-    action: 'new',
-    roles: ['admin', 'sales'],
-    color: 'text-blue-600',
+    href: "/sales-orders",
+    action: "new",
+    roles: ["admin", "sales"],
+    color: "text-blue-600",
   },
   {
-    title: 'فاتورة جديدة',
+    title: "فاتورة جديدة",
     icon: Receipt,
-    href: '/invoices',
-    action: 'new',
-    roles: ['admin', 'sales', 'accountant'],
-    color: 'text-blue-600',
+    href: "/invoices",
+    action: "new",
+    roles: ["admin", "sales", "accountant"],
+    color: "text-blue-600",
   },
 ];
 
@@ -67,7 +67,7 @@ export default function QuickActions() {
   const navigate = useNavigate();
   const { userRole } = useAuth();
 
-  const filteredActions = quickActions.filter(action => {
+  const filteredActions = quickActions.filter((action) => {
     if (!action.roles) return true;
     if (!userRole) return false;
     return action.roles.includes(userRole);
@@ -75,7 +75,9 @@ export default function QuickActions() {
 
   const handleAction = (action: QuickAction) => {
     // Navigate with action param to trigger new dialog
-    const url = action.action ? `${action.href}?action=${action.action}` : action.href;
+    const url = action.action
+      ? `${action.href}?action=${action.action}`
+      : action.href;
     navigate(url);
   };
 

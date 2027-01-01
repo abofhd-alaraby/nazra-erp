@@ -18,8 +18,7 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/hooks/useAuth";
 import { CheckCircle, Clock, FileText, Send } from "@/ui/icons";
-import { formatDate, formatNumber } from '@/lib/format';
-
+import { formatDate, formatNumber, formatMoney } from "@/lib/format";
 
 interface JournalDetailDialogProps {
   open: boolean;
@@ -53,7 +52,6 @@ const JournalDetailDialog = ({
       onSuccess: () => onOpenChange(false),
     });
   };
-
 
   if (!journal) return null;
 
@@ -122,7 +120,9 @@ const JournalDetailDialog = ({
                       <span className="font-mono text-sm">
                         {entry.chart_of_accounts?.code}
                       </span>
-                      <span className="me-2">{entry.chart_of_accounts?.name}</span>
+                      <span className="me-2">
+                        {entry.chart_of_accounts?.name}
+                      </span>
                     </TableCell>
                     <TableCell className="font-mono">
                       {Number(entry.debit_amount) > 0
@@ -146,15 +146,19 @@ const JournalDetailDialog = ({
           {/* Totals */}
           <div className="flex justify-end gap-8 p-4 rounded-lg bg-muted">
             <div>
-              <span className="text-sm text-muted-foreground">إجمالي المدين:</span>
+              <span className="text-sm text-muted-foreground">
+                إجمالي المدين:
+              </span>
               <span className="font-bold font-mono me-2">
-                {formatNumber(Number(journal.total_debit))} ج.م
+                {formatMoney(Number(journal.total_debit))}
               </span>
             </div>
             <div>
-              <span className="text-sm text-muted-foreground">إجمالي الدائن:</span>
+              <span className="text-sm text-muted-foreground">
+                إجمالي الدائن:
+              </span>
               <span className="font-bold font-mono me-2">
-                {formatNumber(Number(journal.total_credit))} ج.م
+                {formatMoney(Number(journal.total_credit))}
               </span>
             </div>
           </div>

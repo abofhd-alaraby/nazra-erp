@@ -58,9 +58,9 @@ export class Currency {
 
   static of(input: string): ResultT<Currency, CurrencyDomainError> {
     const normalized = input.trim().toUpperCase();
-    const exponent = (CURRENCY_TABLE as Record<string, CurrencyExponent | undefined>)[
-      normalized
-    ];
+    const exponent = (
+      CURRENCY_TABLE as Record<string, CurrencyExponent | undefined>
+    )[normalized];
 
     if (exponent === undefined) {
       return err({ kind: "UnknownCurrency", input });

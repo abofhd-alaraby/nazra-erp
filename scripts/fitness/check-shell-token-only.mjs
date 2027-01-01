@@ -31,7 +31,10 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-shell-token-only.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-shell-token-only.json",
+);
 
 const SCAN_DIRS = ["src/ui/layout", "src/ui/providers"];
 
@@ -40,7 +43,10 @@ const FORBIDDEN_PATTERNS = [
   { pattern: /\bhsla?\s*\(/g, why: "hsl/hsla color literal" },
   { pattern: /\brgba?\s*\(/g, why: "rgb/rgba color literal" },
   { pattern: /font-family\s*:/g, why: "hardcoded font-family" },
-  { pattern: /(?:text|bg|border)-\[(?:#|hsl|rgb)/g, why: "arbitrary tailwind color" },
+  {
+    pattern: /(?:text|bg|border)-\[(?:#|hsl|rgb)/g,
+    why: "arbitrary tailwind color",
+  },
   { pattern: /rounded-\[\d/g, why: "arbitrary tailwind radius" },
   {
     pattern:
@@ -51,11 +57,14 @@ const FORBIDDEN_PATTERNS = [
 
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
-    a.name.localeCompare(b.name)
+    a.name.localeCompare(b.name),
   )) {
     const p = resolve(dir, entry.name);
     if (entry.isDirectory()) walk(p, out);
-    else if (/\.(tsx?|mts|cts)$/.test(entry.name) && !entry.name.endsWith(".d.ts"))
+    else if (
+      /\.(tsx?|mts|cts)$/.test(entry.name) &&
+      !entry.name.endsWith(".d.ts")
+    )
       out.push(p);
   }
   return out;
@@ -76,7 +85,7 @@ for (const file of files) {
 }
 
 violations.sort(
-  (a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why)
+  (a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why),
 );
 
 const report = {
@@ -93,9 +102,10 @@ writeFileSync(OUT, JSON.stringify(report, null, 2) + "\n");
 
 const status = report.pass ? "PASS" : "FAIL";
 console.log(
-  `[fitness:shell-token-only] ${status} — scanned=${files.length} violations=${violations.length}`
+  `[fitness:shell-token-only] ${status} — scanned=${files.length} violations=${violations.length}`,
 );
 if (!report.pass) {
-  for (const v of violations) console.log(`  ${v.file} — ${v.why} (x${v.hits})`);
+  for (const v of violations)
+    console.log(`  ${v.file} — ${v.why} (x${v.hits})`);
   process.exit(1);
 }

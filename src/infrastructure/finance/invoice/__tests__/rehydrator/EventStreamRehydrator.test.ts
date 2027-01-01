@@ -73,9 +73,7 @@ describe("EventStreamRehydrator", () => {
 
   it("propagates DecodeFailure unchanged", async () => {
     const { rows, invoiceId } = await captureRows();
-    const broken: PersistedEventRow[] = [
-      { ...rows[0]!, payload: 42 },
-    ];
+    const broken: PersistedEventRow[] = [{ ...rows[0]!, payload: 42 }];
     const r = reh.rehydrate(invoiceId, broken);
     expect(isErr(r)).toBe(true);
     if (!isErr(r)) return;
@@ -87,9 +85,7 @@ describe("EventStreamRehydrator", () => {
   it("aggregate invariant violation → cause.reason=InvariantViolation", async () => {
     // Stream that starts with a payment instead of Issued → fromHistory must reject.
     const { rows, invoiceId } = await captureRows();
-    const paymentOnly: PersistedEventRow[] = [
-      { ...rows[1]!, sequence: 1 },
-    ];
+    const paymentOnly: PersistedEventRow[] = [{ ...rows[1]!, sequence: 1 }];
     const r = reh.rehydrate(invoiceId, paymentOnly);
     expect(isErr(r)).toBe(true);
     if (!isErr(r)) return;

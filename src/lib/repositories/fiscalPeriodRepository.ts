@@ -5,7 +5,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { mapRepoError, unwrap } from "./_base";
-import { financialApprovalRepository } from './financialApprovalRepository';
+import { financialApprovalRepository } from "./financialApprovalRepository";
 
 type T = Database["public"]["Tables"];
 export type FiscalPeriodRow = T["fiscal_periods"]["Row"];
@@ -14,13 +14,18 @@ export type FiscalPeriodInsert = T["fiscal_periods"]["Insert"];
 export const fiscalPeriodRepository = {
   async listPeriods(): Promise<FiscalPeriodRow[]> {
     const data = await unwrap(
-      supabase.from("fiscal_periods").select("*").order("start_date", { ascending: false }),
+      supabase
+        .from("fiscal_periods")
+        .select("*")
+        .order("start_date", { ascending: false }),
       "تعذّر تحميل الفترات المالية.",
     );
     return data ?? [];
   },
 
-  async getCurrent(date = new Date().toISOString().slice(0, 10)): Promise<FiscalPeriodRow | null> {
+  async getCurrent(
+    date = new Date().toISOString().slice(0, 10),
+  ): Promise<FiscalPeriodRow | null> {
     const { data, error } = await supabase
       .from("fiscal_periods")
       .select("*")

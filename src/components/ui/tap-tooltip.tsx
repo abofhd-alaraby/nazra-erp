@@ -1,5 +1,9 @@
 import * as React from "react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface TapTooltipProps {
   content: React.ReactNode;
@@ -55,12 +59,14 @@ export function TapTooltip({
       if (!target?.closest("[data-tap-tooltip-root]")) setOpen(false);
     };
     document.addEventListener("pointerdown", handler, { capture: true });
-    return () => document.removeEventListener("pointerdown", handler, { capture: true } as any);
+    return () =>
+      document.removeEventListener("pointerdown", handler, {
+        capture: true,
+      } as any);
   }, [open]);
 
   const childOnClick = (children.props as any).onClick as
-    | ((e: React.MouseEvent) => void)
-    | undefined;
+    ((e: React.MouseEvent) => void) | undefined;
 
   const enhanced = React.cloneElement(children, {
     onPointerDown: (e: React.PointerEvent) => {

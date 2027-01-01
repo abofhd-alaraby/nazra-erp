@@ -1,4 +1,4 @@
-import type { Database } from './types';
+import type { Database } from "./types";
 
 /**
  * Columns that are NOT NULL in the database but are filled server-side by BEFORE INSERT
@@ -13,15 +13,14 @@ import type { Database } from './types';
  * columns to optional at the repository boundary. Type only: no runtime behaviour changes.
  */
 type TriggerFilled =
-  | 'tenant_id'
-  | 'invoice_number'
-  | 'quotation_number'
-  | 'order_number'
-  | 'payment_number';
+  | "tenant_id"
+  | "invoice_number"
+  | "quotation_number"
+  | "order_number"
+  | "payment_number";
 
 export type InsertOf<T> = Omit<T, TriggerFilled> &
   Partial<Pick<T, Extract<keyof T, TriggerFilled>>>;
 
-export type TablesInsert<K extends keyof Database['public']['Tables']> = InsertOf<
-  Database['public']['Tables'][K]['Insert']
->;
+export type TablesInsert<K extends keyof Database["public"]["Tables"]> =
+  InsertOf<Database["public"]["Tables"][K]["Insert"]>;

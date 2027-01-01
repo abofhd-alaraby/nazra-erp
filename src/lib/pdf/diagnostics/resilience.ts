@@ -1,4 +1,4 @@
-import { PdfTimeoutError } from './errors';
+import { PdfTimeoutError } from "./errors";
 
 /**
  * Wraps a promise with a hard timeout. The original promise keeps
@@ -31,8 +31,8 @@ export async function withRetry<T>(
   const shouldRetry =
     opts.shouldRetry ??
     ((e: unknown) => {
-      const name = (e as { name?: string })?.name ?? '';
-      return name === 'PdfFontLoadError' || name === 'PdfTimeoutError';
+      const name = (e as { name?: string })?.name ?? "";
+      return name === "PdfFontLoadError" || name === "PdfTimeoutError";
     });
   try {
     return await fn();

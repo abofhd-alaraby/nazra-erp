@@ -1,13 +1,13 @@
-import { useState } from 'react';
-import { useParams, useNavigate } from '@/lib/router-compat';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Separator } from '@/components/ui/separator';
+import { useState } from "react";
+import { useParams, useNavigate } from "@/lib/router-compat";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
 import {
   ArrowRight,
   Edit,
@@ -24,13 +24,12 @@ import {
   Heart,
   AlertCircle,
   Paperclip,
-} from '@/ui/icons';
-import EmployeeFormDialog from '@/components/employees/EmployeeFormDialog';
-import { FileUpload } from '@/components/shared/FileUpload';
-import { AttachmentsList } from '@/components/shared/AttachmentsList';
-import { DetailPageSkeleton } from '@/components/shared/DetailPageSkeleton';
-import { formatDate, formatNumber } from '@/lib/format';
-
+} from "@/ui/icons";
+import EmployeeFormDialog from "@/components/employees/EmployeeFormDialog";
+import { FileUpload } from "@/components/shared/FileUpload";
+import { AttachmentsList } from "@/components/shared/AttachmentsList";
+import { DetailPageSkeleton } from "@/components/shared/DetailPageSkeleton";
+import { formatDate, formatNumber, formatMoney } from "@/lib/format";
 
 interface Employee {
   id: string;
@@ -59,28 +58,31 @@ interface Employee {
   created_at: string;
 }
 
-const statusLabels: Record<string, { label: string; variant: 'default' | 'secondary' | 'destructive' }> = {
-  active: { label: 'نشط', variant: 'default' },
-  on_leave: { label: 'في إجازة', variant: 'secondary' },
-  terminated: { label: 'منتهي', variant: 'destructive' },
+const statusLabels: Record<
+  string,
+  { label: string; variant: "default" | "secondary" | "destructive" }
+> = {
+  active: { label: "نشط", variant: "default" },
+  on_leave: { label: "في إجازة", variant: "secondary" },
+  terminated: { label: "منتهي", variant: "destructive" },
 };
 
 const contractLabels: Record<string, string> = {
-  full_time: 'دوام كامل',
-  part_time: 'دوام جزئي',
-  contract: 'عقد مؤقت',
+  full_time: "دوام كامل",
+  part_time: "دوام جزئي",
+  contract: "عقد مؤقت",
 };
 
 const genderLabels: Record<string, string> = {
-  male: 'ذكر',
-  female: 'أنثى',
+  male: "ذكر",
+  female: "أنثى",
 };
 
 const maritalLabels: Record<string, string> = {
-  single: 'أعزب',
-  married: 'متزوج',
-  divorced: 'مطلق',
-  widowed: 'أرمل',
+  single: "أعزب",
+  married: "متزوج",
+  divorced: "مطلق",
+  widowed: "أرمل",
 };
 
 export default function EmployeeDetailsPage() {
@@ -90,12 +92,12 @@ export default function EmployeeDetailsPage() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
 
   const { data: employee, isLoading } = useQuery({
-    queryKey: ['employee', id],
+    queryKey: ["employee", id],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('employees')
-        .select('*')
-        .eq('id', id!)
+        .from("employees")
+        .select("*")
+        .eq("id", id!)
         .single();
       if (error) throw error;
       return data as Employee;
@@ -105,14 +107,14 @@ export default function EmployeeDetailsPage() {
 
   // Fetch activity logs for this employee
   const { data: activities = [] } = useQuery({
-    queryKey: ['employee-activities', id],
+    queryKey: ["employee-activities", id],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('activity_logs')
-        .select('*')
-        .eq('entity_type', 'employee')
-        .eq('entity_id', id!)
-        .order('created_at', { ascending: false })
+        .from("activity_logs")
+        .select("*")
+        .eq("entity_type", "employee")
+        .eq("entity_id", id!)
+        .order("created_at", { ascending: false })
         .limit(20);
       if (error) throw error;
       return data;
@@ -129,7 +131,7 @@ export default function EmployeeDetailsPage() {
       <div className="text-center py-12">
         <User className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
         <p className="text-muted-foreground">الموظف غير موجود</p>
-        <Button variant="link" onClick={() => navigate('/employees')}>
+        <Button variant="link" onClick={() => navigate("/employees")}>
           العودة للموظفين
         </Button>
       </div>
@@ -140,7 +142,11 @@ export default function EmployeeDetailsPage() {
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => navigate('/employees')}>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => navigate("/employees")}
+        >
           <ArrowRight className="h-5 w-5" />
         </Button>
         <div className="flex-1">
@@ -159,13 +165,20 @@ export default function EmployeeDetailsPage() {
           <div className="flex flex-col md:flex-row items-start gap-6">
             <Avatar className="h-32 w-32">
               <AvatarImage src={employee.image_url || undefined} />
-              <AvatarFallback className="text-4xl">{employee.full_name.charAt(0)}</AvatarFallback>
+              <AvatarFallback className="text-4xl">
+                {employee.full_name.charAt(0)}
+              </AvatarFallback>
             </Avatar>
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-2">
                 <h2 className="text-2xl font-bold">{employee.full_name}</h2>
-                <Badge variant={statusLabels[employee.employment_status || 'active']?.variant || 'secondary'}>
-                  {statusLabels[employee.employment_status || 'active']?.label}
+                <Badge
+                  variant={
+                    statusLabels[employee.employment_status || "active"]
+                      ?.variant || "secondary"
+                  }
+                >
+                  {statusLabels[employee.employment_status || "active"]?.label}
                 </Badge>
               </div>
               <p className="text-lg text-muted-foreground mb-4">
@@ -193,7 +206,10 @@ export default function EmployeeDetailsPage() {
                 {employee.contract_type && (
                   <div className="flex items-center gap-2 text-sm">
                     <Briefcase className="h-4 w-4 text-muted-foreground" />
-                    <span>{contractLabels[employee.contract_type] || employee.contract_type}</span>
+                    <span>
+                      {contractLabels[employee.contract_type] ||
+                        employee.contract_type}
+                    </span>
                   </div>
                 )}
               </div>
@@ -240,40 +256,56 @@ export default function EmployeeDetailsPage() {
               <div className="grid md:grid-cols-2 gap-6">
                 <div className="space-y-4">
                   <div>
-                    <p className="text-sm text-muted-foreground">الاسم الكامل</p>
+                    <p className="text-sm text-muted-foreground">
+                      الاسم الكامل
+                    </p>
                     <p className="font-medium">{employee.full_name}</p>
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">الرقم القومي</p>
-                    <p className="font-medium">{employee.national_id || '-'}</p>
+                    <p className="text-sm text-muted-foreground">
+                      الرقم القومي
+                    </p>
+                    <p className="font-medium">{employee.national_id || "-"}</p>
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">تاريخ الميلاد</p>
+                    <p className="text-sm text-muted-foreground">
+                      تاريخ الميلاد
+                    </p>
                     <p className="font-medium">
-                      {employee.birth_date ? formatDate(new Date(employee.birth_date)) : '-'}
+                      {employee.birth_date
+                        ? formatDate(new Date(employee.birth_date))
+                        : "-"}
                     </p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">الجنس</p>
-                    <p className="font-medium">{genderLabels[employee.gender || ''] || '-'}</p>
+                    <p className="font-medium">
+                      {genderLabels[employee.gender || ""] || "-"}
+                    </p>
                   </div>
                 </div>
                 <div className="space-y-4">
                   <div>
-                    <p className="text-sm text-muted-foreground">الحالة الاجتماعية</p>
-                    <p className="font-medium">{maritalLabels[employee.marital_status || ''] || '-'}</p>
+                    <p className="text-sm text-muted-foreground">
+                      الحالة الاجتماعية
+                    </p>
+                    <p className="font-medium">
+                      {maritalLabels[employee.marital_status || ""] || "-"}
+                    </p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">العنوان</p>
-                    <p className="font-medium">{employee.address || '-'}</p>
+                    <p className="font-medium">{employee.address || "-"}</p>
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">الهاتف الأساسي</p>
-                    <p className="font-medium">{employee.phone || '-'}</p>
+                    <p className="text-sm text-muted-foreground">
+                      الهاتف الأساسي
+                    </p>
+                    <p className="font-medium">{employee.phone || "-"}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">هاتف إضافي</p>
-                    <p className="font-medium">{employee.phone2 || '-'}</p>
+                    <p className="font-medium">{employee.phone2 || "-"}</p>
                   </div>
                 </div>
               </div>
@@ -289,11 +321,15 @@ export default function EmployeeDetailsPage() {
                 <div className="grid md:grid-cols-2 gap-4">
                   <div>
                     <p className="text-sm text-muted-foreground">الاسم</p>
-                    <p className="font-medium">{employee.emergency_contact_name || '-'}</p>
+                    <p className="font-medium">
+                      {employee.emergency_contact_name || "-"}
+                    </p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">الهاتف</p>
-                    <p className="font-medium">{employee.emergency_contact_phone || '-'}</p>
+                    <p className="font-medium">
+                      {employee.emergency_contact_phone || "-"}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -318,29 +354,47 @@ export default function EmployeeDetailsPage() {
                     <p className="font-medium">{employee.employee_number}</p>
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">المسمى الوظيفي</p>
-                    <p className="font-medium">{employee.job_title || '-'}</p>
+                    <p className="text-sm text-muted-foreground">
+                      المسمى الوظيفي
+                    </p>
+                    <p className="font-medium">{employee.job_title || "-"}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">القسم</p>
-                    <p className="font-medium">{employee.department || '-'}</p>
+                    <p className="font-medium">{employee.department || "-"}</p>
                   </div>
                 </div>
                 <div className="space-y-4">
                   <div>
-                    <p className="text-sm text-muted-foreground">تاريخ التعيين</p>
+                    <p className="text-sm text-muted-foreground">
+                      تاريخ التعيين
+                    </p>
                     <p className="font-medium">
-                      {employee.hire_date ? formatDate(new Date(employee.hire_date)) : '-'}
+                      {employee.hire_date
+                        ? formatDate(new Date(employee.hire_date))
+                        : "-"}
                     </p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">نوع العقد</p>
-                    <p className="font-medium">{contractLabels[employee.contract_type || ''] || '-'}</p>
+                    <p className="font-medium">
+                      {contractLabels[employee.contract_type || ""] || "-"}
+                    </p>
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">حالة التوظيف</p>
-                    <Badge variant={statusLabels[employee.employment_status || 'active']?.variant || 'secondary'}>
-                      {statusLabels[employee.employment_status || 'active']?.label}
+                    <p className="text-sm text-muted-foreground">
+                      حالة التوظيف
+                    </p>
+                    <Badge
+                      variant={
+                        statusLabels[employee.employment_status || "active"]
+                          ?.variant || "secondary"
+                      }
+                    >
+                      {
+                        statusLabels[employee.employment_status || "active"]
+                          ?.label
+                      }
                     </Badge>
                   </div>
                 </div>
@@ -362,16 +416,24 @@ export default function EmployeeDetailsPage() {
               <div className="grid md:grid-cols-2 gap-6">
                 <div className="space-y-4">
                   <div>
-                    <p className="text-sm text-muted-foreground">الراتب الأساسي</p>
+                    <p className="text-sm text-muted-foreground">
+                      الراتب الأساسي
+                    </p>
                     <p className="text-2xl font-bold">
-                      {employee.base_salary ? `${formatNumber(Number(employee.base_salary))} ج.م` : '-'}
+                      {employee.base_salary
+                        ? `${formatMoney(Number(employee.base_salary))}`
+                        : "-"}
                     </p>
                   </div>
                 </div>
                 <div className="space-y-4">
                   <div>
-                    <p className="text-sm text-muted-foreground">رقم الحساب البنكي</p>
-                    <p className="font-medium">{employee.bank_account || '-'}</p>
+                    <p className="text-sm text-muted-foreground">
+                      رقم الحساب البنكي
+                    </p>
+                    <p className="font-medium">
+                      {employee.bank_account || "-"}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -392,7 +454,11 @@ export default function EmployeeDetailsPage() {
               <FileUpload
                 entityType="employee"
                 entityId={id!}
-                onUploadComplete={() => queryClient.invalidateQueries({ queryKey: ['attachments', 'employee', id] })}
+                onUploadComplete={() =>
+                  queryClient.invalidateQueries({
+                    queryKey: ["attachments", "employee", id],
+                  })
+                }
               />
               <AttachmentsList entityType="employee" entityId={id!} />
             </CardContent>
@@ -410,21 +476,26 @@ export default function EmployeeDetailsPage() {
             </CardHeader>
             <CardContent>
               {activities.length === 0 ? (
-                <p className="text-center text-muted-foreground py-8">لا يوجد نشاط مسجل</p>
+                <p className="text-center text-muted-foreground py-8">
+                  لا يوجد نشاط مسجل
+                </p>
               ) : (
                 <div className="space-y-4">
                   {activities.map((activity) => (
-                    <div key={activity.id} className="flex items-start gap-4 p-3 rounded-lg bg-muted/50">
+                    <div
+                      key={activity.id}
+                      className="flex items-start gap-4 p-3 rounded-lg bg-muted/50"
+                    >
                       <div className="h-2 w-2 rounded-full bg-primary mt-2" />
                       <div className="flex-1">
                         <p className="font-medium">{activity.action}</p>
                         <p className="text-sm text-muted-foreground">
                           {formatDate(new Date(activity.created_at), {
-                            year: 'numeric',
-                            month: 'long',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
+                            year: "numeric",
+                            month: "long",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
                           })}
                         </p>
                       </div>

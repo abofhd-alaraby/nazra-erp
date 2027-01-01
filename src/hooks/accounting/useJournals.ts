@@ -49,8 +49,10 @@ function invalidateJournals(qc: ReturnType<typeof useQueryClient>) {
 export function useCreateManualJournal() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { header: JournalHeaderInput; lines: JournalLineInput[] }) =>
-      journalRepository.createManualJournal(vars.header, vars.lines),
+    mutationFn: (vars: {
+      header: JournalHeaderInput;
+      lines: JournalLineInput[];
+    }) => journalRepository.createManualJournal(vars.header, vars.lines),
     onSuccess: () => {
       invalidateJournals(qc);
       toast.success("تم إنشاء القيد بنجاح");

@@ -1,9 +1,9 @@
-import React, { forwardRef } from 'react';
-import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
+import React, { forwardRef } from "react";
+import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
 import {
   User,
   Shield,
@@ -24,7 +24,7 @@ import {
   Smartphone,
   Gauge,
   FileText,
-} from '@/ui/icons';
+} from "@/ui/icons";
 
 export interface SettingsTab {
   id: string;
@@ -36,22 +36,113 @@ export interface SettingsTab {
 }
 
 export const personalTabs: SettingsTab[] = [
-  { id: 'profile', label: 'الملف الشخصي', icon: User, adminOnly: false, description: 'البيانات الشخصية والصورة', color: 'bg-blue-500' },
-  { id: 'security', label: 'الأمان', icon: Shield, adminOnly: false, description: 'كلمة المرور وتسجيل الدخول', color: 'bg-green-500' },
-  { id: 'twofactor', label: 'المصادقة الثنائية', icon: Smartphone, adminOnly: false, description: 'تفعيل 2FA لحماية إضافية', color: 'bg-red-500' },
-  { id: 'appearance', label: 'المظهر', icon: Palette, adminOnly: false, description: 'الثيم والألوان والخطوط', color: 'bg-purple-500' },
-  { id: 'notifications', label: 'الإشعارات', icon: Bell, adminOnly: false, description: 'إعدادات التنبيهات', color: 'bg-orange-500' },
-  { id: 'documents', label: 'مستنداتي', icon: Paperclip, adminOnly: false, description: 'المرفقات الشخصية', color: 'bg-pink-500' },
-  { id: 'performance', label: 'الأداء والشبكة', icon: Gauge, adminOnly: false, description: 'تكييف timeout والمزامنة حسب سرعة الشبكة', color: 'bg-sky-500' },
-  { id: 'export-center', label: 'مركز التصدير', icon: Download, adminOnly: false, description: 'PDF و Excel والنسخ الاحتياطي ومهام التصدير', color: 'bg-emerald-500' },
+  {
+    id: "profile",
+    label: "الملف الشخصي",
+    icon: User,
+    adminOnly: false,
+    description: "البيانات الشخصية والصورة",
+    color: "bg-blue-500",
+  },
+  {
+    id: "security",
+    label: "الأمان",
+    icon: Shield,
+    adminOnly: false,
+    description: "كلمة المرور وتسجيل الدخول",
+    color: "bg-green-500",
+  },
+  {
+    id: "twofactor",
+    label: "المصادقة الثنائية",
+    icon: Smartphone,
+    adminOnly: false,
+    description: "تفعيل 2FA لحماية إضافية",
+    color: "bg-red-500",
+  },
+  {
+    id: "appearance",
+    label: "المظهر",
+    icon: Palette,
+    adminOnly: false,
+    description: "الثيم والألوان والخطوط",
+    color: "bg-purple-500",
+  },
+  {
+    id: "notifications",
+    label: "الإشعارات",
+    icon: Bell,
+    adminOnly: false,
+    description: "إعدادات التنبيهات",
+    color: "bg-orange-500",
+  },
+  {
+    id: "documents",
+    label: "مستنداتي",
+    icon: Paperclip,
+    adminOnly: false,
+    description: "المرفقات الشخصية",
+    color: "bg-pink-500",
+  },
+  {
+    id: "performance",
+    label: "الأداء والشبكة",
+    icon: Gauge,
+    adminOnly: false,
+    description: "تكييف timeout والمزامنة حسب سرعة الشبكة",
+    color: "bg-sky-500",
+  },
+  {
+    id: "export-center",
+    label: "مركز التصدير",
+    icon: Download,
+    adminOnly: false,
+    description: "PDF و Excel والنسخ الاحتياطي ومهام التصدير",
+    color: "bg-emerald-500",
+  },
 ];
 
 export const systemTabs: SettingsTab[] = [
-  { id: 'company', label: 'الشركة', icon: Building2, adminOnly: true, description: 'معلومات وشعار الشركة', color: 'bg-indigo-500' },
-  { id: 'tenant', label: 'إعدادات المستأجر', icon: Building2, adminOnly: true, description: 'اسم الشركة والنطاق والباقة', color: 'bg-violet-500' },
-  { id: 'invoices', label: 'الفواتير', icon: Receipt, adminOnly: true, description: 'العملة وإعدادات الفواتير', color: 'bg-teal-500' },
-  { id: 'templates', label: 'القوالب', icon: FileBox, adminOnly: true, description: 'قوالب التقارير والطباعة', color: 'bg-cyan-500' },
-  { id: 'offline', label: 'Offline', icon: WifiOff, adminOnly: true, description: 'العمل بدون اتصال', color: 'bg-slate-500' },
+  {
+    id: "company",
+    label: "الشركة",
+    icon: Building2,
+    adminOnly: true,
+    description: "معلومات وشعار الشركة",
+    color: "bg-indigo-500",
+  },
+  {
+    id: "tenant",
+    label: "إعدادات المستأجر",
+    icon: Building2,
+    adminOnly: true,
+    description: "اسم الشركة والنطاق والباقة",
+    color: "bg-violet-500",
+  },
+  {
+    id: "invoices",
+    label: "الفواتير",
+    icon: Receipt,
+    adminOnly: true,
+    description: "العملة وإعدادات الفواتير",
+    color: "bg-teal-500",
+  },
+  {
+    id: "templates",
+    label: "القوالب",
+    icon: FileBox,
+    adminOnly: true,
+    description: "قوالب التقارير والطباعة",
+    color: "bg-cyan-500",
+  },
+  {
+    id: "offline",
+    label: "Offline",
+    icon: WifiOff,
+    adminOnly: true,
+    description: "العمل بدون اتصال",
+    color: "bg-slate-500",
+  },
 ];
 
 interface DesktopSidebarProps {
@@ -76,7 +167,7 @@ export function DesktopSidebar({
     return tabs.filter(
       (tab) =>
         tab.label.includes(searchQuery) ||
-        tab.description?.includes(searchQuery)
+        tab.description?.includes(searchQuery),
     );
   };
 
@@ -120,20 +211,24 @@ export function DesktopSidebar({
                   key={tab.id}
                   onClick={() => onTabChange(tab.id)}
                   className={cn(
-                    'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all text-start',
+                    "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all text-start",
                     activeTab === tab.id
-                      ? 'bg-primary text-primary-foreground shadow-sm'
-                      : 'hover:bg-muted'
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "hover:bg-muted",
                   )}
                 >
                   <TabIcon className="h-4 w-4 shrink-0" />
                   <div className="flex-1 text-start">
                     <span className="font-medium">{tab.label}</span>
                     {tab.description && (
-                      <p className={cn(
-                        'text-xs mt-0.5 transition-colors',
-                        activeTab === tab.id ? 'text-primary-foreground/70' : 'text-muted-foreground'
-                      )}>
+                      <p
+                        className={cn(
+                          "text-xs mt-0.5 transition-colors",
+                          activeTab === tab.id
+                            ? "text-primary-foreground/70"
+                            : "text-muted-foreground",
+                        )}
+                      >
                         {tab.description}
                       </p>
                     )}
@@ -159,20 +254,24 @@ export function DesktopSidebar({
                       key={tab.id}
                       onClick={() => onTabChange(tab.id)}
                       className={cn(
-                        'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all text-start',
+                        "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all text-start",
                         activeTab === tab.id
-                          ? 'bg-primary text-primary-foreground shadow-sm'
-                          : 'hover:bg-muted'
+                          ? "bg-primary text-primary-foreground shadow-sm"
+                          : "hover:bg-muted",
                       )}
                     >
                       <TabIcon className="h-4 w-4 shrink-0" />
                       <div className="flex-1 text-start">
                         <span className="font-medium">{tab.label}</span>
                         {tab.description && (
-                          <p className={cn(
-                            'text-xs mt-0.5 transition-colors',
-                            activeTab === tab.id ? 'text-primary-foreground/70' : 'text-muted-foreground'
-                          )}>
+                          <p
+                            className={cn(
+                              "text-xs mt-0.5 transition-colors",
+                              activeTab === tab.id
+                                ? "text-primary-foreground/70"
+                                : "text-muted-foreground",
+                            )}
+                          >
                             {tab.description}
                           </p>
                         )}
@@ -197,29 +296,34 @@ interface MobileSettingsListProps extends React.HTMLAttributes<HTMLDivElement> {
   hasUnsavedChanges: boolean;
 }
 
-export const MobileSettingsList = forwardRef<HTMLDivElement, MobileSettingsListProps>(
-  function MobileSettingsList({
+export const MobileSettingsList = forwardRef<
+  HTMLDivElement,
+  MobileSettingsListProps
+>(function MobileSettingsList(
+  {
     onTabSelect,
     isAdmin,
     searchQuery,
     onSearchChange,
     hasUnsavedChanges,
     ...props
-  }, ref) {
-    const filterTabs = (tabs: SettingsTab[]) => {
-      if (!searchQuery) return tabs;
-      return tabs.filter(
-        (tab) =>
-          tab.label.includes(searchQuery) ||
-          tab.description?.includes(searchQuery)
-      );
-    };
+  },
+  ref,
+) {
+  const filterTabs = (tabs: SettingsTab[]) => {
+    if (!searchQuery) return tabs;
+    return tabs.filter(
+      (tab) =>
+        tab.label.includes(searchQuery) ||
+        tab.description?.includes(searchQuery),
+    );
+  };
 
-    const filteredPersonalTabs = filterTabs(personalTabs);
-    const filteredSystemTabs = isAdmin ? filterTabs(systemTabs) : [];
+  const filteredPersonalTabs = filterTabs(personalTabs);
+  const filteredSystemTabs = isAdmin ? filterTabs(systemTabs) : [];
 
-    return (
-      <div ref={ref} className="space-y-4 animate-fade-in" {...props}>
+  return (
+    <div ref={ref} className="space-y-4 animate-fade-in" {...props}>
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">الإعدادات</h1>
@@ -256,13 +360,20 @@ export const MobileSettingsList = forwardRef<HTMLDivElement, MobileSettingsListP
                 onClick={() => onTabSelect(tab.id)}
                 className="w-full flex items-center gap-3 p-3 rounded-xl bg-card border hover:bg-muted/50 transition-all touch-target"
               >
-                <div className={cn('p-2.5 rounded-xl text-white', tab.color || 'bg-primary')}>
+                <div
+                  className={cn(
+                    "p-2.5 rounded-xl text-white",
+                    tab.color || "bg-primary",
+                  )}
+                >
                   <TabIcon className="h-5 w-5" />
                 </div>
                 <div className="flex-1 text-start">
                   <p className="font-medium">{tab.label}</p>
                   {tab.description && (
-                    <p className="text-xs text-muted-foreground">{tab.description}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {tab.description}
+                    </p>
                   )}
                 </div>
                 <ChevronLeft className="h-5 w-5 text-muted-foreground" />
@@ -288,13 +399,20 @@ export const MobileSettingsList = forwardRef<HTMLDivElement, MobileSettingsListP
                   onClick={() => onTabSelect(tab.id)}
                   className="w-full flex items-center gap-3 p-3 rounded-xl bg-card border hover:bg-muted/50 transition-all touch-target"
                 >
-                  <div className={cn('p-2.5 rounded-xl text-white', tab.color || 'bg-primary')}>
+                  <div
+                    className={cn(
+                      "p-2.5 rounded-xl text-white",
+                      tab.color || "bg-primary",
+                    )}
+                  >
                     <TabIcon className="h-5 w-5" />
                   </div>
                   <div className="flex-1 text-start">
                     <p className="font-medium">{tab.label}</p>
                     {tab.description && (
-                      <p className="text-xs text-muted-foreground">{tab.description}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {tab.description}
+                      </p>
                     )}
                   </div>
                   <ChevronLeft className="h-5 w-5 text-muted-foreground" />
@@ -306,10 +424,9 @@ export const MobileSettingsList = forwardRef<HTMLDivElement, MobileSettingsListP
       )}
     </div>
   );
-  }
-);
+});
 
-MobileSettingsList.displayName = 'MobileSettingsList';
+MobileSettingsList.displayName = "MobileSettingsList";
 
 interface MobileSettingsDetailProps extends React.HTMLAttributes<HTMLDivElement> {
   tab: SettingsTab;
@@ -317,10 +434,12 @@ interface MobileSettingsDetailProps extends React.HTMLAttributes<HTMLDivElement>
   children: React.ReactNode;
 }
 
-export const MobileSettingsDetail = forwardRef<HTMLDivElement, MobileSettingsDetailProps>(
-  function MobileSettingsDetail({ tab, onBack, children, ...props }, ref) {
-    const TabIcon = tab.icon;
-  
+export const MobileSettingsDetail = forwardRef<
+  HTMLDivElement,
+  MobileSettingsDetailProps
+>(function MobileSettingsDetail({ tab, onBack, children, ...props }, ref) {
+  const TabIcon = tab.icon;
+
   return (
     <div className="animate-slide-in-right -mx-4">
       {/* Header */}
@@ -332,7 +451,12 @@ export const MobileSettingsDetail = forwardRef<HTMLDivElement, MobileSettingsDet
           >
             <ChevronRight className="h-5 w-5" />
           </button>
-          <div className={cn('p-2 rounded-lg text-white', tab.color || 'bg-primary')}>
+          <div
+            className={cn(
+              "p-2 rounded-lg text-white",
+              tab.color || "bg-primary",
+            )}
+          >
             <TabIcon className="h-4 w-4" />
           </div>
           <div className="flex-1">
@@ -345,12 +469,9 @@ export const MobileSettingsDetail = forwardRef<HTMLDivElement, MobileSettingsDet
       </div>
 
       {/* Content */}
-      <div className="px-4 pb-safe-area-bottom">
-        {children}
-      </div>
+      <div className="px-4 pb-safe-area-bottom">{children}</div>
     </div>
   );
-  }
-);
+});
 
-MobileSettingsDetail.displayName = 'MobileSettingsDetail';
+MobileSettingsDetail.displayName = "MobileSettingsDetail";

@@ -1,4 +1,4 @@
-project_id = "duturldzxmligtqhnzwx"
+project_id = "nazra-local"
 
 [functions.validate-invoice]
 verify_jwt = false

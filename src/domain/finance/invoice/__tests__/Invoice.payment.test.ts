@@ -78,7 +78,11 @@ describe("Invoice.applyPayment — Lock L1..L7", () => {
   });
 
   test("L3: Draft rejects payment (PaymentOnTerminalStatus)", () => {
-    const r0 = Invoice.create({ id, number: N("INV-2026-1001"), currency: USD });
+    const r0 = Invoice.create({
+      id,
+      number: N("INV-2026-1001"),
+      currency: USD,
+    });
     if (!isOk(r0)) throw new Error("c");
     const r = r0.value.applyPayment(M(100), t(1), evId("p1"));
     expect(isErr(r)).toBe(true);

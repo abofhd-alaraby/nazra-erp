@@ -1,16 +1,18 @@
-import { useEffect, useRef, useCallback } from 'react';
-import { notificationsRepository } from '@/lib/repositories';
-import { useAlertSettings } from './useAlertSettings';
-import { logErrorSafely } from '@/lib/errorHandler';
-import type { CustomerAlert } from './useCustomerAlerts';
+import { useEffect, useRef, useCallback } from "react";
+import { notificationsRepository } from "@/lib/repositories";
+import { useAlertSettings } from "./useAlertSettings";
+import { logErrorSafely } from "@/lib/errorHandler";
+import type { CustomerAlert } from "./useCustomerAlerts";
 
-const SEEN_KEY = 'customer-alerts-seen-keys';
+const SEEN_KEY = "customer-alerts-seen-keys";
 
 function getSeenKeys(): Set<string> {
   try {
     const raw = localStorage.getItem(SEEN_KEY);
     return raw ? new Set(JSON.parse(raw)) : new Set();
-  } catch { return new Set(); }
+  } catch {
+    return new Set();
+  }
 }
 
 function saveSeenKeys(keys: Set<string>) {
@@ -36,12 +38,17 @@ function playNotificationSound() {
       osc.stop(ctx.currentTime + 0.12);
       setTimeout(() => ctx.close(), 300);
     };
-    if (ctx.state === 'suspended') {
-      ctx.resume().then(play).catch(() => ctx.close());
+    if (ctx.state === "suspended") {
+      ctx
+        .resume()
+        .then(play)
+        .catch(() => ctx.close());
     } else {
       play();
     }
-  } catch { /* ignore unsupported browsers */ }
+  } catch {
+    /* ignore unsupported browsers */
+  }
 }
 
 /**
@@ -57,43 +64,56 @@ export function useAlertNotifier(alerts: CustomerAlert[], userId?: string) {
   const soundEnabledRef = useRef(settings.soundEnabled);
   soundEnabledRef.current = settings.soundEnabled;
 
-  const processAlerts = useCallback(async (newAlerts: CustomerAlert[], uid: string) => {
-    // Play sound once
-    if (soundEnabledRef.current && newAlerts.length > 0) {
-      playNotificationSound();
-    }
-
-    // Tenant is derived server-side by the RPC — never supplied by the client.
-    const toInsert = newAlerts.slice(0, 10).map(a => ({
-      user_id: uid,
-      title: getNotificationTitle(a.type),
-      message: a.message,
-      type: a.severity === 'error' ? 'alert' : a.severity === 'warning' ? 'warning' : 'info',
-      link: `/customers/${a.customerId}`,
-    }));
-
-    if (toInsert.length > 0) {
-      try {
-        const links = toInsert.map(n => n.link);
-        const existingSet = await notificationsRepository.existingTodayKeys(uid, links);
-        const filtered = toInsert.filter(n => !existingSet.has(`${n.title}|${n.link}`));
-        if (filtered.length > 0) {
-          await notificationsRepository.createMany(filtered);
-        }
-      } catch (err) {
-        logErrorSafely('useAlertNotifier:process', err);
+  const processAlerts = useCallback(
+    async (newAlerts: CustomerAlert[], uid: string) => {
+      // Play sound once
+      if (soundEnabledRef.current && newAlerts.length > 0) {
+        playNotificationSound();
       }
-    }
-  }, []);
+
+      // Tenant is derived server-side by the RPC — never supplied by the client.
+      const toInsert = newAlerts.slice(0, 10).map((a) => ({
+        user_id: uid,
+        title: getNotificationTitle(a.type),
+        message: a.message,
+        type:
+          a.severity === "error"
+            ? "alert"
+            : a.severity === "warning"
+              ? "warning"
+              : "info",
+        link: `/customers/${a.customerId}`,
+      }));
+
+      if (toInsert.length > 0) {
+        try {
+          const links = toInsert.map((n) => n.link);
+          const existingSet = await notificationsRepository.existingTodayKeys(
+            uid,
+            links,
+          );
+          const filtered = toInsert.filter(
+            (n) => !existingSet.has(`${n.title}|${n.link}`),
+          );
+          if (filtered.length > 0) {
+            await notificationsRepository.createMany(filtered);
+          }
+        } catch (err) {
+          logErrorSafely("useAlertNotifier:process", err);
+        }
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!alerts.length || !userId) return;
 
-    const currentKeys = new Set(alerts.map(a => `${a.type}-${a.customerId}`));
+    const currentKeys = new Set(alerts.map((a) => `${a.type}-${a.customerId}`));
     const seenKeys = prevKeysRef.current;
     const newKeys: string[] = [];
 
-    currentKeys.forEach(key => {
+    currentKeys.forEach((key) => {
       if (!seenKeys.has(key)) newKeys.push(key);
     });
 
@@ -103,7 +123,9 @@ export function useAlertNotifier(alerts: CustomerAlert[], userId?: string) {
       return;
     }
 
-    const newAlerts = alerts.filter(a => newKeys.includes(`${a.type}-${a.customerId}`));
+    const newAlerts = alerts.filter((a) =>
+      newKeys.includes(`${a.type}-${a.customerId}`),
+    );
     processAlerts(newAlerts, userId);
 
     prevKeysRef.current = currentKeys;
@@ -113,14 +135,14 @@ export function useAlertNotifier(alerts: CustomerAlert[], userId?: string) {
 
 function getNotificationTitle(type: string): string {
   const titles: Record<string, string> = {
-    credit_exceeded: 'تنبيه: تجاوز حد ائتمان',
-    overdue_payment: 'تنبيه: فاتورة متأخرة',
-    credit_approaching: 'تنبيه: اقتراب من حد الائتمان',
-    upcoming_due: 'تنبيه: دفعة مستحقة قريباً',
-    vip_no_contact: 'تنبيه: عميل VIP بدون تواصل',
-    sales_decline: 'تنبيه: انخفاض مبيعات',
-    inactive: 'تنبيه: عميل خامل',
-    new_customer: 'تنبيه: عميل جديد',
+    credit_exceeded: "تنبيه: تجاوز حد ائتمان",
+    overdue_payment: "تنبيه: فاتورة متأخرة",
+    credit_approaching: "تنبيه: اقتراب من حد الائتمان",
+    upcoming_due: "تنبيه: دفعة مستحقة قريباً",
+    vip_no_contact: "تنبيه: عميل VIP بدون تواصل",
+    sales_decline: "تنبيه: انخفاض مبيعات",
+    inactive: "تنبيه: عميل خامل",
+    new_customer: "تنبيه: عميل جديد",
   };
-  return titles[type] || 'تنبيه عملاء';
+  return titles[type] || "تنبيه عملاء";
 }

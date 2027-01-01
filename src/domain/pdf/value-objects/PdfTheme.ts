@@ -2,9 +2,9 @@
  * PdfTheme — تجميع value objects التي تشكّل المظهر البصري للمستند.
  * نفسه ليس له منطق إضافي، فقط نوع مركّب يستخدمه الكيان الأعلى.
  */
-import { type PdfBranding, DEFAULT_BRANDING } from './PdfBranding';
-import { type PdfTypography, DEFAULT_TYPOGRAPHY } from './PdfTypography';
-import { type PdfWatermark, DEFAULT_WATERMARK } from './PdfWatermark';
+import { type PdfBranding, DEFAULT_BRANDING } from "./PdfBranding";
+import { type PdfTypography, DEFAULT_TYPOGRAPHY } from "./PdfTypography";
+import { type PdfWatermark, DEFAULT_WATERMARK } from "./PdfWatermark";
 
 export interface PdfTheme {
   branding: PdfBranding;

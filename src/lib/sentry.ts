@@ -31,7 +31,9 @@
  */
 
 const DSN =
-  typeof import.meta.env.VITE_SENTRY_DSN === "string" ? import.meta.env.VITE_SENTRY_DSN.trim() : "";
+  typeof import.meta.env.VITE_SENTRY_DSN === "string"
+    ? import.meta.env.VITE_SENTRY_DSN.trim()
+    : "";
 
 let started = false;
 
@@ -41,7 +43,8 @@ export function isSentryEnabled(): boolean {
 }
 
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+const UUID_RE =
+  /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 const CARD_RE = /\b(?:\d[ -]?){13,19}\b/g;
 const LONG_NUM_RE = /\b\d{5,}\b/g;
 
@@ -88,7 +91,10 @@ const MECHANISM_TYPES = new Set([
 function scrubMechanism(mechanism: unknown): Loose | undefined {
   if (mechanism == null || typeof mechanism !== "object") return undefined;
   const raw = mechanism as Loose;
-  const type = typeof raw.type === "string" && MECHANISM_TYPES.has(raw.type) ? raw.type : "generic";
+  const type =
+    typeof raw.type === "string" && MECHANISM_TYPES.has(raw.type)
+      ? raw.type
+      : "generic";
   return {
     type,
     handled: typeof raw.handled === "boolean" ? raw.handled : undefined,
@@ -104,8 +110,12 @@ function scrubEvent(event: Loose): Loose | null {
 
   const frames = Array.isArray(exception.stacktrace?.frames)
     ? exception.stacktrace.frames.map((frame: Loose) => ({
-        filename: typeof frame.filename === "string" ? scrubUrl(frame.filename) ?? frame.filename.split("?")[0] : undefined,
-        function: typeof frame.function === "string" ? frame.function : undefined,
+        filename:
+          typeof frame.filename === "string"
+            ? (scrubUrl(frame.filename) ?? frame.filename.split("?")[0])
+            : undefined,
+        function:
+          typeof frame.function === "string" ? frame.function : undefined,
         lineno: frame.lineno,
         colno: frame.colno,
         in_app: frame.in_app,
@@ -130,7 +140,10 @@ function scrubEvent(event: Loose): Loose | null {
       values: [
         {
           type: typeof exception.type === "string" ? exception.type : "Error",
-          value: typeof exception.value === "string" ? scrubText(exception.value) : undefined,
+          value:
+            typeof exception.value === "string"
+              ? scrubText(exception.value)
+              : undefined,
           mechanism: scrubMechanism(exception.mechanism),
           stacktrace: frames ? { frames } : undefined,
         },
@@ -138,24 +151,30 @@ function scrubEvent(event: Loose): Loose | null {
     },
     breadcrumbs: Array.isArray(event.breadcrumbs)
       ? event.breadcrumbs
-          .filter((b: Loose) => b?.category === "navigation" || b?.category === "exception")
+          .filter(
+            (b: Loose) =>
+              b?.category === "navigation" || b?.category === "exception",
+          )
           .map((b: Loose) => ({
             category: b.category,
             level: b.level,
             timestamp: b.timestamp,
-            message: typeof b.message === "string" ? scrubText(b.message) : undefined,
+            message:
+              typeof b.message === "string" ? scrubText(b.message) : undefined,
           }))
       : undefined,
   };
 }
 
 function scrubBreadcrumb(crumb: Loose): Loose | null {
-  if (crumb?.category !== "navigation" && crumb?.category !== "exception") return null;
+  if (crumb?.category !== "navigation" && crumb?.category !== "exception")
+    return null;
   return {
     category: crumb.category,
     level: crumb.level,
     timestamp: crumb.timestamp,
-    message: typeof crumb.message === "string" ? scrubText(crumb.message) : undefined,
+    message:
+      typeof crumb.message === "string" ? scrubText(crumb.message) : undefined,
   };
 }
 
@@ -186,7 +205,8 @@ export function initSentry(): void {
           mcp: { inputs: false, outputs: false },
         },
         beforeSend: (event) => scrubEvent(event as unknown as Loose) as any,
-        beforeBreadcrumb: (crumb) => scrubBreadcrumb(crumb as unknown as Loose) as any,
+        beforeBreadcrumb: (crumb) =>
+          scrubBreadcrumb(crumb as unknown as Loose) as any,
       });
     })
     .catch((err) => {

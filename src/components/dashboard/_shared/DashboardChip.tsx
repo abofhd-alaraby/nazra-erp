@@ -1,19 +1,47 @@
-import React, { memo } from 'react';
-import { useNavigate } from '@/lib/router-compat';
-import { cn } from '@/lib/utils';
-import { TrendingUp, TrendingDown, type LucideIcon } from '@/ui/icons';
-import { prefetchByPath } from '@/lib/prefetch';
+import React, { memo } from "react";
+import { useNavigate } from "@/lib/router-compat";
+import { cn } from "@/lib/utils";
+import { TrendingUp, TrendingDown, type LucideIcon } from "@/ui/icons";
+import { prefetchByPath } from "@/lib/prefetch";
 
-import { formatPercent } from '@/lib/format';
-export type ChipTone = 'primary' | 'success' | 'warning' | 'destructive' | 'info' | 'muted';
+import { formatPercent } from "@/lib/format";
+export type ChipTone =
+  "primary" | "success" | "warning" | "destructive" | "info" | "muted";
 
-const toneClasses: Record<ChipTone, { icon: string; count: string; bg: string }> = {
-  primary: { icon: 'text-primary-text', count: 'bg-primary/15 text-primary-text', bg: 'bg-primary/5 border-primary/20 hover:bg-primary/10' },
-  success: { icon: 'text-success', count: 'bg-success/15 text-success', bg: 'bg-success/5 border-success/20 hover:bg-success/10' },
-  warning: { icon: 'text-warning', count: 'bg-warning/15 text-warning', bg: 'bg-warning/5 border-warning/20 hover:bg-warning/10' },
-  destructive: { icon: 'text-destructive', count: 'bg-destructive/15 text-destructive', bg: 'bg-destructive/5 border-destructive/25 hover:bg-destructive/10' },
-  info: { icon: 'text-accent-foreground', count: 'bg-accent text-accent-foreground', bg: 'bg-accent/30 border-accent/40 hover:bg-accent/50' },
-  muted: { icon: 'text-muted-foreground', count: 'bg-muted text-foreground', bg: 'bg-card border-border hover:bg-accent' },
+const toneClasses: Record<
+  ChipTone,
+  { icon: string; count: string; bg: string }
+> = {
+  primary: {
+    icon: "text-primary-text",
+    count: "bg-primary/15 text-primary-text",
+    bg: "bg-primary/5 border-primary/20 hover:bg-primary/10",
+  },
+  success: {
+    icon: "text-success",
+    count: "bg-success/15 text-success",
+    bg: "bg-success/5 border-success/20 hover:bg-success/10",
+  },
+  warning: {
+    icon: "text-warning",
+    count: "bg-warning/15 text-warning",
+    bg: "bg-warning/5 border-warning/20 hover:bg-warning/10",
+  },
+  destructive: {
+    icon: "text-destructive",
+    count: "bg-destructive/15 text-destructive",
+    bg: "bg-destructive/5 border-destructive/25 hover:bg-destructive/10",
+  },
+  info: {
+    icon: "text-accent-foreground",
+    count: "bg-accent text-accent-foreground",
+    bg: "bg-accent/30 border-accent/40 hover:bg-accent/50",
+  },
+  muted: {
+    icon: "text-muted-foreground",
+    count: "bg-muted text-foreground",
+    bg: "bg-card border-border hover:bg-accent",
+  },
 };
 
 interface DashboardChipProps {
@@ -33,14 +61,14 @@ export const DashboardChip = memo(function DashboardChip({
   label,
   value,
   icon: Icon,
-  tone = 'primary',
+  tone = "primary",
   href,
   trend,
 }: DashboardChipProps) {
   const navigate = useNavigate();
   const t = toneClasses[tone];
   const onClick = href ? () => navigate(href) : undefined;
-  const onHover = href ? () => prefetchByPath(href.split('?')[0]) : undefined;
+  const onHover = href ? () => prefetchByPath(href.split("?")[0]) : undefined;
 
   return (
     <button
@@ -49,17 +77,17 @@ export const DashboardChip = memo(function DashboardChip({
       onMouseEnter={onHover}
       onTouchStart={onHover}
       className={cn(
-        'shrink-0 inline-flex items-center gap-1.5 px-3 h-9 rounded-lg text-xs font-medium border',
-        'text-foreground transition-all duration-200 active:scale-95',
+        "shrink-0 inline-flex items-center gap-1.5 px-3 h-9 rounded-lg text-xs font-medium border",
+        "text-foreground transition-all duration-200 active:scale-95",
         t.bg,
       )}
       aria-label={`${label}: ${value}`}
     >
-      <Icon className={cn('h-3.5 w-3.5 shrink-0', t.icon)} />
+      <Icon className={cn("h-3.5 w-3.5 shrink-0", t.icon)} />
       <span className="truncate max-w-[110px]">{label}</span>
       <span
         className={cn(
-          'text-3xs font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1.5 tabular-nums',
+          "text-3xs font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1.5 tabular-nums",
           t.count,
         )}
       >
@@ -68,11 +96,15 @@ export const DashboardChip = memo(function DashboardChip({
       {trend !== null && trend !== undefined && (
         <span
           className={cn(
-            'inline-flex items-center gap-0.5 text-3xs tabular-nums',
-            trend >= 0 ? 'text-success' : 'text-destructive',
+            "inline-flex items-center gap-0.5 text-3xs tabular-nums",
+            trend >= 0 ? "text-success" : "text-destructive",
           )}
         >
-          {trend >= 0 ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}
+          {trend >= 0 ? (
+            <TrendingUp className="h-2.5 w-2.5" />
+          ) : (
+            <TrendingDown className="h-2.5 w-2.5" />
+          )}
           {formatPercent(Math.abs(trend) / 100, 0)}
         </span>
       )}

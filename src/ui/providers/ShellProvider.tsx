@@ -50,7 +50,7 @@ export function ShellProvider({
       notifications: notifications ?? null,
       user: user ?? null,
     }),
-    [location, notifications, user]
+    [location, notifications, user],
   );
 
   return (

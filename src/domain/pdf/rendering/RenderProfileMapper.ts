@@ -9,13 +9,15 @@
  *  - profileToPdfConfigInputAsync   : غير متزامن. يحلّ logoAssetId و
  *    watermark.imageAssetId إلى Signed URLs عبر دالة resolver محقونة.
  */
-import type { DocumentRenderProfile } from '../entities/DocumentRenderProfile';
-import type { PdfConfigInput } from '@/lib/pdf/config/pdfConfigSchema';
+import type { DocumentRenderProfile } from "../entities/DocumentRenderProfile";
+import type { PdfConfigInput } from "@/lib/pdf/config/pdfConfigSchema";
 
 /** يستقبل assetId ويعيد signed URL أو null عند الفشل/الغياب. */
 export type AssetUrlResolver = (assetId: string) => Promise<string | null>;
 
-export function profileToPdfConfigInput(p: DocumentRenderProfile): PdfConfigInput {
+export function profileToPdfConfigInput(
+  p: DocumentRenderProfile,
+): PdfConfigInput {
   return {
     page: {
       size: p.layout.pageSize,
@@ -23,11 +25,14 @@ export function profileToPdfConfigInput(p: DocumentRenderProfile): PdfConfigInpu
       margins: { ...p.layout.margins },
     },
     typography: {
-      fontKey: (p.typography.fontKey === 'noto-naskh' || p.typography.fontKey === 'system'
-        ? 'cairo'
-        : p.typography.fontKey) as PdfConfigInput['typography'] extends infer T
-          ? T extends { fontKey: infer F } ? F : never
-          : never,
+      fontKey: (p.typography.fontKey === "noto-naskh" ||
+      p.typography.fontKey === "system"
+        ? "cairo"
+        : p.typography.fontKey) as PdfConfigInput["typography"] extends infer T
+        ? T extends { fontKey: infer F }
+          ? F
+          : never
+        : never,
       baseFontSizePx: p.typography.baseFontSizePx,
       lineHeight: p.typography.lineHeight,
       letterSpacing: p.typography.letterSpacing,
@@ -47,14 +52,14 @@ export function profileToPdfConfigInput(p: DocumentRenderProfile): PdfConfigInpu
     pageNumbers: {
       enabled: p.footer.showPageNumbers,
       format: p.footer.pageNumberFormat,
-      position: 'footer-center',
+      position: "footer-center",
     },
     watermark: {
       enabled: p.watermark.enabled,
-      text: p.watermark.type === 'text' ? p.watermark.text : undefined,
+      text: p.watermark.type === "text" ? p.watermark.text : undefined,
       opacity: p.watermark.opacity,
       rotation: p.watermark.rotation,
-      tiled: p.watermark.repeat || p.watermark.position === 'tiled',
+      tiled: p.watermark.repeat || p.watermark.position === "tiled",
     },
     branding: {
       primaryColor: p.branding.primaryColor,
@@ -76,8 +81,12 @@ export async function profileToPdfConfigInputAsync(
   const base = profileToPdfConfigInput(p);
 
   const [logoUrl, watermarkImageUrl] = await Promise.all([
-    p.branding.logoAssetId ? safeResolve(resolveAssetUrl, p.branding.logoAssetId) : null,
-    p.watermark.enabled && p.watermark.type === 'image' && p.watermark.imageAssetId
+    p.branding.logoAssetId
+      ? safeResolve(resolveAssetUrl, p.branding.logoAssetId)
+      : null,
+    p.watermark.enabled &&
+    p.watermark.type === "image" &&
+    p.watermark.imageAssetId
       ? safeResolve(resolveAssetUrl, p.watermark.imageAssetId)
       : null,
   ]);
@@ -97,7 +106,10 @@ export async function profileToPdfConfigInputAsync(
   return base;
 }
 
-async function safeResolve(resolver: AssetUrlResolver, id: string): Promise<string | null> {
+async function safeResolve(
+  resolver: AssetUrlResolver,
+  id: string,
+): Promise<string | null> {
   try {
     return await resolver(id);
   } catch {

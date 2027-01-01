@@ -3,8 +3,8 @@
  * must match the fixed heights in styles.ts.
  */
 export const LAYOUT = {
-  pageW: 210 * 96 / 25.4,
-  pageH: 297 * 96 / 25.4,
+  pageW: (210 * 96) / 25.4,
+  pageH: (297 * 96) / 25.4,
   padTop: 36,
   padBottom: 24,
   padX: 30,
@@ -17,15 +17,22 @@ export const LAYOUT = {
 } as const;
 
 const CONTENT = LAYOUT.pageH - LAYOUT.padTop - LAYOUT.padBottom;
-export const FIRST_BUDGET = CONTENT - LAYOUT.headerBlock - LAYOUT.tableHead - LAYOUT.footer;
-export const CONT_BUDGET = CONTENT - LAYOUT.miniHeader - LAYOUT.tableHead - LAYOUT.footer;
+export const FIRST_BUDGET =
+  CONTENT - LAYOUT.headerBlock - LAYOUT.tableHead - LAYOUT.footer;
+export const CONT_BUDGET =
+  CONTENT - LAYOUT.miniHeader - LAYOUT.tableHead - LAYOUT.footer;
 
 /** Partition measured rows without changing order or splitting a row. */
 export function paginateRows(
   heights: number[],
-  budgets: { first: number; cont: number; reserve: number } = { first: FIRST_BUDGET, cont: CONT_BUDGET, reserve: LAYOUT.lastPageReserve },
+  budgets: { first: number; cont: number; reserve: number } = {
+    first: FIRST_BUDGET,
+    cont: CONT_BUDGET,
+    reserve: LAYOUT.lastPageReserve,
+  },
 ): number[][] {
-  if (heights.some((h) => !Number.isFinite(h) || h < 0)) throw new Error('Invalid row height');
+  if (heights.some((h) => !Number.isFinite(h) || h < 0))
+    throw new Error("Invalid row height");
   const pages: number[][] = [];
   let cursor = 0;
   while (cursor < heights.length) {
@@ -43,7 +50,8 @@ export function paginateRows(
       rows.push(cursor++);
       used += h;
     }
-    if (!rows.length) throw new Error('An invoice row exceeds the printable page height');
+    if (!rows.length)
+      throw new Error("An invoice row exceeds the printable page height");
     pages.push(rows);
   }
   // A totals-only final sheet is preferable to clipping or silently omitting data.

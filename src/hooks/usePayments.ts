@@ -4,7 +4,12 @@
  * لا يُسمح لأي مكوّن UI باستيراد supabase مباشرة للوصول إلى المدفوعات.
  */
 
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  keepPreviousData,
+} from "@tanstack/react-query";
 import {
   paymentRepository,
   type PaymentFilters,
@@ -26,11 +31,19 @@ export function usePaymentsCount(filters: PaymentFilters) {
 }
 
 export function usePaymentCustomers(open: boolean) {
-  return useQuery({ queryKey: ['payment-customers'], queryFn: () => paymentRepository.listActiveCustomers(), enabled: open });
+  return useQuery({
+    queryKey: ["payment-customers"],
+    queryFn: () => paymentRepository.listActiveCustomers(),
+    enabled: open,
+  });
 }
 
 export function usePaymentInvoices(customerId: string, open: boolean) {
-  return useQuery({ queryKey: ['customer-unpaid-invoices', customerId], queryFn: () => paymentRepository.listUnpaidInvoices(customerId), enabled: open && !!customerId });
+  return useQuery({
+    queryKey: ["customer-unpaid-invoices", customerId],
+    queryFn: () => paymentRepository.listUnpaidInvoices(customerId),
+    enabled: open && !!customerId,
+  });
 }
 
 export function usePaymentsList(
@@ -48,7 +61,7 @@ export function usePaymentsList(
 export function useDeletePayment() {
   const qc = useQueryClient();
   return useMutation({
-    meta: { successMessage: 'تم حذف الدفعة' },
+    meta: { successMessage: "تم حذف الدفعة" },
     mutationFn: async (id: string) => {
       const { deletePayment } = await import("@/lib/services/paymentService");
       await deletePayment(id);

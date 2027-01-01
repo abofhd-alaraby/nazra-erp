@@ -1,12 +1,23 @@
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
-import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Save } from '@/ui/icons';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Save } from "@/ui/icons";
 import {
   DndContext,
   closestCenter,
@@ -15,15 +26,15 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
-} from '@dnd-kit/core';
+} from "@dnd-kit/core";
 import {
   arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { SortableColumn } from './SortableColumn';
-import type { ReportTemplate, TemplateColumn } from './types';
+} from "@dnd-kit/sortable";
+import { SortableColumn } from "./SortableColumn";
+import type { ReportTemplate, TemplateColumn } from "./types";
 
 interface TemplateEditorDialogProps {
   open: boolean;
@@ -44,7 +55,9 @@ export function TemplateEditorDialog({
 }: TemplateEditorDialogProps) {
   const sensors = useSensors(
     useSensor(PointerSensor),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
   );
 
   if (!template) return null;
@@ -82,7 +95,9 @@ export function TemplateEditorDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{template.id ? 'تعديل القالب' : 'قالب جديد'}</DialogTitle>
+          <DialogTitle>
+            {template.id ? "تعديل القالب" : "قالب جديد"}
+          </DialogTitle>
         </DialogHeader>
 
         <Tabs defaultValue="general" className="space-y-4">
@@ -99,13 +114,17 @@ export function TemplateEditorDialog({
               <Label>اسم القالب</Label>
               <Input
                 value={template.name}
-                onChange={(e) => onChange({ ...template, name: e.target.value })}
+                onChange={(e) =>
+                  onChange({ ...template, name: e.target.value })
+                }
               />
             </div>
             <div className="flex items-center gap-3">
               <Switch
                 checked={template.is_default}
-                onCheckedChange={(checked) => onChange({ ...template, is_default: checked })}
+                onCheckedChange={(checked) =>
+                  onChange({ ...template, is_default: checked })
+                }
               />
               <Label>قالب افتراضي</Label>
             </div>
@@ -120,7 +139,10 @@ export function TemplateEditorDialog({
                     ...template,
                     template_data: {
                       ...template.template_data,
-                      header: { ...template.template_data.header!, showLogo: checked },
+                      header: {
+                        ...template.template_data.header!,
+                        showLogo: checked,
+                      },
                     },
                   })
                 }
@@ -135,7 +157,10 @@ export function TemplateEditorDialog({
                     ...template,
                     template_data: {
                       ...template.template_data,
-                      header: { ...template.template_data.header!, showCompanyInfo: checked },
+                      header: {
+                        ...template.template_data.header!,
+                        showCompanyInfo: checked,
+                      },
                     },
                   })
                 }
@@ -145,13 +170,16 @@ export function TemplateEditorDialog({
             <div>
               <Label>عنوان المستند</Label>
               <Input
-                value={template.template_data.header?.title || ''}
+                value={template.template_data.header?.title || ""}
                 onChange={(e) =>
                   onChange({
                     ...template,
                     template_data: {
                       ...template.template_data,
-                      header: { ...template.template_data.header!, title: e.target.value },
+                      header: {
+                        ...template.template_data.header!,
+                        title: e.target.value,
+                      },
                     },
                   })
                 }
@@ -160,13 +188,16 @@ export function TemplateEditorDialog({
             <div>
               <Label>عنوان فرعي</Label>
               <Input
-                value={template.template_data.header?.subtitle || ''}
+                value={template.template_data.header?.subtitle || ""}
                 onChange={(e) =>
                   onChange({
                     ...template,
                     template_data: {
                       ...template.template_data,
-                      header: { ...template.template_data.header!, subtitle: e.target.value },
+                      header: {
+                        ...template.template_data.header!,
+                        subtitle: e.target.value,
+                      },
                     },
                   })
                 }
@@ -192,8 +223,12 @@ export function TemplateEditorDialog({
                     <SortableColumn
                       key={column.id}
                       column={column}
-                      onToggle={() => updateColumn(column.id, { visible: !column.visible })}
-                      onLabelChange={(label) => updateColumn(column.id, { label })}
+                      onToggle={() =>
+                        updateColumn(column.id, { visible: !column.visible })
+                      }
+                      onLabelChange={(label) =>
+                        updateColumn(column.id, { label })
+                      }
                     />
                   ))}
                 </div>
@@ -210,7 +245,10 @@ export function TemplateEditorDialog({
                     ...template,
                     template_data: {
                       ...template.template_data,
-                      footer: { ...template.template_data.footer!, showSignature: checked },
+                      footer: {
+                        ...template.template_data.footer!,
+                        showSignature: checked,
+                      },
                     },
                   })
                 }
@@ -225,7 +263,10 @@ export function TemplateEditorDialog({
                     ...template,
                     template_data: {
                       ...template.template_data,
-                      footer: { ...template.template_data.footer!, showDate: checked },
+                      footer: {
+                        ...template.template_data.footer!,
+                        showDate: checked,
+                      },
                     },
                   })
                 }
@@ -235,13 +276,16 @@ export function TemplateEditorDialog({
             <div>
               <Label>ملاحظات التذييل</Label>
               <Textarea
-                value={template.template_data.footer?.notes || ''}
+                value={template.template_data.footer?.notes || ""}
                 onChange={(e) =>
                   onChange({
                     ...template,
                     template_data: {
                       ...template.template_data,
-                      footer: { ...template.template_data.footer!, notes: e.target.value },
+                      footer: {
+                        ...template.template_data.footer!,
+                        notes: e.target.value,
+                      },
                     },
                   })
                 }
@@ -256,26 +300,36 @@ export function TemplateEditorDialog({
               <div className="flex gap-2">
                 <Input
                   type="color"
-                  value={template.template_data.styling?.primaryColor || '#2563eb'}
+                  value={
+                    template.template_data.styling?.primaryColor || "#2563eb"
+                  }
                   onChange={(e) =>
                     onChange({
                       ...template,
                       template_data: {
                         ...template.template_data,
-                        styling: { ...template.template_data.styling, primaryColor: e.target.value },
+                        styling: {
+                          ...template.template_data.styling,
+                          primaryColor: e.target.value,
+                        },
                       },
                     })
                   }
                   className="w-16 h-10 p-1"
                 />
                 <Input
-                  value={template.template_data.styling?.primaryColor || '#2563eb'}
+                  value={
+                    template.template_data.styling?.primaryColor || "#2563eb"
+                  }
                   onChange={(e) =>
                     onChange({
                       ...template,
                       template_data: {
                         ...template.template_data,
-                        styling: { ...template.template_data.styling, primaryColor: e.target.value },
+                        styling: {
+                          ...template.template_data.styling,
+                          primaryColor: e.target.value,
+                        },
                       },
                     })
                   }
@@ -286,13 +340,16 @@ export function TemplateEditorDialog({
             <div>
               <Label>حجم الخط</Label>
               <Select
-                value={template.template_data.styling?.fontSize || '12px'}
+                value={template.template_data.styling?.fontSize || "12px"}
                 onValueChange={(value) =>
                   onChange({
                     ...template,
                     template_data: {
                       ...template.template_data,
-                      styling: { ...template.template_data.styling, fontSize: value },
+                      styling: {
+                        ...template.template_data.styling,
+                        fontSize: value,
+                      },
                     },
                   })
                 }

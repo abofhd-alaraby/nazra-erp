@@ -1,58 +1,64 @@
-import { useNavigate } from '@/lib/router-compat';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Check } from '@/ui/icons';
-import { cn } from '@/lib/utils';
+import { useNavigate } from "@/lib/router-compat";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Check } from "@/ui/icons";
+import { cn } from "@/lib/utils";
 
 const plans = [
   {
-    name: 'أساسي',
-    price: 'مجاني',
-    period: '',
-    description: 'للبدء واختبار النظام',
+    name: "أساسي",
+    price: "مجاني",
+    period: "",
+    description: "للبدء واختبار النظام",
     features: [
-      '5 مستخدمين',
-      '1000 فاتورة/شهر',
-      'شركة واحدة',
-      'دعم عبر البريد',
-      'تقارير أساسية',
+      "5 مستخدمين",
+      "1000 فاتورة/شهر",
+      "شركة واحدة",
+      "دعم عبر البريد",
+      "تقارير أساسية",
     ],
-    cta: 'ابدأ مجاناً',
+    cta: "ابدأ مجاناً",
     popular: false,
   },
   {
-    name: 'احترافي',
-    price: '299',
-    period: '/شهرياً',
-    description: 'للشركات الصغيرة والمتوسطة',
+    name: "احترافي",
+    price: "299",
+    period: "/شهرياً",
+    description: "للشركات الصغيرة والمتوسطة",
     features: [
-      '25 مستخدم',
-      'فواتير غير محدودة',
-      '3 شركات',
-      'دعم فوري',
-      'تقارير متقدمة',
-      'API كامل',
-      'نسخ احتياطي يومي',
+      "25 مستخدم",
+      "فواتير غير محدودة",
+      "3 شركات",
+      "دعم فوري",
+      "تقارير متقدمة",
+      "API كامل",
+      "نسخ احتياطي يومي",
     ],
-    cta: 'اشترك الآن',
+    cta: "اشترك الآن",
     popular: true,
   },
   {
-    name: 'مؤسسي',
-    price: 'تواصل معنا',
-    period: '',
-    description: 'للشركات الكبيرة',
+    name: "مؤسسي",
+    price: "تواصل معنا",
+    period: "",
+    description: "للشركات الكبيرة",
     features: [
-      'مستخدمين غير محدود',
-      'شركات غير محدود',
-      'SLA مخصص',
-      'مدير حساب مخصص',
-      'تدريب الفريق',
-      'تخصيص كامل',
-      'استضافة خاصة',
+      "مستخدمين غير محدود",
+      "شركات غير محدود",
+      "SLA مخصص",
+      "مدير حساب مخصص",
+      "تدريب الفريق",
+      "تخصيص كامل",
+      "استضافة خاصة",
     ],
-    cta: 'تواصل معنا',
+    cta: "تواصل معنا",
     popular: false,
   },
 ];
@@ -79,10 +85,10 @@ export function PricingSection() {
             <Card
               key={plan.name}
               className={cn(
-                'relative border-2 transition-all hover:shadow-xl',
+                "relative border-2 transition-all hover:shadow-xl",
                 plan.popular
-                  ? 'border-primary shadow-lg scale-105'
-                  : 'border-border hover:border-primary/50'
+                  ? "border-primary shadow-lg scale-105"
+                  : "border-border hover:border-primary/50",
               )}
             >
               {plan.popular && (
@@ -95,7 +101,7 @@ export function PricingSection() {
                 <CardDescription>{plan.description}</CardDescription>
                 <div className="mt-4">
                   <span className="text-4xl font-bold">
-                    {plan.price === 'مجاني' || plan.price === 'تواصل معنا'
+                    {plan.price === "مجاني" || plan.price === "تواصل معنا"
                       ? plan.price
                       : `${plan.price} ج.م`}
                   </span>
@@ -115,13 +121,13 @@ export function PricingSection() {
                 </ul>
                 <Button
                   className={cn(
-                    'w-full',
+                    "w-full",
                     plan.popular
-                      ? 'bg-gradient-to-l from-primary to-violet-500 hover:from-primary/90 hover:to-violet-500/90'
-                      : ''
+                      ? "bg-gradient-to-l from-primary to-violet-500 hover:from-primary/90 hover:to-violet-500/90"
+                      : "",
                   )}
-                  variant={plan.popular ? 'default' : 'outline'}
-                  onClick={() => navigate('/auth')}
+                  variant={plan.popular ? "default" : "outline"}
+                  onClick={() => navigate("/auth")}
                 >
                   {plan.cta}
                 </Button>
@@ -133,7 +139,7 @@ export function PricingSection() {
         {/* FAQ Link */}
         <div className="text-center mt-12">
           <p className="text-muted-foreground">
-            لديك أسئلة؟{' '}
+            لديك أسئلة؟{" "}
             <button className="text-primary hover:underline font-medium">
               تواصل مع فريق المبيعات
             </button>

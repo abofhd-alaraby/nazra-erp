@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
-import { useQueryClient } from '@tanstack/react-query';
+import { useState, useEffect, useCallback } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { useQueryClient } from "@tanstack/react-query";
 
-const STORAGE_KEY = 'sidebar_order';
+const STORAGE_KEY = "sidebar_order";
 
 export interface SectionOrder {
   sectionTitle: string;
@@ -24,7 +24,7 @@ export function useSidebarOrder() {
   // Load order from localStorage first, then sync with DB
   useEffect(() => {
     if (!user?.id) return;
-    
+
     // Load from localStorage first (fast)
     const stored = localStorage.getItem(`${STORAGE_KEY}_${user.id}`);
     if (stored) {
@@ -39,16 +39,19 @@ export function useSidebarOrder() {
     // Then sync from database
     const loadFromDb = async () => {
       const { data } = await supabase
-        .from('user_preferences')
-        .select('sidebar_order')
-        .eq('user_id', user.id)
+        .from("user_preferences")
+        .select("sidebar_order")
+        .eq("user_id", user.id)
         .maybeSingle();
 
       if (data?.sidebar_order) {
         const dbOrder = data.sidebar_order as unknown as SidebarOrder;
-        if (dbOrder && typeof dbOrder === 'object') {
+        if (dbOrder && typeof dbOrder === "object") {
           setOrder(dbOrder);
-          localStorage.setItem(`${STORAGE_KEY}_${user.id}`, JSON.stringify(dbOrder));
+          localStorage.setItem(
+            `${STORAGE_KEY}_${user.id}`,
+            JSON.stringify(dbOrder),
+          );
         }
       }
     };
@@ -57,63 +60,82 @@ export function useSidebarOrder() {
   }, [user?.id]);
 
   // Save order to both localStorage and database
-  const saveOrder = useCallback(async (newOrder: SidebarOrder) => {
-    if (!user?.id) return;
-    
-    // Save to localStorage (fast)
-    localStorage.setItem(`${STORAGE_KEY}_${user.id}`, JSON.stringify(newOrder));
-    setOrder(newOrder);
+  const saveOrder = useCallback(
+    async (newOrder: SidebarOrder) => {
+      if (!user?.id) return;
 
-    // Save to database (background)
-    const { data: existing } = await supabase
-      .from('user_preferences')
-      .select('id')
-      .eq('user_id', user.id)
-      .maybeSingle();
+      // Save to localStorage (fast)
+      localStorage.setItem(
+        `${STORAGE_KEY}_${user.id}`,
+        JSON.stringify(newOrder),
+      );
+      setOrder(newOrder);
 
-    if (existing) {
-      await supabase
-        .from('user_preferences')
-        .update({ sidebar_order: JSON.stringify(newOrder) })
-        .eq('user_id', user.id);
-    } else {
-      await supabase
-        .from('user_preferences')
-        .insert([{
-          user_id: user.id,
-          sidebar_order: JSON.stringify(newOrder),
-        }]);
-    }
+      // Save to database (background)
+      const { data: existing } = await supabase
+        .from("user_preferences")
+        .select("id")
+        .eq("user_id", user.id)
+        .maybeSingle();
 
-    queryClient.invalidateQueries({ queryKey: ['user-preferences', user.id] });
-  }, [user?.id, queryClient]);
+      if (existing) {
+        await supabase
+          .from("user_preferences")
+          .update({ sidebar_order: JSON.stringify(newOrder) })
+          .eq("user_id", user.id);
+      } else {
+        await supabase.from("user_preferences").insert([
+          {
+            user_id: user.id,
+            sidebar_order: JSON.stringify(newOrder),
+          },
+        ]);
+      }
 
-  const updateSectionOrder = useCallback((sectionTitles: string[]) => {
-    const newOrder: SidebarOrder = {
-      sectionOrder: sectionTitles,
-      sections: order?.sections || [],
-    };
-    saveOrder(newOrder);
-  }, [order, saveOrder]);
+      queryClient.invalidateQueries({
+        queryKey: ["user-preferences", user.id],
+      });
+    },
+    [user?.id, queryClient],
+  );
 
-  const updateItemOrder = useCallback((sectionTitle: string, itemHrefs: string[]) => {
-    const existingSections = order?.sections || [];
-    const sectionIndex = existingSections.findIndex(s => s.sectionTitle === sectionTitle);
-    
-    let newSections: SectionOrder[];
-    if (sectionIndex >= 0) {
-      newSections = [...existingSections];
-      newSections[sectionIndex] = { sectionTitle, itemOrder: itemHrefs };
-    } else {
-      newSections = [...existingSections, { sectionTitle, itemOrder: itemHrefs }];
-    }
+  const updateSectionOrder = useCallback(
+    (sectionTitles: string[]) => {
+      const newOrder: SidebarOrder = {
+        sectionOrder: sectionTitles,
+        sections: order?.sections || [],
+      };
+      saveOrder(newOrder);
+    },
+    [order, saveOrder],
+  );
 
-    const newOrder: SidebarOrder = {
-      sectionOrder: order?.sectionOrder || [],
-      sections: newSections,
-    };
-    saveOrder(newOrder);
-  }, [order, saveOrder]);
+  const updateItemOrder = useCallback(
+    (sectionTitle: string, itemHrefs: string[]) => {
+      const existingSections = order?.sections || [];
+      const sectionIndex = existingSections.findIndex(
+        (s) => s.sectionTitle === sectionTitle,
+      );
+
+      let newSections: SectionOrder[];
+      if (sectionIndex >= 0) {
+        newSections = [...existingSections];
+        newSections[sectionIndex] = { sectionTitle, itemOrder: itemHrefs };
+      } else {
+        newSections = [
+          ...existingSections,
+          { sectionTitle, itemOrder: itemHrefs },
+        ];
+      }
+
+      const newOrder: SidebarOrder = {
+        sectionOrder: order?.sectionOrder || [],
+        sections: newSections,
+      };
+      saveOrder(newOrder);
+    },
+    [order, saveOrder],
+  );
 
   const resetOrder = useCallback(async () => {
     if (!user?.id) return;
@@ -122,17 +144,22 @@ export function useSidebarOrder() {
 
     // Also clear from database
     await supabase
-      .from('user_preferences')
+      .from("user_preferences")
       .update({ sidebar_order: null })
-      .eq('user_id', user.id);
+      .eq("user_id", user.id);
 
-    queryClient.invalidateQueries({ queryKey: ['user-preferences', user.id] });
+    queryClient.invalidateQueries({ queryKey: ["user-preferences", user.id] });
   }, [user?.id, queryClient]);
 
-  const getSectionItemOrder = useCallback((sectionTitle: string): string[] | null => {
-    const section = order?.sections.find(s => s.sectionTitle === sectionTitle);
-    return section?.itemOrder || null;
-  }, [order]);
+  const getSectionItemOrder = useCallback(
+    (sectionTitle: string): string[] | null => {
+      const section = order?.sections.find(
+        (s) => s.sectionTitle === sectionTitle,
+      );
+      return section?.itemOrder || null;
+    },
+    [order],
+  );
 
   return {
     order,

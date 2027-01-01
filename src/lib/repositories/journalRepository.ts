@@ -41,7 +41,6 @@ export interface JournalLineInput {
   department_id?: string | null;
 }
 
-
 export interface JournalHeaderInput {
   journal_date: string;
   description: string;
@@ -70,7 +69,8 @@ export const journalRepository = {
 
     if (filters.status === "posted") q = q.eq("is_posted", true);
     if (filters.status === "draft") q = q.eq("is_posted", false);
-    if (filters.fiscalPeriodId) q = q.eq("fiscal_period_id", filters.fiscalPeriodId);
+    if (filters.fiscalPeriodId)
+      q = q.eq("fiscal_period_id", filters.fiscalPeriodId);
     if (filters.sourceType) q = q.eq("source_type", filters.sourceType);
     if (filters.from) q = q.gte("journal_date", filters.from);
     if (filters.to) q = q.lte("journal_date", filters.to);
@@ -125,7 +125,6 @@ export const journalRepository = {
       department_id: l.department_id ?? null,
     }));
 
-
     const totalDebit = cleanLines.reduce((s, l) => s + l.debit_amount, 0);
     const totalCredit = cleanLines.reduce((s, l) => s + l.credit_amount, 0);
     if (Math.abs(totalDebit - totalCredit) > 0.01) {
@@ -147,7 +146,11 @@ export const journalRepository = {
       headers: buildRequestHeaders({ idempotencyKey: newIdempotencyKey() }),
     });
     if (error) throw mapRepoError(error, "تعذّر إنشاء القيد.");
-    const res = data as { success: boolean; journal_id?: string; error?: string };
+    const res = data as {
+      success: boolean;
+      journal_id?: string;
+      error?: string;
+    };
     if (!res?.success || !res.journal_id) {
       throw new Error(res?.error || "فشل إنشاء القيد.");
     }
@@ -169,7 +172,10 @@ export const journalRepository = {
    * The new journal is created as a draft so an accountant can review before
    * posting.
    */
-  async reverseJournal(id: string, reason: string): Promise<{ journal_id: string }> {
+  async reverseJournal(
+    id: string,
+    reason: string,
+  ): Promise<{ journal_id: string }> {
     const original = await this.getJournal(id);
     if (!original) throw new Error("القيد الأصلي غير موجود.");
     if (!original.is_posted) {
@@ -182,7 +188,10 @@ export const journalRepository = {
     return this.createManualJournal(
       {
         journal_date: today,
-        description: `عكس قيد ${original.journal_number}: ${reason}`.slice(0, 500),
+        description: `عكس قيد ${original.journal_number}: ${reason}`.slice(
+          0,
+          500,
+        ),
         fiscal_period_id: original.fiscal_period_id,
         source_type: "reversal",
         source_id: id,

@@ -66,12 +66,7 @@ export {
   type SheetSide,
 } from "./primitives/Sheet";
 export { Toaster, toast, type ToasterProps } from "./primitives/Toast";
-export {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-} from "./primitives/Tabs";
+export { Tabs, TabsList, TabsTrigger, TabsContent } from "./primitives/Tabs";
 export {
   Table,
   TableHeader,
@@ -102,7 +97,10 @@ export {
   type ShortcutBinding,
   type ShortcutScope,
 } from "./providers/ShortcutProvider";
-export { WorkspaceProvider, useWorkspaceContext } from "./providers/WorkspaceProvider";
+export {
+  WorkspaceProvider,
+  useWorkspaceContext,
+} from "./providers/WorkspaceProvider";
 
 // Shell — hooks
 export { useSidebar } from "./hooks/useSidebar";
@@ -123,10 +121,7 @@ export { Topbar, type TopbarProps } from "./layout/Topbar";
 export { NavigationTree } from "./layout/NavigationTree";
 export { Breadcrumbs } from "./layout/Breadcrumbs";
 export { WorkspaceSwitcher } from "./layout/WorkspaceSwitcher";
-export {
-  CommandPalette,
-  CommandPaletteTrigger,
-} from "./layout/CommandPalette";
+export { CommandPalette, CommandPaletteTrigger } from "./layout/CommandPalette";
 export { NotificationCenter } from "./layout/NotificationCenter";
 export { StatusBar } from "./layout/StatusBar";
 export { UserMenu, type UserMenuProps } from "./layout/UserMenu";

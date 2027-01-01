@@ -6,12 +6,24 @@
  * unmapped.json for manual review.
  * Default: --dry-run. Pass --write to persist.
  */
-import { walk, readArgs, writeReport, applyEdit, loadFile, SRC } from "./_lib/common.mjs";
+import {
+  walk,
+  readArgs,
+  writeReport,
+  applyEdit,
+  loadFile,
+  SRC,
+} from "./_lib/common.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const { write } = readArgs();
-const map = JSON.parse(readFileSync(join(process.cwd(), "scripts/fixes/_maps/color-map.json"), "utf8"));
+const map = JSON.parse(
+  readFileSync(
+    join(process.cwd(), "scripts/fixes/_maps/color-map.json"),
+    "utf8",
+  ),
+);
 const HEX_RE = /#[0-9a-fA-F]{3,8}\b/g;
 const RGB_RE = /rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)/g;
 
@@ -25,13 +37,21 @@ for (const rel of walk(SRC, new Set([".ts", ".tsx", ".css"]))) {
 
   next = next.replace(HEX_RE, (m) => {
     const key = m.toLowerCase();
-    if (map.hex[key]) { touched = true; return map.hex[key]; }
-    unmapped.hex.add(key); return m;
+    if (map.hex[key]) {
+      touched = true;
+      return map.hex[key];
+    }
+    unmapped.hex.add(key);
+    return m;
   });
   next = next.replace(RGB_RE, (m) => {
     const key = m.replace(/\s+/g, "").toLowerCase();
-    if (map.rgb[key]) { touched = true; return map.rgb[key]; }
-    unmapped.rgb.add(key); return m;
+    if (map.rgb[key]) {
+      touched = true;
+      return map.rgb[key];
+    }
+    unmapped.rgb.add(key);
+    return m;
   });
 
   if (touched) {
@@ -45,4 +65,6 @@ writeReport("fix-design-tokens.json", {
   changedFiles: changes,
   unmapped: { hex: [...unmapped.hex], rgb: [...unmapped.rgb] },
 });
-console.log(`[fix-design-tokens] ${write ? "wrote" : "would write"} ${changes.length} files; unmapped: ${unmapped.hex.size} hex, ${unmapped.rgb.size} rgb`);
+console.log(
+  `[fix-design-tokens] ${write ? "wrote" : "would write"} ${changes.length} files; unmapped: ${unmapped.hex.size} hex, ${unmapped.rgb.size} rgb`,
+);

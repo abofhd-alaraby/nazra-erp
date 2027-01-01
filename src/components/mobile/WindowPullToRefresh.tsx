@@ -19,7 +19,10 @@ interface WindowPullToRefreshProps {
  * (مثل صفحات داخل PageWrapper). يكتفي بحقن مؤشّر مرئي ولا يلفّ المحتوى.
  */
 export const WindowPullToRefresh = memo(function WindowPullToRefresh({
-  onRefresh, threshold = 80, maxPull = 120, disabled,
+  onRefresh,
+  threshold = 80,
+  maxPull = 120,
+  disabled,
 }: WindowPullToRefreshProps) {
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -27,27 +30,40 @@ export const WindowPullToRefresh = memo(function WindowPullToRefresh({
   const startY = useRef<number | null>(null);
   const triggeredHaptic = useRef(false);
 
-  const handleStart = useCallback((e: TouchEvent) => {
-    if (disabled || refreshing) return;
-    if (window.scrollY > 2) return;
-    startY.current = e.touches[0].clientY;
-    triggeredHaptic.current = false;
-  }, [disabled, refreshing]);
-
-  const handleMove = useCallback((e: TouchEvent) => {
-    if (startY.current == null || disabled || refreshing) return;
-    if (window.scrollY > 2) { startY.current = null; setPull(0); return; }
-    const dy = e.touches[0].clientY - startY.current;
-    if (dy <= 0) { setPull(0); return; }
-    const distance = Math.min(dy * 0.5, maxPull);
-    setPull(distance);
-    if (distance >= threshold && !triggeredHaptic.current) {
-      haptics.medium();
-      triggeredHaptic.current = true;
-    } else if (distance < threshold) {
+  const handleStart = useCallback(
+    (e: TouchEvent) => {
+      if (disabled || refreshing) return;
+      if (window.scrollY > 2) return;
+      startY.current = e.touches[0].clientY;
       triggeredHaptic.current = false;
-    }
-  }, [disabled, refreshing, maxPull, threshold]);
+    },
+    [disabled, refreshing],
+  );
+
+  const handleMove = useCallback(
+    (e: TouchEvent) => {
+      if (startY.current == null || disabled || refreshing) return;
+      if (window.scrollY > 2) {
+        startY.current = null;
+        setPull(0);
+        return;
+      }
+      const dy = e.touches[0].clientY - startY.current;
+      if (dy <= 0) {
+        setPull(0);
+        return;
+      }
+      const distance = Math.min(dy * 0.5, maxPull);
+      setPull(distance);
+      if (distance >= threshold && !triggeredHaptic.current) {
+        haptics.medium();
+        triggeredHaptic.current = true;
+      } else if (distance < threshold) {
+        triggeredHaptic.current = false;
+      }
+    },
+    [disabled, refreshing, maxPull, threshold],
+  );
 
   const handleEnd = useCallback(async () => {
     if (startY.current == null) return;
@@ -95,10 +111,12 @@ export const WindowPullToRefresh = memo(function WindowPullToRefresh({
       style={{ opacity: refreshing || done ? 1 : opacity }}
       aria-live="polite"
     >
-      <div className={cn(
-        "flex items-center gap-2 px-3 h-10 rounded-full border bg-card/95 backdrop-blur shadow-lg",
-        done && "text-success border-success/30",
-      )}>
+      <div
+        className={cn(
+          "flex items-center gap-2 px-3 h-10 rounded-full border bg-card/95 backdrop-blur shadow-lg",
+          done && "text-success border-success/30",
+        )}
+      >
         {refreshing ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin text-primary" />
@@ -112,10 +130,18 @@ export const WindowPullToRefresh = memo(function WindowPullToRefresh({
         ) : (
           <>
             <RefreshCw
-              className={cn("h-4 w-4 transition-colors", reached ? "text-primary" : "text-muted-foreground")}
+              className={cn(
+                "h-4 w-4 transition-colors",
+                reached ? "text-primary" : "text-muted-foreground",
+              )}
               style={{ transform: `rotate(${rotation}deg)` }}
             />
-            <span className={cn("text-xs font-medium", reached ? "text-primary" : "text-muted-foreground")}>
+            <span
+              className={cn(
+                "text-xs font-medium",
+                reached ? "text-primary" : "text-muted-foreground",
+              )}
+            >
               {reached ? "أفلت للتحديث" : "اسحب للتحديث"}
             </span>
           </>

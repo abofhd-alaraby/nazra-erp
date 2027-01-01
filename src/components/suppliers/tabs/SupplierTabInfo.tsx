@@ -1,3 +1,5 @@
-import { lazy } from 'react';
-const SupplierInfoTab = lazy(() => import('@/components/suppliers/SupplierInfoTab'));
+import { lazy } from "react";
+const SupplierInfoTab = lazy(
+  () => import("@/components/suppliers/SupplierInfoTab"),
+);
 export default SupplierInfoTab;

@@ -1,14 +1,29 @@
-import React, { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { reportsQueryService } from '@/lib/queries/reportsQueryService';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { AlertTriangle, Clock, AlertCircle, CheckCircle } from '@/ui/icons';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { formatNumber, formatPercent } from '@/lib/format';
-
+import React, { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { reportsQueryService } from "@/lib/queries/reportsQueryService";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { AlertTriangle, Clock, AlertCircle, CheckCircle } from "@/ui/icons";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Cell,
+} from "recharts";
+import { formatMoney, formatNumber, formatPercent } from "@/lib/format";
+import { BasisNote } from "@/components/reports/BasisNote";
 
 interface AgingBucket {
   label: string;
@@ -19,19 +34,42 @@ interface AgingBucket {
 }
 
 const agingBuckets: AgingBucket[] = [
-  { label: 'حالي (0-30 يوم)', minDays: 0, maxDays: 30, color: 'hsl(var(--success))', icon: CheckCircle },
-  { label: 'متأخر (31-60 يوم)', minDays: 31, maxDays: 60, color: 'hsl(var(--warning))', icon: Clock },
-  { label: 'خطر (61-90 يوم)', minDays: 61, maxDays: 90, color: 'hsl(var(--destructive))', icon: AlertTriangle },
-  { label: 'حرج (>90 يوم)', minDays: 91, maxDays: null, color: 'hsl(142 76% 36%)', icon: AlertCircle },
+  {
+    label: "حالي (0-30 يوم)",
+    minDays: 0,
+    maxDays: 30,
+    color: "hsl(var(--success))",
+    icon: CheckCircle,
+  },
+  {
+    label: "متأخر (31-60 يوم)",
+    minDays: 31,
+    maxDays: 60,
+    color: "hsl(var(--warning))",
+    icon: Clock,
+  },
+  {
+    label: "خطر (61-90 يوم)",
+    minDays: 61,
+    maxDays: 90,
+    color: "hsl(var(--destructive))",
+    icon: AlertTriangle,
+  },
+  {
+    label: "حرج (>90 يوم)",
+    minDays: 91,
+    maxDays: null,
+    color: "hsl(142 76% 36%)",
+    icon: AlertCircle,
+  },
 ];
 
 export function AgingReport() {
   const { data: invoices, isLoading } = useQuery({
-    queryKey: ['aging-report'],
+    queryKey: ["aging-report"],
     queryFn: () => reportsQueryService.listUnpaidInvoicesWithCustomer(),
     staleTime: 60000,
   });
-
 
   interface AgingInvoice {
     id: string;
@@ -47,17 +85,22 @@ export function AgingReport() {
     if (!invoices) return [];
 
     const today = new Date();
-    const bucketData = agingBuckets.map(bucket => ({
+    const bucketData = agingBuckets.map((bucket) => ({
       ...bucket,
       invoices: [] as AgingInvoice[],
       totalAmount: 0,
       count: 0,
     }));
 
-    invoices.forEach(invoice => {
-      const dueDate = invoice.due_date ? new Date(invoice.due_date) : new Date(invoice.created_at);
-      const daysPastDue = Math.floor((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
-      const remainingAmount = (invoice.total_amount || 0) - (invoice.paid_amount || 0);
+    invoices.forEach((invoice) => {
+      const dueDate = invoice.due_date
+        ? new Date(invoice.due_date)
+        : new Date(invoice.created_at);
+      const daysPastDue = Math.floor(
+        (today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24),
+      );
+      const remainingAmount =
+        (invoice.total_amount || 0) - (invoice.paid_amount || 0);
 
       for (const bucketInfo of bucketData) {
         if (
@@ -84,8 +127,8 @@ export function AgingReport() {
   }, [agingData]);
 
   const chartData = useMemo(() => {
-    return agingData.map(bucket => ({
-      name: bucket.label.split(' ')[0],
+    return agingData.map((bucket) => ({
+      name: bucket.label.split(" ")[0],
       amount: bucket.totalAmount,
       count: bucket.count,
       color: bucket.color,
@@ -96,7 +139,7 @@ export function AgingReport() {
     return (
       <div className="space-y-4">
         <div className="grid gap-4 md:grid-cols-4">
-          {[1, 2, 3, 4].map(i => (
+          {[1, 2, 3, 4].map((i) => (
             <Skeleton key={i} className="h-32 rounded-lg" />
           ))}
         </div>
@@ -112,18 +155,21 @@ export function AgingReport() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {agingData.map((bucket) => {
           const Icon = bucket.icon;
-          const percentage = totalOutstanding > 0 
-            ? (bucket.totalAmount / totalOutstanding) * 100 
-            : 0;
+          const percentage =
+            totalOutstanding > 0
+              ? (bucket.totalAmount / totalOutstanding) * 100
+              : 0;
 
           return (
             <Card key={bucket.label}>
               <CardContent className="pt-6">
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
-                    <p className="text-sm text-muted-foreground">{bucket.label}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {bucket.label}
+                    </p>
                     <p className="text-2xl font-bold mt-1">
-                      {formatNumber(bucket.totalAmount)} ج.م
+                      {formatMoney(bucket.totalAmount)}
                     </p>
                     <div className="flex items-center gap-2 mt-2">
                       <Badge variant="secondary" className="text-xs">
@@ -134,19 +180,21 @@ export function AgingReport() {
                       </span>
                     </div>
                   </div>
-                  <div 
+                  <div
                     className="h-10 w-10 rounded-lg flex items-center justify-center"
-                    style={{ backgroundColor: bucket.color + '20' }}
+                    style={{ backgroundColor: bucket.color + "20" }}
                   >
                     <Icon className="h-5 w-5" style={{ color: bucket.color }} />
                   </div>
                 </div>
-                <Progress 
-                  value={percentage} 
+                <Progress
+                  value={percentage}
                   className="mt-3 h-2"
-                  style={{ 
-                    '--progress-background': bucket.color 
-                  } as React.CSSProperties}
+                  style={
+                    {
+                      "--progress-background": bucket.color,
+                    } as React.CSSProperties
+                  }
                 />
               </CardContent>
             </Card>
@@ -159,7 +207,8 @@ export function AgingReport() {
         <CardHeader>
           <CardTitle>توزيع أعمار الديون</CardTitle>
           <CardDescription>
-            إجمالي المستحقات: {formatNumber(totalOutstanding)} ج.م
+            إجمالي المستحقات: {formatMoney(totalOutstanding)}
+            <BasisNote figure="salesOutstanding" className="mt-1" />
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -169,15 +218,15 @@ export function AgingReport() {
                 <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                 <XAxis type="number" />
                 <YAxis dataKey="name" type="category" width={80} />
-                <Tooltip 
-                  contentStyle={{ 
-                    backgroundColor: 'hsl(var(--card))',
-                    border: '1px solid hsl(var(--border))',
-                    borderRadius: '8px'
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "hsl(var(--card))",
+                    border: "1px solid hsl(var(--border))",
+                    borderRadius: "8px",
                   }}
                   formatter={(value: number, name: string) => [
-                    formatNumber(value) + ' ج.م',
-                    'المبلغ'
+                    formatNumber(value),
+                    "المبلغ",
                   ]}
                 />
                 <Bar dataKey="amount" radius={4}>
@@ -199,48 +248,51 @@ export function AgingReport() {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {agingData.map((bucket) => (
-              bucket.invoices.length > 0 && (
-                <div key={bucket.label} className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <div 
-                      className="h-3 w-3 rounded-full" 
-                      style={{ backgroundColor: bucket.color }}
-                    />
-                    <h4 className="font-medium">{bucket.label}</h4>
-                    <Badge variant="outline">{bucket.count}</Badge>
-                  </div>
-                  <div className="space-y-2 pe-5">
-                    {bucket.invoices.slice(0, 5).map((invoice) => (
-                      <div 
-                        key={invoice.id}
-                        className="flex items-center justify-between p-3 rounded-lg bg-muted/50"
-                      >
-                        <div>
-                          <p className="font-medium">{invoice.invoice_number}</p>
-                          <p className="text-sm text-muted-foreground">
-                            {invoice.customers?.name || 'عميل'}
-                          </p>
+            {agingData.map(
+              (bucket) =>
+                bucket.invoices.length > 0 && (
+                  <div key={bucket.label} className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="h-3 w-3 rounded-full"
+                        style={{ backgroundColor: bucket.color }}
+                      />
+                      <h4 className="font-medium">{bucket.label}</h4>
+                      <Badge variant="outline">{bucket.count}</Badge>
+                    </div>
+                    <div className="space-y-2 pe-5">
+                      {bucket.invoices.slice(0, 5).map((invoice) => (
+                        <div
+                          key={invoice.id}
+                          className="flex items-center justify-between p-3 rounded-lg bg-muted/50"
+                        >
+                          <div>
+                            <p className="font-medium">
+                              {invoice.invoice_number}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              {invoice.customers?.name || "عميل"}
+                            </p>
+                          </div>
+                          <div className="text-end">
+                            <p className="font-bold">
+                              {formatMoney(invoice.remainingAmount)}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              متأخر {invoice.daysPastDue} يوم
+                            </p>
+                          </div>
                         </div>
-                        <div className="text-end">
-                          <p className="font-bold">
-                            {formatNumber(invoice.remainingAmount)} ج.م
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            متأخر {invoice.daysPastDue} يوم
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                    {bucket.invoices.length > 5 && (
-                      <p className="text-sm text-muted-foreground text-center">
-                        و{bucket.invoices.length - 5} فواتير أخرى...
-                      </p>
-                    )}
+                      ))}
+                      {bucket.invoices.length > 5 && (
+                        <p className="text-sm text-muted-foreground text-center">
+                          و{bucket.invoices.length - 5} فواتير أخرى...
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )
-            ))}
+                ),
+            )}
           </div>
         </CardContent>
       </Card>

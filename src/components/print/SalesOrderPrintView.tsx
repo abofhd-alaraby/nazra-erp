@@ -23,7 +23,11 @@ interface SalesOrderPrintViewProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export function SalesOrderPrintView({ orderId, open, onOpenChange }: SalesOrderPrintViewProps) {
+export function SalesOrderPrintView({
+  orderId,
+  open,
+  onOpenChange,
+}: SalesOrderPrintViewProps) {
   const [downloading, setDownloading] = useState(false);
   const { tenantId } = useTenant();
 
@@ -44,7 +48,6 @@ export function SalesOrderPrintView({ orderId, open, onOpenChange }: SalesOrderP
     enabled: !!orderId && open,
   });
 
-
   const handlePrint = () => window.print();
 
   const handleDownloadPDF = async () => {
@@ -52,13 +55,14 @@ export function SalesOrderPrintView({ orderId, open, onOpenChange }: SalesOrderP
     setDownloading(true);
     try {
       await routePdfRequest({
-        docType: 'sales_order',
+        docType: "sales_order",
         data: { ...order, items },
-        tenantId: tenantId ?? (order as { tenant_id?: string }).tenant_id ?? null,
+        tenantId:
+          tenantId ?? (order as { tenant_id?: string }).tenant_id ?? null,
       });
       toast.success("تم تحميل ملف PDF بنجاح");
     } catch (error) {
-      logErrorSafely('SalesOrderPrintView', error);
+      logErrorSafely("SalesOrderPrintView", error);
       toast.error("فشل في إنشاء ملف PDF");
     } finally {
       setDownloading(false);
@@ -74,8 +78,16 @@ export function SalesOrderPrintView({ orderId, open, onOpenChange }: SalesOrderP
           <DialogTitle className="flex items-center justify-between">
             <span>معاينة أمر البيع</span>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={handleDownloadPDF} disabled={downloading}>
-                {downloading ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
+              <Button
+                variant="outline"
+                onClick={handleDownloadPDF}
+                disabled={downloading}
+              >
+                {downloading ? (
+                  <Loader2 className="h-4 w-4 ms-2 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4 ms-2" />
+                )}
                 تحميل PDF
               </Button>
               <Button onClick={handlePrint}>
@@ -110,7 +122,9 @@ export function SalesOrderPrintView({ orderId, open, onOpenChange }: SalesOrderP
             total: Number(item.total_price),
           }))}
           subtotal={Number(order.subtotal)}
-          discount={order.discount_amount ? Number(order.discount_amount) : undefined}
+          discount={
+            order.discount_amount ? Number(order.discount_amount) : undefined
+          }
           tax={order.tax_amount ? Number(order.tax_amount) : undefined}
           total={Number(order.total_amount)}
           notes={order.notes || undefined}

@@ -4,7 +4,14 @@
  * @canonicalState Spike
  * @since UX-1E
  */
-import { mulberry32, pick, rngInt, seededId, seededIsoDate, SEED } from "./seed";
+import {
+  mulberry32,
+  pick,
+  rngInt,
+  seededId,
+  seededIsoDate,
+  SEED,
+} from "./seed";
 
 export interface MockCustomer {
   readonly id: string;
@@ -18,7 +25,16 @@ export interface MockCustomer {
 }
 
 const CITIES = ["Riyadh", "Jeddah", "Dammam", "Mecca", "Medina", "Khobar"];
-const FIRST = ["Acme", "Globex", "Initech", "Umbrella", "Soylent", "Hooli", "Stark", "Wayne"];
+const FIRST = [
+  "Acme",
+  "Globex",
+  "Initech",
+  "Umbrella",
+  "Soylent",
+  "Hooli",
+  "Stark",
+  "Wayne",
+];
 const LAST = ["Co.", "Industries", "LLC", "Holdings", "Group", "Trading"];
 
 export function buildCustomers(count = 200, seed = SEED): MockCustomer[] {

@@ -1,15 +1,15 @@
-import { useState } from 'react';
-import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
-import { Calendar as CalendarIcon } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
+import { useState } from "react";
+import { format } from "date-fns";
+import { ar } from "date-fns/locale";
+import { Calendar as CalendarIcon } from "@/ui/icons";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@/components/ui/popover';
-import { cn } from '@/lib/utils';
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
 interface DateRangePickerProps {
   from: Date | undefined;
@@ -26,15 +26,15 @@ export function DateRangePicker({ from, to, onSelect }: DateRangePickerProps) {
         <Button
           variant="outline"
           className={cn(
-            'w-64 justify-start text-start font-normal',
-            !from && !to && 'text-muted-foreground'
+            "w-64 justify-start text-start font-normal",
+            !from && !to && "text-muted-foreground",
           )}
         >
           <CalendarIcon className="ms-2 h-4 w-4" />
           {from && to ? (
             <>
-              {format(from, 'dd/MM/yyyy', { locale: ar })} -{' '}
-              {format(to, 'dd/MM/yyyy', { locale: ar })}
+              {format(from, "dd/MM/yyyy", { locale: ar })} -{" "}
+              {format(to, "dd/MM/yyyy", { locale: ar })}
             </>
           ) : (
             <span>اختر الفترة</span>

@@ -17,7 +17,13 @@
  *   - Every scripts/audits/output/*surface.manifest.json
  *   - PROJECT_MAP.md
  */
-import { readFileSync, writeFileSync, readdirSync, existsSync, statSync } from "node:fs";
+import {
+  readFileSync,
+  writeFileSync,
+  readdirSync,
+  existsSync,
+  statSync,
+} from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join, resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,7 +38,9 @@ if (!phaseArg || !seqArg) {
   process.exit(2);
 }
 if (!/^[A-Z0-9-]+$/.test(phaseArg)) {
-  console.error(`[baseline] invalid phase '${phaseArg}' (must match /^[A-Z0-9-]+$/)`);
+  console.error(
+    `[baseline] invalid phase '${phaseArg}' (must match /^[A-Z0-9-]+$/)`,
+  );
   process.exit(2);
 }
 if (!/^\d{3}$/.test(seqArg)) {
@@ -58,7 +66,7 @@ const adrFiles = readdirSync(adrDir)
   .map((f) => join(adrDir, f))
   .filter((abs) => {
     const src = readFileSync(abs, "utf8");
-    return /^\s*[-*]?\s*\*\*Status:\*\*\s*Accepted/mi.test(src);
+    return /^\s*[-*]?\s*\*\*Status:\*\*\s*Accepted/im.test(src);
   });
 
 // 2) Lock files
@@ -82,7 +90,12 @@ const projectMapCandidates = [
   join(ROOT, "docs/architecture/PROJECT_MAP.md"),
 ].filter((p) => existsSync(p) && statSync(p).isFile());
 
-const entries = [...adrFiles, ...lockFiles, ...surfaceFiles, ...projectMapCandidates]
+const entries = [
+  ...adrFiles,
+  ...lockFiles,
+  ...surfaceFiles,
+  ...projectMapCandidates,
+]
   .map((abs) => ({ path: rel(abs), sha256: fileSha(abs) }))
   .sort((a, b) => a.path.localeCompare(b.path));
 

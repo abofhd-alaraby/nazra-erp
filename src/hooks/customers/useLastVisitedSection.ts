@@ -27,13 +27,21 @@ export function useLastVisitedSection(customerId: string | undefined) {
     }
   }, [customerId]);
 
-  const write = useCallback((section: MobileSectionId) => {
-    if (!customerId) return;
-    try {
-      const payload: Stored = { section, ts: Date.now() };
-      sessionStorage.setItem(KEY_PREFIX + customerId, JSON.stringify(payload));
-    } catch { /* quota — ignore */ }
-  }, [customerId]);
+  const write = useCallback(
+    (section: MobileSectionId) => {
+      if (!customerId) return;
+      try {
+        const payload: Stored = { section, ts: Date.now() };
+        sessionStorage.setItem(
+          KEY_PREFIX + customerId,
+          JSON.stringify(payload),
+        );
+      } catch {
+        /* quota — ignore */
+      }
+    },
+    [customerId],
+  );
 
   return { read, write };
 }

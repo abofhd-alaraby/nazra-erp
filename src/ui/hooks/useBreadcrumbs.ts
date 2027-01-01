@@ -10,7 +10,7 @@ import type { Breadcrumb, NavNode } from "../layout/types";
 function walkNavForPath(
   nodes: readonly NavNode[],
   pathname: string,
-  trail: Breadcrumb[] = []
+  trail: Breadcrumb[] = [],
 ): Breadcrumb[] | null {
   for (const node of nodes) {
     const next = [...trail, { label: node.title, to: node.to }];

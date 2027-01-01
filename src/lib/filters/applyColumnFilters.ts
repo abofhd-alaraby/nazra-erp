@@ -6,7 +6,10 @@
  *
  * Semantics: values inside one column are OR-ed (`in`), columns are AND-ed.
  */
-import type { ColumnFilter, ColumnFilters } from '@/components/ui/column-filter';
+import type {
+  ColumnFilter,
+  ColumnFilters,
+} from "@/components/ui/column-filter";
 
 /** Narrow view of the Supabase filter builder; keeps this module testable. */
 interface FilterableQuery {
@@ -21,49 +24,58 @@ interface FilterableQuery {
 
 const escapeLike = (s: string) => s.replace(/[%_]/g, (c) => `\\${c}`);
 
-function applyOne(q: FilterableQuery, column: string, f: ColumnFilter): FilterableQuery {
+function applyOne(
+  q: FilterableQuery,
+  column: string,
+  f: ColumnFilter,
+): FilterableQuery {
   switch (f.kind) {
-    case 'options': {
+    case "options": {
       const values = f.values ?? [];
       if (values.length === 0) return q;
-      return values.length === 1 ? q.eq(column, values[0]) : q.in(column, values);
+      return values.length === 1
+        ? q.eq(column, values[0])
+        : q.in(column, values);
     }
-    case 'text': {
+    case "text": {
       // Picked values win over the free term: they are an explicit OR-set
       // (OPA-UI-003 / FLT-001 — e.g. two customers at once).
       const picked = f.values ?? [];
       if (picked.length > 0) {
-        return picked.length === 1 ? q.eq(column, picked[0]) : q.in(column, picked);
+        return picked.length === 1
+          ? q.eq(column, picked[0])
+          : q.in(column, picked);
       }
-      const term = (f.text ?? '').trim();
+      const term = (f.text ?? "").trim();
       if (!term) return q;
       const safe = escapeLike(term);
       switch (f.operator) {
-        case 'equals':
+        case "equals":
           return q.ilike(column, safe);
-        case 'startsWith':
+        case "startsWith":
           return q.ilike(column, `${safe}%`);
-        case 'endsWith':
+        case "endsWith":
           return q.ilike(column, `%${safe}`);
         default:
           return q.ilike(column, `%${safe}%`);
       }
     }
-    case 'date': {
+    case "date": {
       let next = q;
       if (f.from) next = next.gte(column, `${f.from}T00:00:00`);
       if (f.to) next = next.lte(column, `${f.to}T23:59:59.999`);
       return next;
     }
-    case 'number': {
-      const from = f.from === '' || f.from === undefined ? undefined : Number(f.from);
-      const to = f.to === '' || f.to === undefined ? undefined : Number(f.to);
+    case "number": {
+      const from =
+        f.from === "" || f.from === undefined ? undefined : Number(f.from);
+      const to = f.to === "" || f.to === undefined ? undefined : Number(f.to);
       switch (f.operator) {
-        case 'gt':
+        case "gt":
           return from === undefined ? q : q.gt(column, from);
-        case 'lt':
+        case "lt":
           return from === undefined ? q : q.lt(column, from);
-        case 'eq':
+        case "eq":
           return from === undefined ? q : q.eq(column, from);
         default: {
           let next = q;

@@ -40,26 +40,41 @@ const HANDLER_RE = /\/handlers\//;
 const BANS = [
   { re: /\bnew\s+Date\s*\(/g, why: "raw Date() — use ClockPort" },
   { re: /\bDate\.now\s*\(/g, why: "raw Date.now() — use ClockPort" },
-  { re: /\bperformance\.now\s*\(/g, why: "raw performance.now() — use ClockPort" },
-  { re: /\bcrypto\.randomUUID\s*\(/g, why: "non-deterministic identity — use IdPort" },
+  {
+    re: /\bperformance\.now\s*\(/g,
+    why: "raw performance.now() — use ClockPort",
+  },
+  {
+    re: /\bcrypto\.randomUUID\s*\(/g,
+    why: "non-deterministic identity — use IdPort",
+  },
   { re: /\bMath\.random\s*\(/g, why: "non-deterministic — use IdPort" },
-  { re: /from\s+["'](uuid|nanoid)["']/g, why: "non-deterministic identity package" },
+  {
+    re: /from\s+["'](uuid|nanoid)["']/g,
+    why: "non-deterministic identity package",
+  },
   { re: /\bwindow\./g, why: "browser global: window" },
   { re: /\bdocument\./g, why: "browser global: document" },
   { re: /\blocalStorage\b/g, why: "browser global: localStorage" },
   { re: /\bsessionStorage\b/g, why: "browser global: sessionStorage" },
   { re: /\bnavigator\./g, why: "browser global: navigator" },
-  { re: /from\s+["']@supabase\/[^"']+["']/g, why: "infrastructure import (@supabase)" },
+  {
+    re: /from\s+["']@supabase\/[^"']+["']/g,
+    why: "infrastructure import (@supabase)",
+  },
   { re: /from\s+["'](axios|ky)["']/g, why: "infrastructure HTTP client" },
   { re: /\bawait\s+fetch\s*\(/g, why: "raw fetch() in application layer" },
-  { re: /\bthrow\s+new\s+\w*Error\s*\(/g, why: "handlers must not throw — return Result" },
+  {
+    re: /\bthrow\s+new\s+\w*Error\s*\(/g,
+    why: "handlers must not throw — return Result",
+  },
   {
     re: /from\s+["']@\/domain\/finance\/[^"']+["']/g,
-    why: "deep domain import — use `from \"@/domain/finance\"`",
+    why: 'deep domain import — use `from "@/domain/finance"`',
   },
   {
     re: /from\s+["'](?:\.\.\/)+domain\/finance\/[^"']+["']/g,
-    why: "deep domain relative import — use `from \"@/domain/finance\"`",
+    why: 'deep domain relative import — use `from "@/domain/finance"`',
   },
 ];
 
@@ -120,7 +135,9 @@ for (const f of walk(SCOPE)) {
 
 violations.sort(
   (a, b) =>
-    a.file.localeCompare(b.file) || a.line - b.line || a.why.localeCompare(b.why),
+    a.file.localeCompare(b.file) ||
+    a.line - b.line ||
+    a.why.localeCompare(b.why),
 );
 
 const report = {

@@ -6,7 +6,14 @@
  */
 import { useEffect, useMemo } from "react";
 import { AdaptiveShell } from "@/components/layout/AdaptiveShell";
-import { ARABIC_SA, CounterIdPort, StaticEnv, StaticFlagAdapter, SystemClock, SYSTEM_TENANT } from "@/kernel";
+import {
+  ARABIC_SA,
+  CounterIdPort,
+  StaticEnv,
+  StaticFlagAdapter,
+  SystemClock,
+  SYSTEM_TENANT,
+} from "@/kernel";
 import { PlatformRuntime, RuntimeContext } from "../runtime";
 import { PortRegistry } from "../ports";
 
@@ -37,7 +44,9 @@ export function PlatformShell(props: PlatformShellProps) {
       await runtime.startup();
       if (cancelled) return;
       await runtime.hydration();
-    })().catch((e) => runtime.fail(e instanceof Error ? e : new Error(String(e))));
+    })().catch((e) =>
+      runtime.fail(e instanceof Error ? e : new Error(String(e))),
+    );
     return () => {
       cancelled = true;
       void runtime.shutdown();

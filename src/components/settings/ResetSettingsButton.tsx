@@ -1,5 +1,5 @@
-import { useState, forwardRef } from 'react';
-import { Button } from '@/components/ui/button';
+import { useState, forwardRef } from "react";
+import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,37 +10,47 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { RotateCcw, AlertTriangle } from '@/ui/icons';
-import { toast } from 'sonner';
+} from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RotateCcw, AlertTriangle } from "@/ui/icons";
+import { toast } from "sonner";
 
 interface ResetSettingsButtonProps {
   onReset: () => void;
   sectionName?: string;
   requireConfirmation?: boolean;
-  variant?: 'default' | 'outline' | 'ghost' | 'destructive';
-  size?: 'default' | 'sm' | 'lg' | 'icon';
+  variant?: "default" | "outline" | "ghost" | "destructive";
+  size?: "default" | "sm" | "lg" | "icon";
 }
 
-export const ResetSettingsButton = forwardRef<HTMLButtonElement, ResetSettingsButtonProps>(
-  function ResetSettingsButton(
-    { onReset, sectionName, requireConfirmation = false, variant = 'outline', size = 'default' },
-    ref
-  ) {
-  const [confirmText, setConfirmText] = useState('');
+export const ResetSettingsButton = forwardRef<
+  HTMLButtonElement,
+  ResetSettingsButtonProps
+>(function ResetSettingsButton(
+  {
+    onReset,
+    sectionName,
+    requireConfirmation = false,
+    variant = "outline",
+    size = "default",
+  },
+  ref,
+) {
+  const [confirmText, setConfirmText] = useState("");
   const [isOpen, setIsOpen] = useState(false);
 
   const handleReset = () => {
-    if (requireConfirmation && confirmText !== 'RESET') {
-      toast.error('يرجى كتابة RESET للتأكيد');
+    if (requireConfirmation && confirmText !== "RESET") {
+      toast.error("يرجى كتابة RESET للتأكيد");
       return;
     }
     onReset();
-    setConfirmText('');
+    setConfirmText("");
     setIsOpen(false);
-    toast.success(sectionName ? `تم إعادة تعيين ${sectionName}` : 'تم إعادة التعيين بنجاح');
+    toast.success(
+      sectionName ? `تم إعادة تعيين ${sectionName}` : "تم إعادة التعيين بنجاح",
+    );
   };
 
   return (
@@ -48,7 +58,8 @@ export const ResetSettingsButton = forwardRef<HTMLButtonElement, ResetSettingsBu
       <AlertDialogTrigger asChild>
         <Button ref={ref} variant={variant} size={size} className="gap-2">
           <RotateCcw className="h-4 w-4" />
-          {size !== 'icon' && (sectionName ? `إعادة تعيين ${sectionName}` : 'استعادة الافتراضي')}
+          {size !== "icon" &&
+            (sectionName ? `إعادة تعيين ${sectionName}` : "استعادة الافتراضي")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
@@ -58,17 +69,20 @@ export const ResetSettingsButton = forwardRef<HTMLButtonElement, ResetSettingsBu
             تأكيد إعادة التعيين
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {sectionName 
+            {sectionName
               ? `هل أنت متأكد من إعادة تعيين إعدادات ${sectionName}؟ سيتم استعادة القيم الافتراضية.`
-              : 'هل أنت متأكد من إعادة تعيين جميع الإعدادات؟ لا يمكن التراجع عن هذا الإجراء.'
-            }
+              : "هل أنت متأكد من إعادة تعيين جميع الإعدادات؟ لا يمكن التراجع عن هذا الإجراء."}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
         {requireConfirmation && (
           <div className="space-y-2 py-2">
             <Label htmlFor="confirm">
-              اكتب <span className="font-mono font-bold text-destructive">RESET</span> للتأكيد
+              اكتب{" "}
+              <span className="font-mono font-bold text-destructive">
+                RESET
+              </span>{" "}
+              للتأكيد
             </Label>
             <Input
               id="confirm"
@@ -82,11 +96,13 @@ export const ResetSettingsButton = forwardRef<HTMLButtonElement, ResetSettingsBu
         )}
 
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={() => setConfirmText('')}>إلغاء</AlertDialogCancel>
+          <AlertDialogCancel onClick={() => setConfirmText("")}>
+            إلغاء
+          </AlertDialogCancel>
           <AlertDialogAction
             onClick={handleReset}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            disabled={requireConfirmation && confirmText !== 'RESET'}
+            disabled={requireConfirmation && confirmText !== "RESET"}
           >
             <RotateCcw className="h-4 w-4 ms-2" />
             إعادة التعيين

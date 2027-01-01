@@ -18,7 +18,10 @@ export const notificationsRepository = {
    * Returns the title|link composite keys for notifications created today
    * matching the provided links — used for deduplication.
    */
-  async existingTodayKeys(userId: string, links: string[]): Promise<Set<string>> {
+  async existingTodayKeys(
+    userId: string,
+    links: string[],
+  ): Promise<Set<string>> {
     if (!links.length) return new Set();
     const today = new Date().toISOString().slice(0, 10);
     const data = await unwrap(

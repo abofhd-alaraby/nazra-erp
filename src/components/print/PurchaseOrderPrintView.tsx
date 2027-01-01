@@ -23,7 +23,11 @@ interface PurchaseOrderPrintViewProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export function PurchaseOrderPrintView({ orderId, open, onOpenChange }: PurchaseOrderPrintViewProps) {
+export function PurchaseOrderPrintView({
+  orderId,
+  open,
+  onOpenChange,
+}: PurchaseOrderPrintViewProps) {
   const [downloading, setDownloading] = useState(false);
   const { tenantId } = useTenant();
 
@@ -44,7 +48,6 @@ export function PurchaseOrderPrintView({ orderId, open, onOpenChange }: Purchase
     enabled: !!orderId && open,
   });
 
-
   const handlePrint = () => window.print();
 
   const handleDownloadPDF = async () => {
@@ -52,13 +55,14 @@ export function PurchaseOrderPrintView({ orderId, open, onOpenChange }: Purchase
     setDownloading(true);
     try {
       await routePdfRequest({
-        docType: 'purchase_order',
+        docType: "purchase_order",
         data: { ...order, items },
-        tenantId: tenantId ?? (order as { tenant_id?: string }).tenant_id ?? null,
+        tenantId:
+          tenantId ?? (order as { tenant_id?: string }).tenant_id ?? null,
       });
       toast.success("تم تحميل ملف PDF بنجاح");
     } catch (error) {
-      logErrorSafely('PurchaseOrderPrintView', error);
+      logErrorSafely("PurchaseOrderPrintView", error);
       toast.error("فشل في إنشاء ملف PDF");
     } finally {
       setDownloading(false);
@@ -74,8 +78,16 @@ export function PurchaseOrderPrintView({ orderId, open, onOpenChange }: Purchase
           <DialogTitle className="flex items-center justify-between">
             <span>معاينة أمر الشراء</span>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={handleDownloadPDF} disabled={downloading}>
-                {downloading ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
+              <Button
+                variant="outline"
+                onClick={handleDownloadPDF}
+                disabled={downloading}
+              >
+                {downloading ? (
+                  <Loader2 className="h-4 w-4 ms-2 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4 ms-2" />
+                )}
                 تحميل PDF
               </Button>
               <Button onClick={handlePrint}>

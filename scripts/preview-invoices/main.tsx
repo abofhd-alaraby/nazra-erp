@@ -5,11 +5,15 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import InvoicesPage from "@/pages/invoices/InvoicesPage";
 
 const params = new URLSearchParams(window.location.search);
-if (params.get("theme") === "dark") document.documentElement.classList.add("dark");
-if (params.get("theme") === "hc") document.documentElement.setAttribute("data-theme", "high-contrast");
+if (params.get("theme") === "dark")
+  document.documentElement.classList.add("dark");
+if (params.get("theme") === "hc")
+  document.documentElement.setAttribute("data-theme", "high-contrast");
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: Infinity } },
+  defaultOptions: {
+    queries: { retry: false, refetchOnWindowFocus: false, staleTime: Infinity },
+  },
 });
 
 createRoot(document.getElementById("root")!).render(

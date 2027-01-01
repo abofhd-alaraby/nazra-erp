@@ -1,6 +1,6 @@
 /**
  * useResponsiveView - Hook for managing responsive view modes
- * 
+ *
  * Returns:
  * - effectiveView: The actual view being used (considers auto mode)
  * - setViewMode: Function to change view mode
@@ -11,28 +11,26 @@
  * - isTableView: Boolean shorthand for table view
  */
 
-import { useState } from 'react';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useState } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
 
-export type ViewMode = 'list' | 'grid' | 'table' | 'auto';
+export type ViewMode = "list" | "grid" | "table" | "auto";
 
-export function useResponsiveView(defaultView: ViewMode = 'auto') {
+export function useResponsiveView(defaultView: ViewMode = "auto") {
   const isMobile = useIsMobile();
   const [viewMode, setViewMode] = useState<ViewMode>(defaultView);
 
   // Calculate effective view based on viewMode and device
-  const effectiveView = viewMode === 'auto' 
-    ? (isMobile ? 'list' : 'table') 
-    : viewMode;
+  const effectiveView =
+    viewMode === "auto" ? (isMobile ? "list" : "table") : viewMode;
 
-  return { 
-    effectiveView, 
-    setViewMode, 
+  return {
+    effectiveView,
+    setViewMode,
     viewMode,
     isMobile,
-    isListView: effectiveView === 'list',
-    isGridView: effectiveView === 'grid',
-    isTableView: effectiveView === 'table',
+    isListView: effectiveView === "list",
+    isGridView: effectiveView === "grid",
+    isTableView: effectiveView === "table",
   };
 }
-

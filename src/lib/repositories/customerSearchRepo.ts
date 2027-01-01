@@ -7,10 +7,10 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
 import { customerWriteSchema } from "@/lib/validations";
-import { CUSTOMER_SELECT } from '@/lib/repositories/customerColumns';
+import { CUSTOMER_SELECT } from "@/lib/repositories/customerColumns";
 
-type Customer = Database['public']['Tables']['customers']['Row'];
-type CustomerInsert = Database['public']['Tables']['customers']['Insert'];
+type Customer = Database["public"]["Tables"]["customers"]["Row"];
+type CustomerInsert = Database["public"]["Tables"]["customers"]["Insert"];
 
 export interface DuplicateResult {
   id: string;
@@ -41,7 +41,10 @@ export const customerSearchRepo = {
    * it: a role the money gate refuses gets the same five customers without the
    * amount, so nothing about the balance reaches the browser.
    */
-  async searchPreview(searchTerm: string, canSeeBalance = true): Promise<Customer[]> {
+  async searchPreview(
+    searchTerm: string,
+    canSeeBalance = true,
+  ): Promise<Customer[]> {
     if (!searchTerm || searchTerm.length < 2) return [];
     const s = sanitizeSearch(searchTerm);
     const filter = `name.ilike.%${s}%,phone.ilike.%${s}%,phone2.ilike.%${s}%,email.ilike.%${s}%,tax_number.ilike.%${s}%`;
@@ -51,16 +54,20 @@ export const customerSearchRepo = {
     // that may not see it; the branch stays so a refused role never asks for it.
     if (!canSeeBalance) {
       const { data, error } = await supabase
-        .from('customers')
-        .select('id, name, phone, governorate, customer_type, image_url, vip_level')
+        .from("customers")
+        .select(
+          "id, name, phone, governorate, customer_type, image_url, vip_level",
+        )
         .or(filter)
         .limit(5);
       if (error) throw error;
       return (data || []) as Customer[];
     }
     const { data, error } = await supabase
-      .from('customers_safe')
-      .select('id, name, phone, governorate, customer_type, image_url, current_balance, vip_level')
+      .from("customers_safe")
+      .select(
+        "id, name, phone, governorate, customer_type, image_url, current_balance, vip_level",
+      )
       .or(filter)
       .limit(5);
     if (error) throw error;
@@ -71,10 +78,10 @@ export const customerSearchRepo = {
     if (!searchTerm || searchTerm.length < 2) return [];
     const s = sanitizeSearch(searchTerm);
     const { data, error } = await supabase
-      .from('customers')
+      .from("customers")
       .select(CUSTOMER_SELECT)
       .or(`name.ilike.%${s}%,phone.ilike.%${s}%`)
-      .order('name')
+      .order("name")
       .limit(20);
     if (error) throw error;
     return (data || []) as Customer[];
@@ -87,30 +94,33 @@ export const customerSearchRepo = {
   async findDuplicates(
     name: string | undefined,
     phone: string | undefined,
-    excludeId?: string
-  ): Promise<{ nameDuplicates: DuplicateResult[]; phoneDuplicates: DuplicateResult[] }> {
+    excludeId?: string,
+  ): Promise<{
+    nameDuplicates: DuplicateResult[];
+    phoneDuplicates: DuplicateResult[];
+  }> {
     let nameDuplicates: DuplicateResult[] = [];
     let phoneDuplicates: DuplicateResult[] = [];
 
     if (name && name.length >= 3) {
       const s = sanitizeSearch(name);
       let query = supabase
-        .from('customers')
-        .select('id, name, phone')
-        .ilike('name', `%${s}%`)
+        .from("customers")
+        .select("id, name, phone")
+        .ilike("name", `%${s}%`)
         .limit(3);
-      if (excludeId) query = query.neq('id', excludeId);
+      if (excludeId) query = query.neq("id", excludeId);
       const { data } = await query;
       nameDuplicates = (data || []) as DuplicateResult[];
     }
 
     if (phone && phone.length >= 6) {
       let query = supabase
-        .from('customers')
-        .select('id, name, phone')
-        .eq('phone', phone)
+        .from("customers")
+        .select("id, name, phone")
+        .eq("phone", phone)
         .limit(3);
-      if (excludeId) query = query.neq('id', excludeId);
+      if (excludeId) query = query.neq("id", excludeId);
       const { data } = await query;
       phoneDuplicates = (data || []) as DuplicateResult[];
     }
@@ -119,13 +129,16 @@ export const customerSearchRepo = {
   },
 
   async findDuplicatesRpc(): Promise<DuplicateDetectionResult[]> {
-    const { data, error } = await supabase.rpc('find_duplicate_customers');
+    const { data, error } = await supabase.rpc("find_duplicate_customers");
     if (error) throw error;
     return (data || []) as DuplicateDetectionResult[];
   },
 
-  async mergeCustomers(primaryId: string, duplicateId: string): Promise<{ success: boolean; message: string }> {
-    const { data, error } = await supabase.rpc('merge_customers_atomic', {
+  async mergeCustomers(
+    primaryId: string,
+    duplicateId: string,
+  ): Promise<{ success: boolean; message: string }> {
+    const { data, error } = await supabase.rpc("merge_customers_atomic", {
       p_primary_id: primaryId,
       p_duplicate_id: duplicateId,
     });
@@ -137,7 +150,9 @@ export const customerSearchRepo = {
   // Export & Prefetch
   // ============================================
 
-  async exportAll(onProgress?: (loaded: number) => void): Promise<{ data: Customer[]; isPartial: boolean }> {
+  async exportAll(
+    onProgress?: (loaded: number) => void,
+  ): Promise<{ data: Customer[]; isPartial: boolean }> {
     const batchSize = 1000;
     const maxRecords = 50000;
     let allData: Customer[] = [];
@@ -145,9 +160,9 @@ export const customerSearchRepo = {
 
     while (offset < maxRecords) {
       const { data, error } = await supabase
-        .from('customers')
+        .from("customers")
         .select(CUSTOMER_SELECT)
-        .order('created_at', { ascending: false })
+        .order("created_at", { ascending: false })
         .range(offset, offset + batchSize - 1);
       if (error) throw error;
       if (!data || data.length === 0) break;
@@ -162,28 +177,28 @@ export const customerSearchRepo = {
 
   async prefetchCustomer(id: string): Promise<Customer | null> {
     const { data } = await supabase
-      .from('customers')
+      .from("customers")
       .select(CUSTOMER_SELECT)
-      .eq('id', id)
+      .eq("id", id)
       .single();
     return data as unknown as Customer | null;
   },
 
   async prefetchAddresses(customerId: string) {
     const { data } = await supabase
-      .from('customer_addresses')
-      .select('*')
-      .eq('customer_id', customerId)
-      .order('is_default', { ascending: false });
+      .from("customer_addresses")
+      .select("*")
+      .eq("customer_id", customerId)
+      .order("is_default", { ascending: false });
     return data;
   },
 
   async countOpenInvoices(customerId: string): Promise<number> {
     const { count, error } = await supabase
-      .from('invoices')
-      .select('*', { count: 'exact', head: true })
-      .eq('customer_id', customerId)
-      .in('payment_status', ['pending', 'partial']);
+      .from("invoices")
+      .select("*", { count: "exact", head: true })
+      .eq("customer_id", customerId)
+      .in("payment_status", ["pending", "partial"]);
     if (error) throw error;
     return count || 0;
   },
@@ -192,10 +207,12 @@ export const customerSearchRepo = {
   // Import
   // ============================================
 
-  async findAllNamesAndPhones(): Promise<{ name: string; phone: string | null }[]> {
+  async findAllNamesAndPhones(): Promise<
+    { name: string; phone: string | null }[]
+  > {
     const { data, error } = await supabase
-      .from('customers')
-      .select('name, phone')
+      .from("customers")
+      .select("name, phone")
       .limit(10000);
     if (error) throw error;
     return (data || []) as { name: string; phone: string | null }[];
@@ -204,11 +221,11 @@ export const customerSearchRepo = {
   async insertCustomer(payload: CustomerInsert): Promise<void> {
     const parsed = customerWriteSchema.safeParse(payload);
     if (!parsed.success) {
-      throw new Error(`بيانات غير صالحة: ${parsed.error.issues.map(i => i.message).join(', ')}`);
+      throw new Error(
+        `بيانات غير صالحة: ${parsed.error.issues.map((i) => i.message).join(", ")}`,
+      );
     }
-    const { error } = await supabase
-      .from('customers')
-      .insert(payload);
+    const { error } = await supabase.from("customers").insert(payload);
     if (error) throw error;
   },
 };

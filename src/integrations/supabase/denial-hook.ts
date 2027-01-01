@@ -1,0 +1,122 @@
+/**
+ * Denial reporting for the browser client.
+ *
+ * Every PostgREST call in this app goes through the fetch function passed to
+ * createClient. Wrapping it once means every refused write — whichever screen
+ * issued it — leaves a durable record in the database, even when the engine
+ * refuses the statement before any trigger runs.
+ *
+ * Wiring (see README-hook.md): pass withDenialReporting(...) as global.fetch in
+ * src/integrations/supabase/client.ts. Nothing else changes.
+ */
+
+export type Refusal = {
+  sqlstate: string;
+  message: string;
+  table?: string | null;
+  operation?: string | null;
+  /** Ties the record to the operation that was refused, when the platform gives us one. */
+  correlationId?: string | null;
+};
+
+/** Refusal classes worth recording: permission denied, check violation, raise. */
+const REFUSAL_CODES = new Set(["42501", "23514", "P0001"]);
+
+/** The reporting call itself must never be reported, or a failure loops. */
+const REPORT_PATH = "/rpc/nz_app_record_denial";
+
+/** A report that has not answered in this long is abandoned: recording never stalls a request. */
+export const REPORT_TIMEOUT_MS = 2000;
+
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    work,
+    new Promise<T>((_resolve, reject) =>
+      setTimeout(() => reject(new Error("DENIAL_REPORT_TIMEOUT")), ms),
+    ),
+  ]);
+}
+
+function tableFromUrl(url: string): string | null {
+  const m = /\/rest\/v1\/([A-Za-z0-9_]+)/.exec(url);
+  return m ? m[1] : null;
+}
+
+function operationFromMethod(method?: string): string {
+  switch ((method ?? "GET").toUpperCase()) {
+    case "PATCH":
+      return "update";
+    case "DELETE":
+      return "delete";
+    case "POST":
+      return "insert";
+    default:
+      return "read";
+  }
+}
+
+export function withDenialReporting(
+  report: (r: Refusal) => Promise<unknown>,
+  baseFetch: typeof fetch = fetch,
+  correlationId: () => string | null = () => null,
+): typeof fetch {
+  return async (input, init) => {
+    const response = await baseFetch(input, init);
+    if (response.ok) return response;
+
+    const url = typeof input === "string" ? input : (input as Request).url;
+    if (url.includes(REPORT_PATH)) return response;
+
+    let body: { code?: string; message?: string } | null = null;
+    try {
+      body = await response.clone().json();
+    } catch {
+      body = null;
+    }
+
+    const sqlstate = String(body?.code ?? response.status);
+    if (!REFUSAL_CODES.has(sqlstate)) return response;
+
+    // Fire and forget, bounded, and never allowed to change what the caller sees.
+    // The record this produces is UNCONFIRMED: nothing here proves it was stored.
+    const operationId =
+      response.headers.get("x-correlation-id") ?? correlationId();
+    void withTimeout(
+      report({
+        sqlstate,
+        message: (body?.message ?? response.statusText ?? "refused").slice(
+          0,
+          500,
+        ),
+        table: tableFromUrl(url),
+        operation: operationFromMethod(init?.method),
+        correlationId: operationId ? operationId.slice(0, 128) : null,
+      }),
+      REPORT_TIMEOUT_MS,
+    ).catch(() => undefined);
+
+    return response;
+  };
+}
+
+/**
+ * The reporter: one call to the database hook, in its own request, after the
+ * refusal has already happened. Safe to call repeatedly; the hook is append-only.
+ */
+export function makeDenialReporter(
+  rpc: (fn: string, args: Record<string, unknown>) => Promise<unknown>,
+) {
+  return async (r: Refusal) => {
+    await rpc("nz_app_record_denial", {
+      p_sqlstate: r.sqlstate,
+      p_table: r.table ?? null,
+      p_operation: r.operation ?? null,
+      p_message: r.message,
+      p_actor: null,
+      p_correlation_id: r.correlationId ?? null,
+      // the browser cannot name the company for the server; the hook resolves it from
+      // the session and marks the row when it cannot
+      p_tenant_id: null,
+    });
+  };
+}

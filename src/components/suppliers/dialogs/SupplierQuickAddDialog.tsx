@@ -1,10 +1,22 @@
 import { useState, useCallback } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogHeader, ResponsiveDialogTitle, ResponsiveDialogFooter } from "@/components/ui/responsive-dialog";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogFooter,
+} from "@/components/ui/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { supplierRepository } from "@/application/queries/suppliers";
 import { toast } from "sonner";
 import { Loader2, ArrowLeft } from "@/ui/icons";
@@ -17,13 +29,17 @@ interface SupplierQuickAddDialogProps {
 }
 
 const CATEGORY_OPTIONS = [
-  { value: 'raw_materials', label: 'مواد خام' },
-  { value: 'services', label: 'خدمات' },
-  { value: 'equipment', label: 'معدات' },
-  { value: 'other', label: 'أخرى' },
+  { value: "raw_materials", label: "مواد خام" },
+  { value: "services", label: "خدمات" },
+  { value: "equipment", label: "معدات" },
+  { value: "other", label: "أخرى" },
 ];
 
-export function SupplierQuickAddDialog({ open, onOpenChange, onOpenAdvanced }: SupplierQuickAddDialogProps) {
+export function SupplierQuickAddDialog({
+  open,
+  onOpenChange,
+  onOpenAdvanced,
+}: SupplierQuickAddDialogProps) {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -40,7 +56,7 @@ export function SupplierQuickAddDialog({ open, onOpenChange, onOpenAdvanced }: S
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['suppliers'] });
+      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
       toast.success(`تم إضافة "${name}" بنجاح`);
       resetForm();
       onOpenChange(false);
@@ -97,10 +113,14 @@ export function SupplierQuickAddDialog({ open, onOpenChange, onOpenAdvanced }: S
             <div className="space-y-2">
               <Label>التصنيف</Label>
               <Select value={category} onValueChange={setCategory}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   {CATEGORY_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -108,10 +128,14 @@ export function SupplierQuickAddDialog({ open, onOpenChange, onOpenAdvanced }: S
             <div className="space-y-2">
               <Label>المحافظة</Label>
               <Select value={governorate} onValueChange={setGovernorate}>
-                <SelectTrigger><SelectValue placeholder="اختر" /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue placeholder="اختر" />
+                </SelectTrigger>
                 <SelectContent>
                   {egyptGovernorates.map((gov) => (
-                    <SelectItem key={gov} value={gov}>{gov}</SelectItem>
+                    <SelectItem key={gov} value={gov}>
+                      {gov}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -124,16 +148,27 @@ export function SupplierQuickAddDialog({ open, onOpenChange, onOpenAdvanced }: S
                 type="button"
                 variant="link"
                 className="text-xs text-muted-foreground"
-                onClick={() => { onOpenChange(false); onOpenAdvanced(); }}
+                onClick={() => {
+                  onOpenChange(false);
+                  onOpenAdvanced();
+                }}
               >
                 إضافة متقدمة
                 <ArrowLeft className="h-3 w-3 me-1" />
               </Button>
             )}
             <div className="flex gap-2 flex-1 justify-end">
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>إلغاء</Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+              >
+                إلغاء
+              </Button>
               <Button type="submit" disabled={mutation.isPending}>
-                {mutation.isPending && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
+                {mutation.isPending && (
+                  <Loader2 className="h-4 w-4 ms-2 animate-spin" />
+                )}
                 إضافة
               </Button>
             </div>

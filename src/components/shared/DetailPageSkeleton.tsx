@@ -1,6 +1,6 @@
 /**
  * DetailPageSkeleton - Skeleton loader for detail pages (Customer, Invoice, Product, etc.)
- * 
+ *
  * Props:
  * - variant: 'default' | 'invoice' | 'customer' | 'product' | 'order' - Layout variant
  * - showTabs: boolean - Whether to show tab skeleton
@@ -8,19 +8,19 @@
  * - tabCount: number - Number of tabs to show
  */
 
-import { Skeleton } from '@/components/ui/skeleton';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 interface DetailPageSkeletonProps {
-  variant?: 'default' | 'invoice' | 'customer' | 'product' | 'order';
+  variant?: "default" | "invoice" | "customer" | "product" | "order";
   showTabs?: boolean;
   showHeader?: boolean;
   tabCount?: number;
 }
 
 export function DetailPageSkeleton({
-  variant = 'default',
+  variant = "default",
   showTabs = true,
   showHeader = true,
   tabCount = 4,
@@ -49,7 +49,7 @@ export function DetailPageSkeleton({
       )}
 
       {/* Stats Cards */}
-      <div className={`grid gap-4 ${isMobile ? 'grid-cols-2' : 'grid-cols-4'}`}>
+      <div className={`grid gap-4 ${isMobile ? "grid-cols-2" : "grid-cols-4"}`}>
         {Array.from({ length: 4 }).map((_, i) => (
           <Card key={i}>
             <CardContent className="p-4">
@@ -68,7 +68,9 @@ export function DetailPageSkeleton({
       {/* Tabs */}
       {showTabs && (
         <div className="space-y-4">
-          <div className={`flex gap-2 ${isMobile ? 'overflow-x-auto pb-2' : ''}`}>
+          <div
+            className={`flex gap-2 ${isMobile ? "overflow-x-auto pb-2" : ""}`}
+          >
             {Array.from({ length: tabCount }).map((_, i) => (
               <Skeleton key={i} className="h-9 w-24 rounded-lg shrink-0" />
             ))}
@@ -80,12 +82,15 @@ export function DetailPageSkeleton({
               <Skeleton className="h-5 w-32" />
             </CardHeader>
             <CardContent className="space-y-4">
-              {variant === 'invoice' || variant === 'order' ? (
+              {variant === "invoice" || variant === "order" ? (
                 // Table-like content for invoices/orders
                 <>
                   <div className="space-y-3">
                     {Array.from({ length: 5 }).map((_, i) => (
-                      <div key={i} className="flex items-center justify-between py-2 border-b last:border-0">
+                      <div
+                        key={i}
+                        className="flex items-center justify-between py-2 border-b last:border-0"
+                      >
                         <div className="flex items-center gap-3">
                           <Skeleton className="h-10 w-10 rounded-lg" />
                           <div className="space-y-1">
@@ -109,7 +114,10 @@ export function DetailPageSkeleton({
                 // Info rows for customer/product details
                 <div className="grid gap-4 md:grid-cols-2">
                   {Array.from({ length: 6 }).map((_, i) => (
-                    <div key={i} className="flex justify-between items-center py-2 border-b">
+                    <div
+                      key={i}
+                      className="flex justify-between items-center py-2 border-b"
+                    >
                       <Skeleton className="h-4 w-24" />
                       <Skeleton className="h-4 w-32" />
                     </div>

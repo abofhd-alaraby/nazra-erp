@@ -215,7 +215,10 @@ export const purchaseOrderRepository = {
       .delete()
       .eq("order_id", id);
     if (itemsErr) throw mapRepoError(itemsErr, "تعذّر حذف بنود أمر الشراء.");
-    const { error } = await supabase.from("purchase_orders").delete().eq("id", id);
+    const { error } = await supabase
+      .from("purchase_orders")
+      .delete()
+      .eq("id", id);
     if (error) throw mapRepoError(error, "تعذّر حذف أمر الشراء.");
   },
 };

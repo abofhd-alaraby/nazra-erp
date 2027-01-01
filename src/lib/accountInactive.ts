@@ -1,5 +1,5 @@
-import { supabase } from '@/integrations/supabase/client';
-import { toast } from 'sonner';
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 /**
  * FIX-050: a deactivated account now fails on its next request (ACCOUNT_INACTIVE, code
@@ -8,7 +8,7 @@ import { toast } from 'sonner';
  * session is ended so the next visit lands on the sign-in page.
  */
 export const ACCOUNT_INACTIVE_MESSAGE =
-  'حسابك موقوف. تم إنهاء الجلسة. راجع مدير النظام لإعادة التفعيل.';
+  "حسابك موقوف. تم إنهاء الجلسة. راجع مدير النظام لإعادة التفعيل.";
 
 /**
  * The line a person sees when the app cannot say why the session ended. It must not
@@ -16,12 +16,12 @@ export const ACCOUNT_INACTIVE_MESSAGE =
  * from here, and being vague is acceptable where being wrong is not.
  */
 export const SESSION_ENDED_MESSAGE =
-  'انتهت جلستك، سجّل الدخول من جديد، وإن تكرر فراجع المدير.';
+  "انتهت جلستك، سجّل الدخول من جديد، وإن تكرر فراجع المدير.";
 
-export type AuthReason = 'inactive' | 'expired';
+export type AuthReason = "inactive" | "expired";
 
 /** Session-scoped, so it survives the redirect and a reload, and dies with the tab. */
-export const AUTH_REASON_KEY = 'nazra_auth_reason';
+export const AUTH_REASON_KEY = "nazra_auth_reason";
 
 /**
  * Held in memory as well as in storage: the sign-in page can mount before the auth
@@ -34,7 +34,7 @@ const listeners = new Set<(reason: AuthReason) => void>();
 function readStored(): AuthReason | null {
   try {
     const value = window.sessionStorage.getItem(AUTH_REASON_KEY);
-    return value === 'inactive' || value === 'expired' ? value : null;
+    return value === "inactive" || value === "expired" ? value : null;
   } catch {
     return null;
   }
@@ -80,7 +80,9 @@ export function consumeAuthReason(): AuthReason | null {
   return reason;
 }
 
-export function onAuthReason(listener: (reason: AuthReason) => void): () => void {
+export function onAuthReason(
+  listener: (reason: AuthReason) => void,
+): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -88,15 +90,20 @@ export function onAuthReason(listener: (reason: AuthReason) => void): () => void
 }
 
 export function markAccountInactiveReason(): void {
-  markAuthReason('inactive');
+  markAuthReason("inactive");
 }
 
 export function isAccountInactive(error: unknown): boolean {
-  const e = error as { message?: string; details?: string; hint?: string; code?: string } | null;
+  const e = error as {
+    message?: string;
+    details?: string;
+    hint?: string;
+    code?: string;
+  } | null;
   if (!e) return false;
-  const text = `${e.message ?? ''} ${e.details ?? ''} ${e.hint ?? ''}`;
+  const text = `${e.message ?? ""} ${e.details ?? ""} ${e.hint ?? ""}`;
   if (/ACCOUNT_INACTIVE/i.test(text)) return true;
-  return /42501/.test(String(e.code ?? '')) && /موقوف/.test(text);
+  return /42501/.test(String(e.code ?? "")) && /موقوف/.test(text);
 }
 
 let handling = false;
@@ -114,8 +121,11 @@ export async function handleAccountInactive(): Promise<void> {
     } catch {
       // the session is already refused by the server; nothing to clean up locally
     }
-    if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/auth')) {
-      window.location.assign('/auth');
+    if (
+      typeof window !== "undefined" &&
+      !window.location.pathname.startsWith("/auth")
+    ) {
+      window.location.assign("/auth");
     }
   } finally {
     handling = false;

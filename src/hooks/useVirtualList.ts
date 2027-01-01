@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback, useEffect } from 'react';
+import { useRef, useState, useCallback, useEffect } from "react";
 
 interface UseVirtualListOptions<T> {
   items: T[];
@@ -34,21 +34,21 @@ export function useVirtualList<T>({
   }, []);
 
   const totalHeight = items.length * itemHeight;
-  
+
   const startIndex = Math.max(0, Math.floor(scrollTop / itemHeight) - overscan);
   const endIndex = Math.min(
     items.length - 1,
-    Math.floor((scrollTop + height) / itemHeight) + overscan
+    Math.floor((scrollTop + height) / itemHeight) + overscan,
   );
 
   const virtualItems: VirtualItem<T>[] = [];
-  
+
   for (let i = startIndex; i <= endIndex; i++) {
     virtualItems.push({
       item: items[i],
       index: i,
       style: {
-        position: 'absolute',
+        position: "absolute",
         top: i * itemHeight,
         left: 0,
         right: 0,
@@ -64,11 +64,11 @@ export function useVirtualList<T>({
     totalHeight,
     containerStyle: {
       height: containerHeight,
-      overflow: 'auto',
+      overflow: "auto",
     } as React.CSSProperties,
     innerStyle: {
       height: totalHeight,
-      position: 'relative',
+      position: "relative",
     } as React.CSSProperties,
   };
 }

@@ -35,8 +35,8 @@ export function CommandPalette() {
           },
         },
       ],
-      [palette]
-    )
+      [palette],
+    ),
   );
 
   // Push dialog scope while open so other shortcuts are suppressed.

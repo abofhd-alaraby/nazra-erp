@@ -23,7 +23,11 @@ export interface PriceListItemRow {
   price: number;
   min_quantity: number;
   discount_percentage: number;
-  products?: { name: string; selling_price: number | null; sku: string | null } | null;
+  products?: {
+    name: string;
+    selling_price: number | null;
+    sku: string | null;
+  } | null;
 }
 
 export interface PriceListInput {
@@ -111,11 +115,15 @@ export const priceListRepository = {
       discount_percentage: round2(Number(input.discount_percentage ?? 0)),
       tenant_id: tenant_id ?? undefined,
     });
-    if (error) throw mapRepoError(error, "تعذّر إضافة المنتج للقائمة (قد يكون مكرراً).");
+    if (error)
+      throw mapRepoError(error, "تعذّر إضافة المنتج للقائمة (قد يكون مكرراً).");
   },
 
   async removeItem(id: string): Promise<void> {
-    const { error } = await supabase.from("price_list_items").delete().eq("id", id);
+    const { error } = await supabase
+      .from("price_list_items")
+      .delete()
+      .eq("id", id);
     if (error) throw mapRepoError(error, "تعذّر حذف العنصر.");
   },
 };

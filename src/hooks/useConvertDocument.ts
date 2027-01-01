@@ -1,16 +1,16 @@
-import { useCallback } from 'react';
-import type { Database } from '@/integrations/supabase/types';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@/lib/router-compat';
-import { supabase } from '@/integrations/supabase/client';
-import { invoiceRepository } from '@/lib/repositories/invoiceRepository';
-import { salesOrderRepository } from '@/lib/repositories/salesOrderRepository';
-import { useToast } from '@/hooks/use-toast';
-import { useAuth } from '@/hooks/useAuth';
-import { getSafeErrorMessage, logErrorSafely } from '@/lib/errorHandler';
+import { useCallback } from "react";
+import type { Database } from "@/integrations/supabase/types";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@/lib/router-compat";
+import { supabase } from "@/integrations/supabase/client";
+import { invoiceRepository } from "@/lib/repositories/invoiceRepository";
+import { salesOrderRepository } from "@/lib/repositories/salesOrderRepository";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
 
-
-type ConvertType = 'quotation-to-order' | 'order-to-invoice' | 'quotation-to-invoice';
+type ConvertType =
+  "quotation-to-order" | "order-to-invoice" | "quotation-to-invoice";
 
 export function useConvertDocument() {
   const { toast } = useToast();
@@ -19,29 +19,35 @@ export function useConvertDocument() {
   const navigate = useNavigate();
 
   const mutation = useMutation({
-    mutationFn: async ({ type, sourceId }: { type: ConvertType; sourceId: string }) => {
-      if (type === 'quotation-to-order') {
+    mutationFn: async ({
+      type,
+      sourceId,
+    }: {
+      type: ConvertType;
+      sourceId: string;
+    }) => {
+      if (type === "quotation-to-order") {
         // Fetch quotation + items
         const { data: quotation, error: qErr } = await supabase
-          .from('quotations')
-          .select('*')
-          .eq('id', sourceId)
+          .from("quotations")
+          .select("*")
+          .eq("id", sourceId)
           .single();
         if (qErr) throw qErr;
 
         const { data: items, error: iErr } = await supabase
-          .from('quotation_items')
-          .select('*')
-          .eq('quotation_id', sourceId);
+          .from("quotation_items")
+          .select("*")
+          .eq("quotation_id", sourceId);
         if (iErr) throw iErr;
 
         // Create sales order
         const { data: order, error: oErr } = await supabase
-          .from('sales_orders')
-          .insert(({
+          .from("sales_orders")
+          .insert({
             customer_id: quotation.customer_id,
             quotation_id: sourceId,
-            status: 'draft',
+            status: "draft",
             subtotal: quotation.subtotal,
             discount_amount: quotation.discount_amount,
             tax_amount: quotation.tax_amount,
@@ -49,7 +55,7 @@ export function useConvertDocument() {
             notes: quotation.notes,
             created_by: user?.id || null,
             // tenant_id / order_number are filled by BEFORE INSERT triggers.
-          }) as unknown as Database['public']['Tables']['sales_orders']['Insert'])
+          } as unknown as Database["public"]["Tables"]["sales_orders"]["Insert"])
           .select()
           .single();
         if (oErr) throw oErr;
@@ -68,30 +74,42 @@ export function useConvertDocument() {
           );
         }
 
-
-        return { type: 'order' as const, id: order.id, number: order.order_number };
-
-      } else if (type === 'order-to-invoice' || type === 'quotation-to-invoice') {
+        return {
+          type: "order" as const,
+          id: order.id,
+          number: order.order_number,
+        };
+      } else if (
+        type === "order-to-invoice" ||
+        type === "quotation-to-invoice"
+      ) {
         let customerId: string;
-        let sourceItems: Array<{ product_id: string; variant_id: string | null; quantity: number; unit_price: number; discount_percentage: number | null; total_price: number }>;
+        let sourceItems: Array<{
+          product_id: string;
+          variant_id: string | null;
+          quantity: number;
+          unit_price: number;
+          discount_percentage: number | null;
+          total_price: number;
+        }>;
         let subtotal: number;
         let discountAmount: number;
         let taxAmount: number;
         let totalAmount: number;
         let notes: string | null;
 
-        if (type === 'order-to-invoice') {
+        if (type === "order-to-invoice") {
           const { data: order, error: oErr } = await supabase
-            .from('sales_orders')
-            .select('*')
-            .eq('id', sourceId)
+            .from("sales_orders")
+            .select("*")
+            .eq("id", sourceId)
             .single();
           if (oErr) throw oErr;
 
           const { data: items, error: iErr } = await supabase
-            .from('sales_order_items')
-            .select('*')
-            .eq('order_id', sourceId);
+            .from("sales_order_items")
+            .select("*")
+            .eq("order_id", sourceId);
           if (iErr) throw iErr;
 
           customerId = order.customer_id;
@@ -110,16 +128,16 @@ export function useConvertDocument() {
           }));
         } else {
           const { data: quotation, error: qErr } = await supabase
-            .from('quotations')
-            .select('*')
-            .eq('id', sourceId)
+            .from("quotations")
+            .select("*")
+            .eq("id", sourceId)
             .single();
           if (qErr) throw qErr;
 
           const { data: items, error: iErr } = await supabase
-            .from('quotation_items')
-            .select('*')
-            .eq('quotation_id', sourceId);
+            .from("quotation_items")
+            .select("*")
+            .eq("quotation_id", sourceId);
           if (iErr) throw iErr;
 
           customerId = quotation.customer_id;
@@ -140,21 +158,21 @@ export function useConvertDocument() {
 
         // Create invoice
         const { data: invoice, error: invErr } = await supabase
-          .from('invoices')
-          .insert(({
+          .from("invoices")
+          .insert({
             customer_id: customerId,
-            payment_method: 'cash',
+            payment_method: "cash",
             subtotal,
             discount_amount: discountAmount,
             tax_amount: taxAmount,
             total_amount: totalAmount,
             notes,
-            status: 'pending',
-            payment_status: 'pending',
-            approval_status: 'draft',
+            status: "pending",
+            payment_status: "pending",
+            approval_status: "draft",
             created_by: user?.id || null,
             // tenant_id / invoice_number are filled by BEFORE INSERT triggers.
-          }) as unknown as Database['public']['Tables']['invoices']['Insert'])
+          } as unknown as Database["public"]["Tables"]["invoices"]["Insert"])
           .select()
           .single();
         if (invErr) throw invErr;
@@ -174,20 +192,23 @@ export function useConvertDocument() {
           );
         }
 
-
-        return { type: 'invoice' as const, id: invoice.id, number: invoice.invoice_number };
+        return {
+          type: "invoice" as const,
+          id: invoice.id,
+          number: invoice.invoice_number,
+        };
       }
 
-      throw new Error('نوع تحويل غير معروف');
+      throw new Error("نوع تحويل غير معروف");
     },
     onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ['invoices'] });
-      queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
-      queryClient.invalidateQueries({ queryKey: ['quotations'] });
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
+      queryClient.invalidateQueries({ queryKey: ["quotations"] });
 
       const labels = {
-        order: 'أمر البيع',
-        invoice: 'الفاتورة',
+        order: "أمر البيع",
+        invoice: "الفاتورة",
       };
 
       toast({
@@ -195,25 +216,28 @@ export function useConvertDocument() {
         description: `رقم ${result.number}`,
       });
 
-      if (result.type === 'order') {
+      if (result.type === "order") {
         navigate(`/sales-orders/${result.id}`);
       } else {
         navigate(`/invoices/${result.id}`);
       }
     },
     onError: (error) => {
-      logErrorSafely('ConvertDocument', error);
+      logErrorSafely("ConvertDocument", error);
       toast({
-        title: 'خطأ في التحويل',
+        title: "خطأ في التحويل",
         description: getSafeErrorMessage(error),
-        variant: 'destructive',
+        variant: "destructive",
       });
     },
   });
 
-  const convert = useCallback((type: ConvertType, sourceId: string) => {
-    mutation.mutate({ type, sourceId });
-  }, [mutation]);
+  const convert = useCallback(
+    (type: ConvertType, sourceId: string) => {
+      mutation.mutate({ type, sourceId });
+    },
+    [mutation],
+  );
 
   return { convert, isConverting: mutation.isPending };
 }

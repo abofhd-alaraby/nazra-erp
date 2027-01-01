@@ -18,7 +18,13 @@
  *
  * Tests under `__tests__/` are ignored.
  */
-import { readFileSync, readdirSync, writeFileSync, mkdirSync, statSync } from "node:fs";
+import {
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+  mkdirSync,
+  statSync,
+} from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { walk } from "./_lib/walk.mjs";
@@ -141,6 +147,7 @@ console.log(
   `[fitness:aggregate-boundaries] ${status} — scanned=${scannedFiles} violations=${violations.length}`,
 );
 if (!report.pass) {
-  for (const v of violations) console.log(`  ${v.file} — ${v.why} (${v.import})`);
+  for (const v of violations)
+    console.log(`  ${v.file} — ${v.why} (${v.import})`);
   process.exit(1);
 }

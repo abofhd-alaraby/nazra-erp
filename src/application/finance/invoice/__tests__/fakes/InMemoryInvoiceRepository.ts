@@ -54,7 +54,11 @@ export class InMemoryInvoiceRepository implements InvoiceRepository {
     }
     const history = this.#store.get(String(id));
     if (!history || history.length === 0) {
-      return err({ kind: "NotFound", message: "invoice not found", id: String(id) });
+      return err({
+        kind: "NotFound",
+        message: "invoice not found",
+        id: String(id),
+      });
     }
     const reh = Invoice.fromHistory(id, history.slice());
     if (isErr(reh)) {
@@ -120,9 +124,7 @@ export class InMemoryInvoiceRepository implements InvoiceRepository {
           message: "injected conflict",
         };
         const withExp =
-          expectedVersion === undefined
-            ? base
-            : { ...base, expectedVersion };
+          expectedVersion === undefined ? base : { ...base, expectedVersion };
         return f.actualVersion === undefined
           ? withExp
           : { ...withExp, actualVersion: f.actualVersion };

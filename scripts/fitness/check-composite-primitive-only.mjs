@@ -9,17 +9,30 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-composite-primitive-only.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-composite-primitive-only.json",
+);
 const SCAN = resolve(ROOT, "src/ui/composites");
 
 const FORBIDDEN = [
-  { pattern: /from\s+["']@\/components\/ui\//, why: "legacy shadcn primitive import in composite" },
-  { pattern: /from\s+["']\.\.\/\.\.\/components\/ui\//, why: "legacy shadcn primitive import in composite (relative)" },
+  {
+    pattern: /from\s+["']@\/components\/ui\//,
+    why: "legacy shadcn primitive import in composite",
+  },
+  {
+    pattern: /from\s+["']\.\.\/\.\.\/components\/ui\//,
+    why: "legacy shadcn primitive import in composite (relative)",
+  },
 ];
 
 function walk(dir, out = []) {
   let entries;
-  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
   for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     const p = resolve(dir, e.name);
     if (e.isDirectory()) {
@@ -54,7 +67,9 @@ const report = {
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(report, null, 2) + "\n");
 const status = report.pass ? "PASS" : "FAIL";
-console.log(`[fitness:composite-primitive-only] ${status} — scanned=${files.length} violations=${violations.length}`);
+console.log(
+  `[fitness:composite-primitive-only] ${status} — scanned=${files.length} violations=${violations.length}`,
+);
 if (!report.pass) {
   for (const v of violations) console.log(`  ${v.file} — ${v.why}`);
   process.exit(1);

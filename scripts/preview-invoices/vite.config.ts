@@ -23,16 +23,26 @@ export default defineConfig({
       name: "stub-useauth",
       enforce: "pre",
       resolveId(source) {
-        if (/(^|\/)useAuth(\.tsx?)?$/.test(source)) return path.join(HERE, "stubs/useAuth.tsx");
+        if (/(^|\/)useAuth(\.tsx?)?$/.test(source))
+          return path.join(HERE, "stubs/useAuth.tsx");
         return null;
       },
     },
   ],
   resolve: {
     alias: [
-      { find: /^@\/hooks\/useAuth$/, replacement: path.join(HERE, "stubs/useAuth.tsx") },
-      { find: /^@\/integrations\/supabase\/client$/, replacement: path.join(HERE, "stubs/supabase.ts") },
-      { find: /^@\/lib\/router-compat$/, replacement: path.join(HERE, "stubs/router-compat.tsx") },
+      {
+        find: /^@\/hooks\/useAuth$/,
+        replacement: path.join(HERE, "stubs/useAuth.tsx"),
+      },
+      {
+        find: /^@\/integrations\/supabase\/client$/,
+        replacement: path.join(HERE, "stubs/supabase.ts"),
+      },
+      {
+        find: /^@\/lib\/router-compat$/,
+        replacement: path.join(HERE, "stubs/router-compat.tsx"),
+      },
       { find: /^@\//, replacement: SRC + "/" },
     ],
   },

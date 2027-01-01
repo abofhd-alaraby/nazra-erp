@@ -1,5 +1,5 @@
-import React, { useRef, useCallback, memo } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import React, { useRef, useCallback, memo } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   Table,
   TableBody,
@@ -7,8 +7,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import { cn } from '@/lib/utils';
+} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 
 export interface VirtualColumn<T> {
   key: keyof T | string;
@@ -58,7 +58,7 @@ function VirtualizedTableInner<T>({
         onRowClick(item);
       }
     },
-    [onRowClick]
+    [onRowClick],
   );
 
   if (isLoading && loadingSkeleton) {
@@ -70,12 +70,8 @@ function VirtualizedTableInner<T>({
   }
 
   return (
-    <div className={cn('rounded-md border', className)}>
-      <div
-        ref={parentRef}
-        className="overflow-auto"
-        style={{ maxHeight }}
-      >
+    <div className={cn("rounded-md border", className)}>
+      <div ref={parentRef} className="overflow-auto" style={{ maxHeight }}>
         <Table>
           <TableHeader className="sticky top-0 z-10 bg-background">
             <TableRow>
@@ -93,7 +89,11 @@ function VirtualizedTableInner<T>({
           <TableBody>
             {/* Spacer for virtualization */}
             {rowVirtualizer.getVirtualItems().length > 0 && (
-              <tr style={{ height: rowVirtualizer.getVirtualItems()[0]?.start || 0 }} />
+              <tr
+                style={{
+                  height: rowVirtualizer.getVirtualItems()[0]?.start || 0,
+                }}
+              />
             )}
             {rowVirtualizer.getVirtualItems().map((virtualRow) => {
               const item = data[virtualRow.index];
@@ -103,8 +103,8 @@ function VirtualizedTableInner<T>({
                   data-index={virtualRow.index}
                   onClick={() => handleRowClick(item)}
                   className={cn(
-                    'transition-colors',
-                    onRowClick && 'cursor-pointer hover:bg-muted/50'
+                    "transition-colors",
+                    onRowClick && "cursor-pointer hover:bg-muted/50",
                   )}
                   style={{ height: rowHeight }}
                 >
@@ -125,7 +125,9 @@ function VirtualizedTableInner<T>({
                 style={{
                   height:
                     rowVirtualizer.getTotalSize() -
-                    (rowVirtualizer.getVirtualItems()[rowVirtualizer.getVirtualItems().length - 1]?.end || 0),
+                    (rowVirtualizer.getVirtualItems()[
+                      rowVirtualizer.getVirtualItems().length - 1
+                    ]?.end || 0),
                 }}
               />
             )}
@@ -136,4 +138,6 @@ function VirtualizedTableInner<T>({
   );
 }
 
-export const VirtualizedTable = memo(VirtualizedTableInner) as typeof VirtualizedTableInner;
+export const VirtualizedTable = memo(
+  VirtualizedTableInner,
+) as typeof VirtualizedTableInner;

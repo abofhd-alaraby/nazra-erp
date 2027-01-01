@@ -9,12 +9,7 @@ import type { ElementType, ReactNode } from "react";
 
 export type Size = "sm" | "md" | "lg";
 export type Tone =
-  | "neutral"
-  | "primary"
-  | "success"
-  | "warning"
-  | "destructive"
-  | "info";
+  "neutral" | "primary" | "success" | "warning" | "destructive" | "info";
 export type Variant = "solid" | "soft" | "outline" | "ghost";
 export type Density = "comfortable" | "compact";
 

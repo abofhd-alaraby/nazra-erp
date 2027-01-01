@@ -1,15 +1,15 @@
-import { memo } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ChevronLeft, Phone, Mail } from '@/ui/icons';
-import { cn } from '@/lib/utils';
+import { memo } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { ChevronLeft, Phone, Mail } from "@/ui/icons";
+import { cn } from "@/lib/utils";
 
 interface MobileListItemProps {
   title: string;
   subtitle?: string;
   badge?: string;
-  badgeVariant?: 'default' | 'secondary' | 'destructive' | 'outline';
+  badgeVariant?: "default" | "secondary" | "destructive" | "outline";
   avatar?: string;
   avatarFallback?: string;
   icon?: React.ReactNode;
@@ -24,7 +24,7 @@ export const MobileListItem = memo(function MobileListItem({
   title,
   subtitle,
   badge,
-  badgeVariant = 'secondary',
+  badgeVariant = "secondary",
   avatar,
   avatarFallback,
   icon,
@@ -37,8 +37,8 @@ export const MobileListItem = memo(function MobileListItem({
   return (
     <Card
       className={cn(
-        'cursor-pointer hover:bg-accent/50 transition-colors',
-        className
+        "cursor-pointer hover:bg-accent/50 transition-colors",
+        className,
       )}
       onClick={onClick}
     >
@@ -69,11 +69,13 @@ export const MobileListItem = memo(function MobileListItem({
                 </Badge>
               )}
             </div>
-            
+
             {subtitle && (
-              <p className="text-sm text-muted-foreground truncate">{subtitle}</p>
+              <p className="text-sm text-muted-foreground truncate">
+                {subtitle}
+              </p>
             )}
-            
+
             {/* Contact info */}
             {(phone || email) && (
               <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">

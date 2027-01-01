@@ -4,8 +4,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { UseFormRegister } from "react-hook-form";
 import type { InvoiceFormData } from "@/lib/validations";
-import { formatNumber } from '@/lib/format';
-
+import { formatNumber } from "@/lib/format";
 
 interface InvoiceTotalsSectionProps {
   subtotal: number;
@@ -25,7 +24,7 @@ export function InvoiceTotalsSection({
           <Label htmlFor="notes">ملاحظات (مرئية للعميل)</Label>
           <Textarea
             id="notes"
-            {...register('notes')}
+            {...register("notes")}
             placeholder="ملاحظات تظهر على الفاتورة..."
             rows={3}
           />
@@ -33,18 +32,20 @@ export function InvoiceTotalsSection({
         <div>
           <Label htmlFor="internal_notes" className="flex items-center gap-2">
             ملاحظات داخلية
-            <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-full">غير مرئية للعميل</span>
+            <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
+              غير مرئية للعميل
+            </span>
           </Label>
           <Textarea
             id="internal_notes"
-            {...register('internal_notes')}
+            {...register("internal_notes")}
             placeholder="ملاحظات داخلية للفريق فقط..."
             rows={3}
             className="border-dashed"
           />
         </div>
       </div>
-      
+
       <div className="space-y-3 bg-muted p-4 rounded-lg max-w-md me-auto">
         <div className="flex justify-between">
           <span>المجموع الفرعي:</span>
@@ -56,7 +57,7 @@ export function InvoiceTotalsSection({
             type="number"
             step="0.01"
             className="w-32"
-            {...register('discount_amount', { valueAsNumber: true })}
+            {...register("discount_amount", { valueAsNumber: true })}
           />
         </div>
         <div className="flex items-center justify-between gap-2">
@@ -65,12 +66,14 @@ export function InvoiceTotalsSection({
             type="number"
             step="0.01"
             className="w-32"
-            {...register('tax_amount', { valueAsNumber: true })}
+            {...register("tax_amount", { valueAsNumber: true })}
           />
         </div>
         <div className="flex justify-between text-lg border-t pt-3">
           <span className="font-bold">الإجمالي:</span>
-          <span className="font-bold text-primary">{formatCurrency(total)}</span>
+          <span className="font-bold text-primary">
+            {formatCurrency(total)}
+          </span>
         </div>
       </div>
     </div>

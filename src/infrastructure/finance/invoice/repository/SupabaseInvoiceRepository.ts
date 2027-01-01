@@ -39,14 +39,25 @@ export interface InvoiceEventStoreClient {
 export interface InvoiceEventTable {
   select(cols: "*"): InvoiceEventSelect;
   insert(rows: readonly InsertRow[]): Promise<{
-    readonly error: { readonly code?: string | null; readonly message?: string | null; readonly details?: string | null } | null;
+    readonly error: {
+      readonly code?: string | null;
+      readonly message?: string | null;
+      readonly details?: string | null;
+    } | null;
   }>;
 }
 export interface InvoiceEventSelect {
   eq(col: "aggregate_id", val: string): InvoiceEventSelect;
-  order(col: "sequence", opts: { ascending: true }): Promise<{
+  order(
+    col: "sequence",
+    opts: { ascending: true },
+  ): Promise<{
     readonly data: readonly PersistedEventRow[] | null;
-    readonly error: { readonly code?: string | null; readonly message?: string | null; readonly details?: string | null } | null;
+    readonly error: {
+      readonly code?: string | null;
+      readonly message?: string | null;
+      readonly details?: string | null;
+    } | null;
   }>;
 }
 

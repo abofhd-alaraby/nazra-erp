@@ -1,23 +1,39 @@
-import React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { TrendingUp, TrendingDown, Receipt, CreditCard, FileText, ShoppingCart } from '@/ui/icons';
-import { DashboardChip, type ChipTone } from './_shared/DashboardChip';
-import { useSectionAccess } from '@/hooks/useSectionAccess';
-import { formatCompactNumber, formatDate, formatNumber, formatPercent } from '@/lib/format';
-
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  TrendingUp,
+  TrendingDown,
+  Receipt,
+  CreditCard,
+  FileText,
+  ShoppingCart,
+} from "@/ui/icons";
+import { DashboardChip, type ChipTone } from "./_shared/DashboardChip";
+import { useSectionAccess } from "@/hooks/useSectionAccess";
+import {
+  formatCompactNumber,
+  formatDate,
+  formatNumber,
+  formatPercent,
+} from "@/lib/format";
 
 export function TodayPerformanceWidget() {
   // Today's revenue, collections and document values are financial: accounting or
   // reports view only. The query is not even issued for other roles.
   const { can } = useSectionAccess();
-  const canFinancials = can('accounting', 'view') || can('reports', 'view');
+  const canFinancials = can("accounting", "view") || can("reports", "view");
 
   const { data: todayStats, isLoading } = useQuery({
     enabled: canFinancials,
-    queryKey: ['today-performance'],
+    queryKey: ["today-performance"],
     queryFn: async () => {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -36,45 +52,58 @@ export function TodayPerformanceWidget() {
         todayOrdersRes,
       ] = await Promise.all([
         supabase
-          .from('invoices')
-          .select('total_amount')
-          .gte('created_at', todayStr),
+          .from("invoices")
+          .select("total_amount")
+          .gte("created_at", todayStr),
         supabase
-          .from('invoices')
-          .select('total_amount')
-          .gte('created_at', yesterdayStr)
-          .lt('created_at', todayStr),
+          .from("invoices")
+          .select("total_amount")
+          .gte("created_at", yesterdayStr)
+          .lt("created_at", todayStr),
+        supabase.from("payments").select("amount").gte("created_at", todayStr),
         supabase
-          .from('payments')
-          .select('amount')
-          .gte('created_at', todayStr),
-        supabase
-          .from('payments')
-          .select('amount')
-          .gte('created_at', yesterdayStr)
-          .lt('created_at', todayStr),
-        supabase
-          .from('quotations')
-          .select('id')
-          .gte('created_at', todayStr),
-        supabase
-          .from('sales_orders')
-          .select('id')
-          .gte('created_at', todayStr),
+          .from("payments")
+          .select("amount")
+          .gte("created_at", yesterdayStr)
+          .lt("created_at", todayStr),
+        supabase.from("quotations").select("id").gte("created_at", todayStr),
+        supabase.from("sales_orders").select("id").gte("created_at", todayStr),
       ]);
 
-      const todayInvoicesTotal = (todayInvoicesRes.data || []).reduce((sum, inv) => sum + (inv.total_amount || 0), 0);
-      const yesterdayInvoicesTotal = (yesterdayInvoicesRes.data || []).reduce((sum, inv) => sum + (inv.total_amount || 0), 0);
-      const todayPaymentsTotal = (todayPaymentsRes.data || []).reduce((sum, p) => sum + (p.amount || 0), 0);
-      const yesterdayPaymentsTotal = (yesterdayPaymentsRes.data || []).reduce((sum, p) => sum + (p.amount || 0), 0);
+      const todayInvoicesTotal = (todayInvoicesRes.data || []).reduce(
+        (sum, inv) => sum + (inv.total_amount || 0),
+        0,
+      );
+      const yesterdayInvoicesTotal = (yesterdayInvoicesRes.data || []).reduce(
+        (sum, inv) => sum + (inv.total_amount || 0),
+        0,
+      );
+      const todayPaymentsTotal = (todayPaymentsRes.data || []).reduce(
+        (sum, p) => sum + (p.amount || 0),
+        0,
+      );
+      const yesterdayPaymentsTotal = (yesterdayPaymentsRes.data || []).reduce(
+        (sum, p) => sum + (p.amount || 0),
+        0,
+      );
 
-      const invoicesChange = yesterdayInvoicesTotal > 0 
-        ? ((todayInvoicesTotal - yesterdayInvoicesTotal) / yesterdayInvoicesTotal) * 100 
-        : todayInvoicesTotal > 0 ? 100 : 0;
+      const invoicesChange =
+        yesterdayInvoicesTotal > 0
+          ? ((todayInvoicesTotal - yesterdayInvoicesTotal) /
+              yesterdayInvoicesTotal) *
+            100
+          : todayInvoicesTotal > 0
+            ? 100
+            : 0;
 
-      const paymentsChange = yesterdayPaymentsTotal > 0 
-        ? ((todayPaymentsTotal - yesterdayPaymentsTotal) / yesterdayPaymentsTotal) * 100 
-        : todayPaymentsTotal > 0 ? 100 : 0;
+      const paymentsChange =
+        yesterdayPaymentsTotal > 0
+          ? ((todayPaymentsTotal - yesterdayPaymentsTotal) /
+              yesterdayPaymentsTotal) *
+            100
+          : todayPaymentsTotal > 0
+            ? 100
+            : 0;
 
       return {
         invoicesTotal: todayInvoicesTotal,
@@ -102,10 +131,14 @@ export function TodayPerformanceWidget() {
         </CardHeader>
         <CardContent className="px-3 pb-3 sm:px-6 sm:pb-6">
           <div className="sm:hidden flex gap-2 overflow-x-auto pb-1 scrollbar-hide -mx-3 px-3">
-            {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-9 w-[120px] rounded-lg shrink-0" />)}
+            {[1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} className="h-9 w-[120px] rounded-lg shrink-0" />
+            ))}
           </div>
           <div className="hidden sm:grid grid-cols-2 gap-4">
-            {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-24 rounded-lg" />)}
+            {[1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} className="h-24 rounded-lg" />
+            ))}
           </div>
         </CardContent>
       </>
@@ -125,48 +158,48 @@ export function TodayPerformanceWidget() {
     chipTone: ChipTone;
   }> = [
     {
-      title: 'الفواتير',
+      title: "الفواتير",
       value: todayStats.invoicesTotal,
       count: todayStats.invoicesCount,
       change: todayStats.invoicesChange,
       icon: Receipt,
-      color: 'text-primary',
-      bgColor: 'bg-primary/10',
-      chipTone: 'primary',
+      color: "text-primary",
+      bgColor: "bg-primary/10",
+      chipTone: "primary",
     },
     {
-      title: 'التحصيلات',
+      title: "التحصيلات",
       value: todayStats.paymentsTotal,
       count: todayStats.paymentsCount,
       change: todayStats.paymentsChange,
       icon: CreditCard,
-      color: 'text-success',
-      bgColor: 'bg-success/10',
-      chipTone: 'success',
+      color: "text-success",
+      bgColor: "bg-success/10",
+      chipTone: "success",
     },
     {
-      title: 'عروض الأسعار',
+      title: "عروض الأسعار",
       value: null,
       count: todayStats.quotationsCount,
       change: null,
       icon: FileText,
-      color: 'text-accent-foreground',
-      bgColor: 'bg-accent',
-      chipTone: 'info',
+      color: "text-accent-foreground",
+      bgColor: "bg-accent",
+      chipTone: "info",
     },
     {
-      title: 'أوامر البيع',
+      title: "أوامر البيع",
       value: null,
       count: todayStats.ordersCount,
       change: null,
       icon: ShoppingCart,
-      color: 'text-warning',
-      bgColor: 'bg-warning/10',
-      chipTone: 'warning',
+      color: "text-warning",
+      bgColor: "bg-warning/10",
+      chipTone: "warning",
     },
   ];
 
-  const fmtChipValue = (s: typeof stats[number]) => {
+  const fmtChipValue = (s: (typeof stats)[number]) => {
     if (s.value !== null) {
       // Compact currency for chips
       const v = s.value;
@@ -184,7 +217,11 @@ export function TodayPerformanceWidget() {
       <div className="sm:hidden flex items-center justify-between px-3 pt-2.5 pb-1.5">
         <h3 className="text-base font-bold">أداء اليوم</h3>
         <span className="text-3xs text-muted-foreground">
-          {formatDate(new Date(), { weekday: 'long', day: 'numeric', month: 'short' })}
+          {formatDate(new Date(), {
+            weekday: "long",
+            day: "numeric",
+            month: "short",
+          })}
         </span>
       </div>
 
@@ -193,10 +230,10 @@ export function TodayPerformanceWidget() {
         <CardTitle className="text-lg">أداء اليوم</CardTitle>
         <CardDescription className="text-sm leading-tight">
           {formatDate(new Date(), {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric'
+            weekday: "long",
+            year: "numeric",
+            month: "long",
+            day: "numeric",
           })}
         </CardDescription>
       </CardHeader>
@@ -223,32 +260,44 @@ export function TodayPerformanceWidget() {
             return (
               <div key={stat.title} className="p-4 rounded-lg bg-muted/50">
                 <div className="flex items-center justify-between mb-2">
-                  <div className={`h-9 w-9 rounded-lg ${stat.bgColor} flex items-center justify-center`}>
+                  <div
+                    className={`h-9 w-9 rounded-lg ${stat.bgColor} flex items-center justify-center`}
+                  >
                     <Icon className={`h-4 w-4 ${stat.color}`} />
                   </div>
                   {stat.change !== null && (
-                    <div className={`flex items-center gap-0.5 text-xs ${
-                      stat.change >= 0 ? 'text-success' : 'text-destructive'
-                    }`}>
+                    <div
+                      className={`flex items-center gap-0.5 text-xs ${
+                        stat.change >= 0 ? "text-success" : "text-destructive"
+                      }`}
+                    >
                       {stat.change >= 0 ? (
                         <TrendingUp className="h-3 w-3" />
                       ) : (
                         <TrendingDown className="h-3 w-3" />
                       )}
-                      <span className="tabular-nums">{formatPercent(Math.abs(stat.change) / 100, 0)}</span>
+                      <span className="tabular-nums">
+                        {formatPercent(Math.abs(stat.change) / 100, 0)}
+                      </span>
                     </div>
                   )}
                 </div>
-                <p className="text-xs text-muted-foreground leading-tight">{stat.title}</p>
+                <p className="text-xs text-muted-foreground leading-tight">
+                  {stat.title}
+                </p>
                 {stat.value !== null ? (
                   <p className="text-lg font-bold mt-1 tabular-nums truncate leading-tight">
                     {formatNumber(stat.value)} ج.م
                   </p>
                 ) : (
-                  <p className="text-lg font-bold mt-1 tabular-nums leading-tight">{stat.count}</p>
+                  <p className="text-lg font-bold mt-1 tabular-nums leading-tight">
+                    {stat.count}
+                  </p>
                 )}
                 {stat.value !== null && (
-                  <p className="text-xs text-muted-foreground leading-tight">{stat.count} عملية</p>
+                  <p className="text-xs text-muted-foreground leading-tight">
+                    {stat.count} عملية
+                  </p>
                 )}
               </div>
             );

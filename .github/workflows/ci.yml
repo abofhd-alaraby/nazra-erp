@@ -4,35 +4,47 @@ on:
   push:
   pull_request:
 
-# Four independent jobs, one per gate.
+# Five independent jobs, one per gate.
 #
 # They used to run as steps in a single job, so the first failure hid
 # everything after it: Lint (which has ~48k pre-existing formatting findings on
 # main) stopped `tsc` and the tests from ever running, and a red run said
 # nothing about whether the code type-checks or passes. Separate jobs report the
 # truth for each gate, and a red Lint no longer hides a broken build.
+#
+# Wave 0 (2026-12-29): one lockfile and one package manager. Vercel reads
+# package-lock.json first and installs with npm, so CI installs with npm too
+# (`npm ci`) instead of bun. That closes the gap where CI tested a different
+# dependency tree from the one production built. Bun stays available for local
+# development only. Actions are pinned by commit SHA.
 jobs:
   design-guards:
     name: Design tokens
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: npm ci --no-audit --no-fund
       - name: Design tokens (no new hardcoded colour or size)
-        run: bun run fitness:design-tokens
+        run: npm run fitness:design-tokens
 
   typecheck:
     name: Type check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: npm ci --no-audit --no-fund
       - name: Type check
-        run: bun run typecheck
+        run: npm run typecheck
 
   tests:
     name: Tests
@@ -45,20 +57,64 @@ jobs:
       VITE_SUPABASE_URL: http://127.0.0.1:54321
       VITE_SUPABASE_ANON_KEY: test-anon-key
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: npm ci --no-audit --no-fund
       - name: Tests
-        run: bun run test
+        run: npm run test
 
   lint:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: npm ci --no-audit --no-fund
       - name: Lint
-        run: bun run lint
+        run: npm run lint
+
+  tenant-guard:
+    name: Tenant write guard
+    runs-on: ubuntu-latest
+    # H01 attaches the read-only write guard to every company table at install
+    # time, and its own check proves that coverage once. A table added by a
+    # later migration never re-runs H01, so this gate asks the same question on
+    # every change.
+    #
+    # The database is built HERE, from the migrations in this commit, with the
+    # Supabase CLI (Docker is available on the runner). No external secret and
+    # no shared database: the gate is bound to the commit it is judging. Asking
+    # some other database what it looks like would go green on a stale schema,
+    # which is exactly the hole this gate exists to close.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Local Supabase config
+        run: |
+          if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+
+      - name: Build the database from this commit's migrations
+        run: |
+          npx --yes supabase@2 start
+          npx --yes supabase@2 db reset --yes
+
+      - name: Tenant write guard coverage
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "tenant-guard: مقدرتش أقرأ DB_URL من supabase status — البوابة مش هتقول أخضر من غير قاعدة."
+            exit 2
+          fi
+          SUPABASE_DB_URL="$DB_URL" node scripts/audits/check-tenant-guard.mjs
+
+      - name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true

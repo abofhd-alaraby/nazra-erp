@@ -161,9 +161,7 @@ export class Money {
   // ─── Predicates ───────────────────────────────────────────────────────────
 
   eq(other: Money): boolean {
-    return (
-      this.currency.equals(other.currency) && this.amount === other.amount
-    );
+    return this.currency.equals(other.currency) && this.amount === other.amount;
   }
 
   isZero(): boolean {

@@ -1,5 +1,6 @@
-DELETE FROM public.user_tenants WHERE user_id='a4362a0d-1182-413e-8abd-550658a95f6a' AND tenant_id='9b59cbbf-36d6-498c-97bd-86f0d167ac48';
-DELETE FROM public.tenants WHERE id='9b59cbbf-36d6-498c-97bd-86f0d167ac48' AND NOT EXISTS (SELECT 1 FROM public.user_tenants ut WHERE ut.tenant_id='9b59cbbf-36d6-498c-97bd-86f0d167ac48');
+-- معرّفات محجوبة من المستودع العام — تتحدد وقت التشغيل
+DELETE FROM public.user_tenants WHERE user_id='{{USER_ID}}' AND tenant_id='{{TENANT_ID}}';
+DELETE FROM public.tenants WHERE id='{{TENANT_ID}}' AND NOT EXISTS (SELECT 1 FROM public.user_tenants ut WHERE ut.tenant_id='{{TENANT_ID}}');
 CREATE UNIQUE INDEX IF NOT EXISTS user_tenants_one_default_per_user ON public.user_tenants(user_id) WHERE is_default;
 CREATE OR REPLACE FUNCTION public.handle_new_user()
  RETURNS trigger

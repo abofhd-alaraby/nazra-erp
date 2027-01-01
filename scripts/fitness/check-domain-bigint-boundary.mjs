@@ -25,7 +25,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const INDEX_FILE = resolve(ROOT, "src/domain/finance/index.ts");
 const PORTS_DIR = resolve(ROOT, "src/domain/finance/invoice/ports");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-domain-bigint-boundary.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-domain-bigint-boundary.json",
+);
 
 const BIGINT_RE = /\b(bigint|BigInt)\b|\b\d+n\b/g;
 
@@ -53,9 +56,7 @@ const violations = [];
 violations.push(...scan(INDEX_FILE));
 for (const f of walk(PORTS_DIR)) violations.push(...scan(f));
 
-violations.sort(
-  (a, b) => a.file.localeCompare(b.file) || a.line - b.line,
-);
+violations.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 
 const report = {
   schemaVersion: 1,

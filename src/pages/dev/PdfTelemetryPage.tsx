@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from "react";
 import {
   getAggregateMetrics,
   getMetricsSnapshot,
   resetPdfMetrics,
   subscribePdfMetrics,
   type PdfDocTypeMetrics,
-} from '@/lib/pdf/diagnostics/telemetrySink';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+} from "@/lib/pdf/diagnostics/telemetrySink";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
-import { formatPercent } from '@/lib/format';
+import { formatPercent } from "@/lib/format";
 /**
  * DEV-only telemetry inspector for the PDF canary rollout (Phase 2).
  * Lives at `/dev/pdf-telemetry`. Shows v1 vs v2 counts, success rate,
@@ -37,8 +37,8 @@ export default function PdfTelemetryPage() {
         <div>
           <h1 className="text-2xl font-bold">قياس محركات PDF (DEV)</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            مقارنة حية بين المحرك القديم (v1) والمحرك الجديد (v2) — البيانات
-            في الذاكرة فقط ولا تُرسل تلقائياً.
+            مقارنة حية بين المحرك القديم (v1) والمحرك الجديد (v2) — البيانات في
+            الذاكرة فقط ولا تُرسل تلقائياً.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => resetPdfMetrics()}>
@@ -47,21 +47,32 @@ export default function PdfTelemetryPage() {
       </header>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label="إجمالي النجاحات" value={agg.totalSuccesses} tone="success" />
-        <Stat label="إجمالي الإخفاقات" value={agg.totalFailures} tone={agg.totalFailures ? 'danger' : 'muted'} />
+        <Stat
+          label="إجمالي النجاحات"
+          value={agg.totalSuccesses}
+          tone="success"
+        />
+        <Stat
+          label="إجمالي الإخفاقات"
+          value={agg.totalFailures}
+          tone={agg.totalFailures ? "danger" : "muted"}
+        />
         <Stat label="متوسط الزمن" value={`${agg.avgDurationMs} ms`} />
-        <Stat label="معدل الخطأ الكلي" value={`${formatPercent(agg.errorRate, 2)}`} />
+        <Stat
+          label="معدل الخطأ الكلي"
+          value={`${formatPercent(agg.errorRate, 2)}`}
+        />
         <Stat label="استدعاءات v1" value={totalV1} />
         <Stat label="استدعاءات v2" value={totalV2} />
         <Stat
           label="معدل خطأ v1"
           value={`${formatPercent(v1ErrRate, 2)}`}
-          tone={v1ErrRate > 0.005 ? 'danger' : 'success'}
+          tone={v1ErrRate > 0.005 ? "danger" : "success"}
         />
         <Stat
           label="معدل خطأ v2"
           value={`${formatPercent(v2ErrRate, 2)}`}
-          tone={v2ErrRate > 0.005 ? 'danger' : 'success'}
+          tone={v2ErrRate > 0.005 ? "danger" : "success"}
         />
       </div>
 
@@ -93,25 +104,43 @@ export default function PdfTelemetryPage() {
                     <tr key={m.docType} className="border-t align-top">
                       <td className="px-3 py-2 font-medium">{m.docType}</td>
                       <td className="px-3 py-2 tabular-nums">
-                        <span className="text-success">{m.v1Successes}</span> /{' '}
-                        <span className={m.v1Failures ? 'text-destructive' : ''}>{m.v1Failures}</span>
+                        <span className="text-success">{m.v1Successes}</span> /{" "}
+                        <span
+                          className={m.v1Failures ? "text-destructive" : ""}
+                        >
+                          {m.v1Failures}
+                        </span>
                       </td>
                       <td className="px-3 py-2 tabular-nums">
-                        <span className="text-success">{m.v2Successes}</span> /{' '}
-                        <span className={m.v2Failures ? 'text-destructive' : ''}>{m.v2Failures}</span>
+                        <span className="text-success">{m.v2Successes}</span> /{" "}
+                        <span
+                          className={m.v2Failures ? "text-destructive" : ""}
+                        >
+                          {m.v2Failures}
+                        </span>
                       </td>
                       <td className="px-3 py-2">
                         {m.lastEngine ? (
-                          <Badge variant={m.lastEngine === 'v2' ? 'default' : 'secondary'}>
+                          <Badge
+                            variant={
+                              m.lastEngine === "v2" ? "default" : "secondary"
+                            }
+                          >
                             {m.lastEngine}
                           </Badge>
-                        ) : '—'}
+                        ) : (
+                          "—"
+                        )}
                       </td>
-                      <td className="px-3 py-2 tabular-nums">{Math.round(m.lastDurationMs)} ms</td>
-                      <td className="px-3 py-2 text-xs">{m.lastFontCacheHit ?? '—'}</td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {Math.round(m.lastDurationMs)} ms
+                      </td>
+                      <td className="px-3 py-2 text-xs">
+                        {m.lastFontCacheHit ?? "—"}
+                      </td>
                       <td className="px-3 py-2 text-xs text-muted-foreground max-w-[280px] truncate">
-                        {m.lastErrorMessage ?? '—'}
-                        {m.lastErrorCode ? ` (${m.lastErrorCode})` : ''}
+                        {m.lastErrorMessage ?? "—"}
+                        {m.lastErrorCode ? ` (${m.lastErrorCode})` : ""}
                       </td>
                     </tr>
                   ))}
@@ -128,18 +157,18 @@ export default function PdfTelemetryPage() {
 function Stat({
   label,
   value,
-  tone = 'muted',
+  tone = "muted",
 }: {
   label: string;
   value: string | number;
-  tone?: 'success' | 'danger' | 'muted';
+  tone?: "success" | "danger" | "muted";
 }) {
   const cls =
-    tone === 'success'
-      ? 'text-success'
-      : tone === 'danger'
-        ? 'text-destructive'
-        : 'text-foreground';
+    tone === "success"
+      ? "text-success"
+      : tone === "danger"
+        ? "text-destructive"
+        : "text-foreground";
   return (
     <div className="rounded-md border bg-card p-3">
       <div className="text-xs text-muted-foreground">{label}</div>

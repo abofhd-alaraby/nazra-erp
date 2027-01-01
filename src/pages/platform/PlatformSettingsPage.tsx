@@ -1,12 +1,14 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Settings, Shield, Bell, Database } from '@/ui/icons';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Settings, Shield, Bell, Database } from "@/ui/icons";
 
 export default function PlatformSettingsPage() {
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">إعدادات المنصة</h1>
-        <p className="text-muted-foreground text-sm">إعدادات عامة وتكوين المنصة</p>
+        <p className="text-muted-foreground text-sm">
+          إعدادات عامة وتكوين المنصة
+        </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

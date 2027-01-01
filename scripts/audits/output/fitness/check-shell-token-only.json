@@ -1,8 +1,0 @@
-{
-  "schemaVersion": 1,
-  "fitness": "check-shell-token-only",
-  "baselineVersion": "UX-1",
-  "scannedFiles": 26,
-  "violations": [],
-  "pass": true
-}

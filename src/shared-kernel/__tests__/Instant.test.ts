@@ -52,7 +52,6 @@ describe("Instant", () => {
   });
 
   it("exports no zero-arg factory (compile-time guarantee enforced by fitness check)", () => {
-
     expect(() => (Instant as { now?: () => Instant }).now?.()).not.toThrow();
     expect((Instant as { now?: unknown }).now).toBeUndefined();
   });

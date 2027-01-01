@@ -8,8 +8,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export interface TextareaProps
-  extends React.ComponentPropsWithoutRef<"textarea"> {
+export interface TextareaProps extends React.ComponentPropsWithoutRef<"textarea"> {
   invalid?: boolean;
 }
 

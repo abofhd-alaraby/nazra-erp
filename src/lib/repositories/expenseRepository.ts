@@ -33,11 +33,13 @@ export const expenseRepository = {
   async list(filters: ExpenseFilters = {}) {
     let q = supabase
       .from("expenses")
-      .select(`
+      .select(
+        `
         *,
         category:expense_categories(id, name),
         supplier:suppliers(id, name)
-      `)
+      `,
+      )
       .order("created_at", { ascending: false });
 
     if (filters.status && filters.status !== "all") {
@@ -50,7 +52,9 @@ export const expenseRepository = {
   },
 
   async stats() {
-    const { data, error } = await supabase.from("expenses").select("status, amount");
+    const { data, error } = await supabase
+      .from("expenses")
+      .select("status, amount");
     if (error) throw mapRepoError(error, "تعذّر حساب إحصائيات المصروفات.");
 
     const pending = round2(
@@ -63,7 +67,9 @@ export const expenseRepository = {
         .filter((e) => e.status === "approved")
         .reduce((s, e) => s + Number(e.amount), 0),
     );
-    const pendingCount = (data ?? []).filter((e) => e.status === "pending").length;
+    const pendingCount = (data ?? []).filter(
+      (e) => e.status === "pending",
+    ).length;
     return { pending, approved, pendingCount };
   },
 
@@ -74,7 +80,7 @@ export const expenseRepository = {
       amount: round2(input.amount),
       expense_number,
       register_id:
-        input.payment_method === "cash" ? input.register_id ?? null : null,
+        input.payment_method === "cash" ? (input.register_id ?? null) : null,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any);
     if (error) throw mapRepoError(error, "تعذّر إضافة المصروف.");
@@ -87,7 +93,7 @@ export const expenseRepository = {
         ...input,
         amount: round2(input.amount),
         register_id:
-          input.payment_method === "cash" ? input.register_id ?? null : null,
+          input.payment_method === "cash" ? (input.register_id ?? null) : null,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any)
       .eq("id", id);
@@ -125,7 +131,11 @@ export const expenseRepository = {
     return data ?? [];
   },
 
-  async createCategory(input: { name: string; description?: string | null; is_active?: boolean }) {
+  async createCategory(input: {
+    name: string;
+    description?: string | null;
+    is_active?: boolean;
+  }) {
     const { error } = await supabase.from("expense_categories").insert({
       name: input.name,
       description: input.description ?? null,
@@ -150,8 +160,15 @@ export const expenseRepository = {
   },
 
   async deleteCategory(id: string) {
-    const { error } = await supabase.from("expense_categories").delete().eq("id", id);
-    if (error) throw mapRepoError(error, "لا يمكن حذف التصنيف. قد يكون مرتبطًا بمصروفات.");
+    const { error } = await supabase
+      .from("expense_categories")
+      .delete()
+      .eq("id", id);
+    if (error)
+      throw mapRepoError(
+        error,
+        "لا يمكن حذف التصنيف. قد يكون مرتبطًا بمصروفات.",
+      );
   },
 
   /** Helper for ExpenseFormDialog — fetches auth user once. */

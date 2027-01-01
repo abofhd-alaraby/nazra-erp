@@ -16,7 +16,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
-type ActivityLog = Database['public']['Tables']['activity_logs']['Row'];
+type ActivityLog = Database["public"]["Tables"]["activity_logs"]["Row"];
 
 // ============================================
 // View DTOs (exported — UI consumes these shapes)
@@ -37,7 +37,6 @@ export interface SupplierAggregatedProductView {
   orderCount: number;
 }
 
-
 // ============================================
 // Query Service
 // ============================================
@@ -49,10 +48,19 @@ export const supplierQueryService = {
    * `activity_logs` via id-sets fetched from `purchase_orders` and
    * `supplier_payments`.
    */
-  async listActivity(supplierId: string, limit = 50): Promise<SupplierActivityView[]> {
+  async listActivity(
+    supplierId: string,
+    limit = 50,
+  ): Promise<SupplierActivityView[]> {
     const [poRes, payRes] = await Promise.all([
-      supabase.from('purchase_orders').select('id').eq('supplier_id', supplierId),
-      supabase.from('supplier_payments').select('id').eq('supplier_id', supplierId),
+      supabase
+        .from("purchase_orders")
+        .select("id")
+        .eq("supplier_id", supplierId),
+      supabase
+        .from("supplier_payments")
+        .select("id")
+        .eq("supplier_id", supplierId),
     ]);
     if (poRes.error) throw poRes.error;
     if (payRes.error) throw payRes.error;
@@ -64,17 +72,21 @@ export const supplierQueryService = {
       `and(entity_type.eq.supplier,entity_id.eq.${supplierId})`,
     ];
     if (poIds.length) {
-      orClauses.push(`and(entity_type.eq.purchase_order,entity_id.in.(${poIds.join(',')}))`);
+      orClauses.push(
+        `and(entity_type.eq.purchase_order,entity_id.in.(${poIds.join(",")}))`,
+      );
     }
     if (payIds.length) {
-      orClauses.push(`and(entity_type.eq.supplier_payment,entity_id.in.(${payIds.join(',')}))`);
+      orClauses.push(
+        `and(entity_type.eq.supplier_payment,entity_id.in.(${payIds.join(",")}))`,
+      );
     }
 
     const { data, error } = await supabase
-      .from('activity_logs')
-      .select('*')
-      .or(orClauses.join(','))
-      .order('created_at', { ascending: false })
+      .from("activity_logs")
+      .select("*")
+      .or(orClauses.join(","))
+      .order("created_at", { ascending: false })
       .limit(limit);
     if (error) throw error;
     return (data ?? []) as SupplierActivityView[];
@@ -85,25 +97,29 @@ export const supplierQueryService = {
    * aggregated per product. Aggregation is view-shape only (no business
    * rules — sums and averages of stored values).
    */
-  async listAggregatedProducts(supplierId: string): Promise<SupplierAggregatedProductView[]> {
+  async listAggregatedProducts(
+    supplierId: string,
+  ): Promise<SupplierAggregatedProductView[]> {
     const { data: orders, error: ordersError } = await supabase
-      .from('purchase_orders')
-      .select('id')
-      .eq('supplier_id', supplierId);
+      .from("purchase_orders")
+      .select("id")
+      .eq("supplier_id", supplierId);
     if (ordersError) throw ordersError;
     if (!orders || orders.length === 0) return [];
 
     const orderIds = orders.map((o) => o.id);
     const { data: items, error: itemsError } = await supabase
-      .from('purchase_order_items')
-      .select(`
+      .from("purchase_order_items")
+      .select(
+        `
         product_id,
         quantity,
         unit_price,
         total_price,
         products ( id, name, sku, image_url )
-      `)
-      .in('order_id', orderIds);
+      `,
+      )
+      .in("order_id", orderIds);
     if (itemsError) throw itemsError;
 
     const productMap = new Map<string, SupplierAggregatedProductView>();
@@ -129,8 +145,8 @@ export const supplierQueryService = {
       }
     });
 
-    return Array.from(productMap.values()).sort((a, b) => b.totalValue - a.totalValue);
+    return Array.from(productMap.values()).sort(
+      (a, b) => b.totalValue - a.totalValue,
+    );
   },
-
 };
-

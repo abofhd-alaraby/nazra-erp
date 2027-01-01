@@ -1,11 +1,19 @@
 import { useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+} from "recharts";
 import { format, parseISO } from "date-fns";
 import { ar } from "date-fns/locale";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { formatCompactNumber, formatNumber } from '@/lib/format';
-
+import { formatCompactNumber, formatNumber } from "@/lib/format";
 
 interface MonthlyData {
   month: string;
@@ -17,7 +25,9 @@ interface CustomerPurchaseChartProps {
   monthlyData?: MonthlyData[];
 }
 
-const CustomerPurchaseChart = ({ monthlyData = [] }: CustomerPurchaseChartProps) => {
+const CustomerPurchaseChart = ({
+  monthlyData = [],
+}: CustomerPurchaseChartProps) => {
   const isMobile = useIsMobile();
 
   const chartData = useMemo(() => {
@@ -26,8 +36,8 @@ const CustomerPurchaseChart = ({ monthlyData = [] }: CustomerPurchaseChartProps)
       .slice()
       .sort((a, b) => a.month.localeCompare(b.month))
       .slice(-12)
-      .map(d => ({
-        month: format(parseISO(d.month + '-01'), 'MMM yyyy', { locale: ar }),
+      .map((d) => ({
+        month: format(parseISO(d.month + "-01"), "MMM yyyy", { locale: ar }),
         purchases: Math.round(d.invoice_total),
         payments: Math.round(d.payment_total),
       }));
@@ -57,24 +67,55 @@ const CustomerPurchaseChart = ({ monthlyData = [] }: CustomerPurchaseChartProps)
   return (
     <Card>
       <CardHeader>
-        <CardTitle className={isMobile ? 'text-base' : ''}>المشتريات والمدفوعات الشهرية (آخر 12 شهر)</CardTitle>
+        <CardTitle className={isMobile ? "text-base" : ""}>
+          المشتريات والمدفوعات الشهرية (آخر 12 شهر)
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={chartHeight}>
           <BarChart data={chartData} margin={margins}>
             <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-            <XAxis dataKey="month" className="text-xs" tick={{ fontSize: tickFontSize }} interval={isMobile ? 1 : 0} />
-            <YAxis className="text-xs" tick={{ fontSize: tickFontSize }} tickFormatter={v => formatCompactNumber(v)} width={isMobile ? 35 : 50} />
+            <XAxis
+              dataKey="month"
+              className="text-xs"
+              tick={{ fontSize: tickFontSize }}
+              interval={isMobile ? 1 : 0}
+            />
+            <YAxis
+              className="text-xs"
+              tick={{ fontSize: tickFontSize }}
+              tickFormatter={(v) => formatCompactNumber(v)}
+              width={isMobile ? 35 : 50}
+            />
             <Tooltip
               formatter={(value: number, name: string) => [
                 `${formatNumber(value)} ج.م`,
-                name === 'purchases' ? 'المشتريات' : 'المدفوعات'
+                name === "purchases" ? "المشتريات" : "المدفوعات",
               ]}
-              contentStyle={{ direction: 'rtl', borderRadius: '8px', fontSize: isMobile ? 12 : 14 }}
+              contentStyle={{
+                direction: "rtl",
+                borderRadius: "8px",
+                fontSize: isMobile ? 12 : 14,
+              }}
             />
-            <Legend formatter={(value) => value === 'purchases' ? 'المشتريات' : 'المدفوعات'} wrapperStyle={{ fontSize: isMobile ? 11 : 14 }} />
-            <Bar dataKey="purchases" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="purchases" />
-            <Bar dataKey="payments" fill="hsl(var(--success))" radius={[4, 4, 0, 0]} name="payments" />
+            <Legend
+              formatter={(value) =>
+                value === "purchases" ? "المشتريات" : "المدفوعات"
+              }
+              wrapperStyle={{ fontSize: isMobile ? 11 : 14 }}
+            />
+            <Bar
+              dataKey="purchases"
+              fill="hsl(var(--primary))"
+              radius={[4, 4, 0, 0]}
+              name="purchases"
+            />
+            <Bar
+              dataKey="payments"
+              fill="hsl(var(--success))"
+              radius={[4, 4, 0, 0]}
+              name="payments"
+            />
           </BarChart>
         </ResponsiveContainer>
       </CardContent>

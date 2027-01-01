@@ -35,7 +35,10 @@ export interface PaymentListResult {
   count: number;
 }
 
-function applySearch<Q extends { or: (filter: string) => Q }>(q: Q, search?: string): Q {
+function applySearch<Q extends { or: (filter: string) => Q }>(
+  q: Q,
+  search?: string,
+): Q {
   if (!search) return q;
   const s = sanitizeSearch(search);
   return q.or(`payment_number.ilike.%${s}%`);
@@ -43,20 +46,35 @@ function applySearch<Q extends { or: (filter: string) => Q }>(q: Q, search?: str
 
 export const paymentRepository = {
   async listActiveCustomers() {
-    const { data, error } = await supabase.from('customers_safe').select('id, name, phone, current_balance, credit_limit').eq('is_active', true).order('name');
+    const { data, error } = await supabase
+      .from("customers_safe")
+      .select("id, name, phone, current_balance, credit_limit")
+      .eq("is_active", true)
+      .order("name");
     if (error) throw mapRepoError(error);
     return data ?? [];
   },
   async listUnpaidInvoices(customerId: string) {
-    const { data, error } = await supabase.from('invoices').select('*').eq('customer_id', customerId).neq('payment_status', 'paid').order('created_at', { ascending: false });
+    const { data, error } = await supabase
+      .from("invoices")
+      .select("*")
+      .eq("customer_id", customerId)
+      .neq("payment_status", "paid")
+      .order("created_at", { ascending: false });
     if (error) throw mapRepoError(error);
     return data ?? [];
   },
-  async list({ filters, page = 1, pageSize = 25 }: PaymentListParams): Promise<PaymentListResult> {
+  async list({
+    filters,
+    page = 1,
+    pageSize = 25,
+  }: PaymentListParams): Promise<PaymentListResult> {
     const range = buildRange({ page, pageSize })!;
     let q = supabase
       .from("payments")
-      .select("*, customers(name), invoices(invoice_number)", { count: "exact" })
+      .select("*, customers(name), invoices(invoice_number)", {
+        count: "exact",
+      })
       .order("created_at", { ascending: false })
       .range(range.from, range.to);
     q = applySearch(q, filters?.search);
@@ -69,7 +87,9 @@ export const paymentRepository = {
   },
 
   async count(filters?: PaymentFilters): Promise<number> {
-    let q = supabase.from("payments").select("*", { count: "exact", head: true });
+    let q = supabase
+      .from("payments")
+      .select("*", { count: "exact", head: true });
     q = applySearch(q, filters?.search);
     const { count, error } = await q;
     if (error) throw mapRepoError(error, "تعذّر حساب المدفوعات.");

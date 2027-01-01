@@ -1,8 +1,0 @@
-{
-  "schemaVersion": 1,
-  "fitness": "check-domain-events-immutable",
-  "adr": "ADR-0011",
-  "scannedFiles": 5,
-  "violations": [],
-  "pass": true
-}

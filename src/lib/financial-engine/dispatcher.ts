@@ -4,8 +4,8 @@
  * resolvePostingPayload() — pure helper, fully unit-testable.
  * postDocument()           — runtime wrapper that calls `post_document_atomic` RPC.
  */
-import { supabase } from '@/integrations/supabase/client';
-import { POSTING_RULES } from './posting.rules';
+import { supabase } from "@/integrations/supabase/client";
+import { POSTING_RULES } from "./posting.rules";
 
 const round2 = (n: number): number => Math.round(Number(n) * 100) / 100;
 
@@ -17,7 +17,7 @@ export interface PostingDimensions {
 
 export interface PostingLinePayload extends PostingDimensions {
   account_code: string;
-  side: 'debit' | 'credit';
+  side: "debit" | "credit";
   amount: number;
   memo?: string;
 }
@@ -62,8 +62,12 @@ export function resolvePostingPayload(
     }))
     .filter((l) => l.amount > 0);
 
-  const totalDebit = round2(lines.filter((l) => l.side === 'debit').reduce((s, l) => s + l.amount, 0));
-  const totalCredit = round2(lines.filter((l) => l.side === 'credit').reduce((s, l) => s + l.amount, 0));
+  const totalDebit = round2(
+    lines.filter((l) => l.side === "debit").reduce((s, l) => s + l.amount, 0),
+  );
+  const totalCredit = round2(
+    lines.filter((l) => l.side === "credit").reduce((s, l) => s + l.amount, 0),
+  );
   const balanced = Math.abs(totalDebit - totalCredit) < 0.01;
 
   return { lines, totalDebit, totalCredit, balanced };
@@ -84,10 +88,14 @@ export async function postDocument(
 ): Promise<string> {
   const resolved = resolvePostingPayload(event, ctx, extra?.dimensions);
   if (!resolved.balanced) {
-    throw new Error(`Posting payload is unbalanced for ${event}: debit=${resolved.totalDebit} credit=${resolved.totalCredit}`);
+    throw new Error(
+      `Posting payload is unbalanced for ${event}: debit=${resolved.totalDebit} credit=${resolved.totalCredit}`,
+    );
   }
   if (resolved.lines.length < 2) {
-    throw new Error(`Posting payload has fewer than 2 effective lines for ${event}`);
+    throw new Error(
+      `Posting payload has fewer than 2 effective lines for ${event}`,
+    );
   }
 
   const payload: PostingPayload = {
@@ -97,7 +105,7 @@ export async function postDocument(
     tenant_id: extra?.tenant_id,
   };
 
-  const { data, error } = await supabase.rpc('post_document_atomic', {
+  const { data, error } = await supabase.rpc("post_document_atomic", {
     p_event: event,
     p_source_type: sourceType,
     p_source_id: sourceId,
@@ -107,4 +115,3 @@ export async function postDocument(
   if (error) throw error;
   return data as unknown as string;
 }
-

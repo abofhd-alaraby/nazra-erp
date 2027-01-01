@@ -1,28 +1,43 @@
-import React, { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useState } from 'react';
-import { UserX, Clock } from '@/ui/icons';
-import { formatNumber } from '@/lib/format';
-
+import React, { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useState } from "react";
+import { UserX, Clock } from "@/ui/icons";
+import { formatNumber, formatMoney } from "@/lib/format";
 
 export function InactiveCustomersReport() {
-  const [period, setPeriod] = useState('90');
+  const [period, setPeriod] = useState("90");
 
   const { data: customers, isLoading } = useQuery({
-    queryKey: ['inactive-customers', period],
+    queryKey: ["inactive-customers", period],
     queryFn: async () => {
-      const cutoff = new Date(Date.now() - parseInt(period) * 86400000).toISOString();
+      const cutoff = new Date(
+        Date.now() - parseInt(period) * 86400000,
+      ).toISOString();
       const { data } = await supabase
-        .from('customers_safe')
-        .select('id, name, phone, governorate, current_balance, last_transaction_date')
-        .eq('is_active', true)
+        .from("customers_safe")
+        .select(
+          "id, name, phone, governorate, current_balance, last_transaction_date",
+        )
+        .eq("is_active", true)
         .or(`last_transaction_date.is.null,last_transaction_date.lt.${cutoff}`)
-        .order('last_transaction_date', { ascending: true, nullsFirst: true });
+        .order("last_transaction_date", { ascending: true, nullsFirst: true });
       return data || [];
     },
     staleTime: 60000,
@@ -33,14 +48,21 @@ export function InactiveCustomersReport() {
     return {
       count: customers.length,
       // القيمة من الـview المقنّع: موجودة للمصرح له، NULL لغيره (بيسقط لصفر).
-      totalBalance: customers.reduce((s, c) => s + Number(c.current_balance || 0), 0),
+      totalBalance: customers.reduce(
+        (s, c) => s + Number(c.current_balance || 0),
+        0,
+      ),
     };
   }, [customers]);
 
   if (isLoading) {
-    return <div className="space-y-4">
-      {[1, 2, 3].map(i => <Skeleton key={i} className="h-20" />)}
-    </div>;
+    return (
+      <div className="space-y-4">
+        {[1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-20" />
+        ))}
+      </div>
+    );
   }
 
   return (
@@ -59,7 +81,7 @@ export function InactiveCustomersReport() {
           <Card className="px-4 py-2">
             <div>
               <p className="text-xl font-bold text-destructive">
-                {formatNumber(stats.totalBalance)} ج.م
+                {formatMoney(stats.totalBalance)}
               </p>
               <p className="text-xs text-muted-foreground">أرصدة معلقة</p>
             </div>
@@ -90,17 +112,28 @@ export function InactiveCustomersReport() {
                 لا يوجد عملاء غير نشطين في هذه الفترة
               </div>
             ) : (
-              customers?.map(c => {
+              customers?.map((c) => {
                 const days = c.last_transaction_date
-                  ? Math.floor((Date.now() - new Date(c.last_transaction_date).getTime()) / 86400000)
+                  ? Math.floor(
+                      (Date.now() -
+                        new Date(c.last_transaction_date).getTime()) /
+                        86400000,
+                    )
                   : null;
                 return (
-                  <div key={c.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between p-3 rounded-lg bg-muted/50"
+                  >
                     <div>
                       <p className="font-medium">{c.name}</p>
                       <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
                         {c.phone && <span>{c.phone}</span>}
-                        {c.governorate && <Badge variant="outline" className="text-xs">{c.governorate}</Badge>}
+                        {c.governorate && (
+                          <Badge variant="outline" className="text-xs">
+                            {c.governorate}
+                          </Badge>
+                        )}
                       </div>
                     </div>
                     <div className="text-end">
@@ -109,7 +142,7 @@ export function InactiveCustomersReport() {
                       </p>
                       <div className="flex items-center gap-1 text-xs text-muted-foreground">
                         <Clock className="h-3 w-3" />
-                        {days !== null ? `${days} يوم` : 'لم يتعامل أبداً'}
+                        {days !== null ? `${days} يوم` : "لم يتعامل أبداً"}
                       </div>
                     </div>
                   </div>

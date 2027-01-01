@@ -12,12 +12,19 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-composite-event-envelope.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-composite-event-envelope.json",
+);
 const SCAN = resolve(ROOT, "src/ui/composites");
 
 function walk(dir, out = []) {
   let entries;
-  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
   for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     const p = resolve(dir, e.name);
     if (e.isDirectory()) {
@@ -66,7 +73,9 @@ const report = {
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(report, null, 2) + "\n");
 const status = report.pass ? "PASS" : "FAIL";
-console.log(`[fitness:composite-event-envelope] ${status} — scanned=${files.length} emissions=${emissions} violations=${violations.length}`);
+console.log(
+  `[fitness:composite-event-envelope] ${status} — scanned=${files.length} emissions=${emissions} violations=${violations.length}`,
+);
 if (!report.pass) {
   for (const v of violations) console.log(`  ${v.file} — ${v.why}`);
   process.exit(1);

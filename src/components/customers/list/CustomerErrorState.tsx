@@ -26,13 +26,25 @@ export const CustomerErrorState = memo(function CustomerErrorState({
           <AlertTriangle className="h-6 w-6 text-destructive" aria-hidden />
         </div>
         <div className="space-y-1">
-          <p className="text-sm font-semibold text-foreground">تعذّر تحميل قائمة العملاء</p>
+          <p className="text-sm font-semibold text-foreground">
+            تعذّر تحميل قائمة العملاء
+          </p>
           <p className="text-xs text-muted-foreground max-w-sm">
-            {message || "حدث خطأ أثناء جلب البيانات. تحقق من الاتصال ثم أعد المحاولة."}
+            {message ||
+              "حدث خطأ أثناء جلب البيانات. تحقق من الاتصال ثم أعد المحاولة."}
           </p>
         </div>
-        <Button size="sm" variant="outline" onClick={onRetry} disabled={isRetrying} className="min-h-[44px] sm:min-h-0">
-          <RefreshCw className={`h-3.5 w-3.5 ms-1 ${isRetrying ? "animate-spin" : ""}`} aria-hidden />
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={onRetry}
+          disabled={isRetrying}
+          className="min-h-[44px] sm:min-h-0"
+        >
+          <RefreshCw
+            className={`h-3.5 w-3.5 ms-1 ${isRetrying ? "animate-spin" : ""}`}
+            aria-hidden
+          />
           إعادة المحاولة
         </Button>
       </CardContent>

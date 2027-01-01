@@ -1,8 +1,0 @@
-{
-  "schemaVersion": 1,
-  "fitness": "check-error-mapping",
-  "adr": "ADR-0008/ADR-0011",
-  "scannedFiles": 19,
-  "violations": [],
-  "pass": true
-}

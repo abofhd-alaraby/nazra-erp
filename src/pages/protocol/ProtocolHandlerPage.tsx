@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router-compat';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Loader2, Link2, AlertCircle } from '@/ui/icons';
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "@/lib/router-compat";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Loader2, Link2, AlertCircle } from "@/ui/icons";
 
 interface ProtocolAction {
   type: string;
@@ -26,10 +26,10 @@ export default function ProtocolHandlerPage() {
 
   useEffect(() => {
     const parseProtocolAction = () => {
-      const actionParam = searchParams.get('action');
-      
+      const actionParam = searchParams.get("action");
+
       if (!actionParam) {
-        setError('لم يتم تحديد إجراء');
+        setError("لم يتم تحديد إجراء");
         setIsProcessing(false);
         return;
       }
@@ -38,64 +38,66 @@ export default function ProtocolHandlerPage() {
         // Parse the protocol URL format: protocol://value
         // The action param contains everything after the protocol://
         const decodedAction = decodeURIComponent(actionParam);
-        
+
         // Determine action type based on content
         let protocolAction: ProtocolAction;
 
-        if (decodedAction.startsWith('invoice/') || decodedAction.match(/^INV-\d+/)) {
-          const invoiceNumber = decodedAction.replace('invoice/', '');
+        if (
+          decodedAction.startsWith("invoice/") ||
+          decodedAction.match(/^INV-\d+/)
+        ) {
+          const invoiceNumber = decodedAction.replace("invoice/", "");
           protocolAction = {
-            type: 'invoice',
+            type: "invoice",
             value: invoiceNumber,
             redirect: `/invoices?number=${invoiceNumber}`,
           };
-        } else if (decodedAction.startsWith('customer/')) {
-          const customerId = decodedAction.replace('customer/', '');
+        } else if (decodedAction.startsWith("customer/")) {
+          const customerId = decodedAction.replace("customer/", "");
           protocolAction = {
-            type: 'customer',
+            type: "customer",
             value: customerId,
             redirect: `/customers/${customerId}`,
           };
-        } else if (decodedAction.startsWith('product/')) {
-          const productId = decodedAction.replace('product/', '');
+        } else if (decodedAction.startsWith("product/")) {
+          const productId = decodedAction.replace("product/", "");
           protocolAction = {
-            type: 'product',
+            type: "product",
             value: productId,
             redirect: `/products/${productId}`,
           };
-        } else if (decodedAction.startsWith('order/')) {
-          const orderId = decodedAction.replace('order/', '');
+        } else if (decodedAction.startsWith("order/")) {
+          const orderId = decodedAction.replace("order/", "");
           protocolAction = {
-            type: 'order',
+            type: "order",
             value: orderId,
             redirect: `/sales-orders/${orderId}`,
           };
-        } else if (decodedAction.startsWith('new/')) {
-          const entityType = decodedAction.replace('new/', '');
+        } else if (decodedAction.startsWith("new/")) {
+          const entityType = decodedAction.replace("new/", "");
           protocolAction = {
-            type: 'new',
+            type: "new",
             value: entityType,
             redirect: `/${entityType}?action=new`,
           };
         } else {
           // Generic action - try to use as path
           protocolAction = {
-            type: 'generic',
+            type: "generic",
             value: decodedAction,
             redirect: `/${decodedAction}`,
           };
         }
 
         setAction(protocolAction);
-        
+
         // Auto-redirect after a brief delay
         setTimeout(() => {
           navigate(protocolAction.redirect);
         }, 500);
-
       } catch (err) {
-        console.error('[Protocol Handler] Error parsing action:', err);
-        setError('فشل في تحليل الرابط');
+        console.error("[Protocol Handler] Error parsing action:", err);
+        setError("فشل في تحليل الرابط");
         setIsProcessing(false);
       }
     };
@@ -111,7 +113,9 @@ export default function ProtocolHandlerPage() {
             <AlertCircle className="w-12 h-12 mx-auto mb-4 text-destructive" />
             <p className="text-lg font-medium mb-2">خطأ في معالجة الرابط</p>
             <p className="text-muted-foreground mb-4">{error}</p>
-            <Button onClick={() => navigate('/dashboard')}>العودة للرئيسية</Button>
+            <Button onClick={() => navigate("/dashboard")}>
+              العودة للرئيسية
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -128,10 +132,17 @@ export default function ProtocolHandlerPage() {
               <p className="text-lg font-medium mb-2">جاري معالجة الرابط...</p>
               {action && (
                 <p className="text-muted-foreground">
-                  جاري الانتقال إلى {action.type === 'invoice' ? 'الفاتورة' : 
-                                     action.type === 'customer' ? 'العميل' :
-                                     action.type === 'product' ? 'المنتج' :
-                                     action.type === 'order' ? 'الطلب' : 'الصفحة'}...
+                  جاري الانتقال إلى{" "}
+                  {action.type === "invoice"
+                    ? "الفاتورة"
+                    : action.type === "customer"
+                      ? "العميل"
+                      : action.type === "product"
+                        ? "المنتج"
+                        : action.type === "order"
+                          ? "الطلب"
+                          : "الصفحة"}
+                  ...
                 </p>
               )}
             </>
@@ -140,7 +151,7 @@ export default function ProtocolHandlerPage() {
               <Link2 className="w-12 h-12 mx-auto mb-4 text-primary" />
               <p className="text-lg font-medium mb-2">رابط مخصص</p>
               <p className="text-muted-foreground mb-4">
-                {action?.value || 'معالجة الرابط'}
+                {action?.value || "معالجة الرابط"}
               </p>
             </>
           )}

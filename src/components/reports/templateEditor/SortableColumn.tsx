@@ -1,9 +1,9 @@
-import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { GripVertical } from '@/ui/icons';
-import type { TemplateColumn } from './types';
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { GripVertical } from "@/ui/icons";
+import type { TemplateColumn } from "./types";
 
 interface SortableColumnProps {
   column: TemplateColumn;
@@ -11,8 +11,13 @@ interface SortableColumnProps {
   onLabelChange: (label: string) => void;
 }
 
-export function SortableColumn({ column, onToggle, onLabelChange }: SortableColumnProps) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: column.id });
+export function SortableColumn({
+  column,
+  onToggle,
+  onLabelChange,
+}: SortableColumnProps) {
+  const { attributes, listeners, setNodeRef, transform, transition } =
+    useSortable({ id: column.id });
 
   const style = {
     transform: CSS.Transform.toString(transform),

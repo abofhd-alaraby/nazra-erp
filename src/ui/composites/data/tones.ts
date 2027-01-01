@@ -8,15 +8,13 @@
  */
 
 export type SurfaceTone =
-  | "primary"
-  | "success"
-  | "warning"
-  | "destructive"
-  | "violet"
-  | "neutral";
+  "primary" | "success" | "warning" | "destructive" | "violet" | "neutral";
 
 export const SURFACE_TONE_CLASS: Readonly<
-  Record<SurfaceTone, { readonly soft: string; readonly badge: string; readonly text: string }>
+  Record<
+    SurfaceTone,
+    { readonly soft: string; readonly badge: string; readonly text: string }
+  >
 > = {
   primary: {
     // Measured: --primary text on --primary/10 over --card is 4.39 light /
@@ -59,7 +57,9 @@ export const SURFACE_TONE_CLASS: Readonly<
 };
 
 /** Bulk-selection state is not a financial state; it only borrows a tone. */
-export const SELECTION_TONE: Readonly<Record<"all" | "partial" | "none", SurfaceTone>> = {
+export const SELECTION_TONE: Readonly<
+  Record<"all" | "partial" | "none", SurfaceTone>
+> = {
   all: "success",
   partial: "warning",
   none: "neutral",

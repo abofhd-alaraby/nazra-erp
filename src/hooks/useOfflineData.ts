@@ -1,9 +1,10 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { useOnlineStatus } from './useOnlineStatus';
-import { getCachedData, cacheData } from '@/lib/offlineStorage';
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useOnlineStatus } from "./useOnlineStatus";
+import { getCachedData, cacheData } from "@/lib/offlineStorage";
 
-type TableName = 'customers' | 'products' | 'invoices' | 'quotations' | 'suppliers';
+type TableName =
+  "customers" | "products" | "invoices" | "quotations" | "suppliers";
 
 interface UseOfflineDataOptions {
   enabled?: boolean;
@@ -13,29 +14,29 @@ interface UseOfflineDataOptions {
 
 export function useOfflineData<T>(
   table: TableName,
-  options: UseOfflineDataOptions = {}
+  options: UseOfflineDataOptions = {},
 ) {
   const isOnline = useOnlineStatus();
   const queryClient = useQueryClient();
-  const { enabled = true, orderBy = 'created_at', limit } = options;
+  const { enabled = true, orderBy = "created_at", limit } = options;
 
   return useQuery({
     queryKey: [table, { orderBy, limit }],
     queryFn: async (): Promise<T[]> => {
       // If online, fetch from Supabase and cache locally
       if (isOnline) {
-        let query = supabase.from(table).select('*');
-        
+        let query = supabase.from(table).select("*");
+
         if (orderBy) {
           query = query.order(orderBy, { ascending: false });
         }
-        
+
         if (limit) {
           query = query.limit(limit);
         }
 
         const { data, error } = await query;
-        
+
         if (error) {
           console.error(`Error fetching ${table}:`, error);
           // Fall back to cached data on error
@@ -64,7 +65,7 @@ export function useOfflineData<T>(
 export function useOfflineItem<T>(
   table: TableName,
   id: string | undefined,
-  options: { enabled?: boolean } = {}
+  options: { enabled?: boolean } = {},
 ) {
   const isOnline = useOnlineStatus();
   const { enabled = true } = options;
@@ -77,15 +78,17 @@ export function useOfflineItem<T>(
       if (isOnline) {
         const { data, error } = await supabase
           .from(table)
-          .select('*')
-          .eq('id', id)
+          .select("*")
+          .eq("id", id)
           .single();
 
         if (error) {
           console.error(`Error fetching ${table} item:`, error);
           // Try cache
           const cachedData = await getCachedData(table);
-          const item = cachedData.find((cached) => (cached as { id: string }).id === id);
+          const item = cachedData.find(
+            (cached) => (cached as { id: string }).id === id,
+          );
           return (item as T) || null;
         }
 
@@ -94,7 +97,9 @@ export function useOfflineItem<T>(
 
       // Offline: get from cache
       const cachedData = await getCachedData(table);
-      const item = cachedData.find((cached) => (cached as { id: string }).id === id);
+      const item = cachedData.find(
+        (cached) => (cached as { id: string }).id === id,
+      );
       return (item as T) || null;
     },
     enabled: enabled && !!id,

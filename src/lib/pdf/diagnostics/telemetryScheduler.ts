@@ -11,8 +11,8 @@
  *
  * Never throws. Never blocks the PDF hot path.
  */
-import { flushPdfMetrics } from './telemetryFlush';
-import { getMetricsSnapshot } from './telemetrySink';
+import { flushPdfMetrics } from "./telemetryFlush";
+import { getMetricsSnapshot } from "./telemetrySink";
 
 interface SchedulerOptions {
   intervalMs?: number;
@@ -29,7 +29,7 @@ type IdleApi = (cb: () => void, opts?: { timeout: number }) => number;
 function scheduleIdle(cb: () => void): void {
   const ric = (globalThis as { requestIdleCallback?: IdleApi })
     .requestIdleCallback;
-  if (typeof ric === 'function') {
+  if (typeof ric === "function") {
     ric(cb, { timeout: 2_000 });
   } else {
     // Fallback: microtask + small delay so we don't fight the main thread.
@@ -47,29 +47,36 @@ async function tryFlush(flushEmpty: boolean): Promise<void> {
 }
 
 /** Install once at boot. Safe to call multiple times. */
-export function installPdfTelemetryAutoFlush(opts: SchedulerOptions = {}): () => void {
+export function installPdfTelemetryAutoFlush(
+  opts: SchedulerOptions = {},
+): () => void {
   if (_installed) return uninstallPdfTelemetryAutoFlush;
-  if (typeof window === 'undefined') return () => undefined;
+  if (typeof window === "undefined") return () => undefined;
   _installed = true;
 
   const intervalMs = Math.max(5_000, opts.intervalMs ?? 60_000);
   const flushEmpty = opts.flushEmpty ?? false;
 
-  _timer = setInterval(() => scheduleIdle(() => tryFlush(flushEmpty)), intervalMs);
+  _timer = setInterval(
+    () => scheduleIdle(() => tryFlush(flushEmpty)),
+    intervalMs,
+  );
 
   const onVisibility = () => {
-    if (document.visibilityState === 'hidden') {
+    if (document.visibilityState === "hidden") {
       void tryFlush(flushEmpty);
     }
   };
-  const onPageHide = () => { void tryFlush(flushEmpty); };
+  const onPageHide = () => {
+    void tryFlush(flushEmpty);
+  };
 
-  document.addEventListener('visibilitychange', onVisibility);
-  window.addEventListener('pagehide', onPageHide);
+  document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("pagehide", onPageHide);
 
   _cleanup = [
-    () => document.removeEventListener('visibilitychange', onVisibility),
-    () => window.removeEventListener('pagehide', onPageHide),
+    () => document.removeEventListener("visibilitychange", onVisibility),
+    () => window.removeEventListener("pagehide", onPageHide),
   ];
 
   return uninstallPdfTelemetryAutoFlush;
@@ -77,8 +84,17 @@ export function installPdfTelemetryAutoFlush(opts: SchedulerOptions = {}): () =>
 
 export function uninstallPdfTelemetryAutoFlush(): void {
   if (!_installed) return;
-  if (_timer) { clearInterval(_timer); _timer = null; }
-  _cleanup.forEach((fn) => { try { fn(); } catch { /* noop */ } });
+  if (_timer) {
+    clearInterval(_timer);
+    _timer = null;
+  }
+  _cleanup.forEach((fn) => {
+    try {
+      fn();
+    } catch {
+      /* noop */
+    }
+  });
   _cleanup = [];
   _installed = false;
 }

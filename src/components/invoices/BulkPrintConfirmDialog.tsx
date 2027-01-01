@@ -3,7 +3,14 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Loader2, FileText, Download, Receipt, Eye, AlertCircle } from "@/ui/icons";
+import {
+  Loader2,
+  FileText,
+  Download,
+  Receipt,
+  Eye,
+  AlertCircle,
+} from "@/ui/icons";
 import {
   Dialog,
   DialogContent,
@@ -16,8 +23,7 @@ import { logErrorSafely } from "@/lib/errorHandler";
 import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
 import { moneyOutputDenial, runMoneyOutput } from "@/lib/invoices/moneyAccess";
 import type { InvoiceWithCustomer } from "@/hooks/invoices/useInvoicesList";
-import { formatNumber } from '@/lib/format';
-
+import { formatNumber } from "@/lib/format";
 
 interface BulkPrintConfirmDialogProps {
   open: boolean;
@@ -52,8 +58,9 @@ export function BulkPrintConfirmDialog({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [pageCount, setPageCount] = useState<number>(0);
   const [fileName, setFileName] = useState<string>("");
-  const [docHandle, setDocHandle] =
-    useState<import("jspdf").jsPDF | null>(null);
+  const [docHandle, setDocHandle] = useState<import("jspdf").jsPDF | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   // Same gate as the single-invoice outputs: this dialog produces the amounts.
   const { moneyAccess } = useMoneyVisibility();
@@ -61,7 +68,7 @@ export function BulkPrintConfirmDialog({
 
   const totalAmount = invoices.reduce(
     (sum, inv) => sum + Number(inv.total_amount || 0),
-    0
+    0,
   );
 
   // Build the PDF whenever the dialog opens with a non-empty selection.
@@ -83,8 +90,12 @@ export function BulkPrintConfirmDialog({
       setPreviewUrl(null);
       setDocHandle(null);
       try {
-        const { buildBulkInvoicesPDF } = await import("@/lib/bulkInvoicePdfGenerator");
-        const { doc, pageCount, fileName } = await runMoneyOutput(moneyAccess, (grant) => buildBulkInvoicesPDF(selectedIds, grant));
+        const { buildBulkInvoicesPDF } =
+          await import("@/lib/bulkInvoicePdfGenerator");
+        const { doc, pageCount, fileName } = await runMoneyOutput(
+          moneyAccess,
+          (grant) => buildBulkInvoicesPDF(selectedIds, grant),
+        );
         if (cancelled) return;
         const blob = doc.output("blob");
         const url = URL.createObjectURL(blob);
@@ -133,7 +144,8 @@ export function BulkPrintConfirmDialog({
             معاينة الطباعة الدفعية قبل التنزيل
           </DialogTitle>
           <DialogDescription>
-            سيتم إنشاء ملف PDF واحد يحتوي على كل الفواتير المحددة (فاتورة لكل صفحة).
+            سيتم إنشاء ملف PDF واحد يحتوي على كل الفواتير المحددة (فاتورة لكل
+            صفحة).
           </DialogDescription>
         </DialogHeader>
 
@@ -141,12 +153,18 @@ export function BulkPrintConfirmDialog({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="rounded-lg border bg-primary/5 p-3 text-center">
             <p className="text-xs text-muted-foreground">عدد الفواتير</p>
-            <p className="text-2xl font-bold text-primary">{selectedIds.length}</p>
+            <p className="text-2xl font-bold text-primary">
+              {selectedIds.length}
+            </p>
           </div>
           <div className="rounded-lg border bg-info/5 p-3 text-center">
             <p className="text-xs text-muted-foreground">عدد الصفحات الفعلي</p>
             <p className="text-2xl font-bold text-info">
-              {building ? <Loader2 className="h-5 w-5 animate-spin inline" /> : pageCount || selectedIds.length}
+              {building ? (
+                <Loader2 className="h-5 w-5 animate-spin inline" />
+              ) : (
+                pageCount || selectedIds.length
+              )}
             </p>
           </div>
           <div className="rounded-lg border bg-success/5 p-3 text-center">
@@ -156,7 +174,10 @@ export function BulkPrintConfirmDialog({
             </p>
           </div>
           <div className="rounded-lg border bg-muted/30 p-3 text-center flex items-center justify-center">
-            <p className="text-xs text-muted-foreground truncate" title={fileName}>
+            <p
+              className="text-xs text-muted-foreground truncate"
+              title={fileName}
+            >
               {fileName || "—"}
             </p>
           </div>
@@ -173,7 +194,8 @@ export function BulkPrintConfirmDialog({
               <ul className="divide-y">
                 {invoices.length === 0 && selectedIds.length > 0 && (
                   <li className="p-3 text-xs text-muted-foreground text-center">
-                    {selectedIds.length} فاتورة محددة (غير مرئية في الصفحة الحالية)
+                    {selectedIds.length} فاتورة محددة (غير مرئية في الصفحة
+                    الحالية)
                   </li>
                 )}
                 {invoices.map((inv, idx) => (
@@ -187,7 +209,9 @@ export function BulkPrintConfirmDialog({
                       </Badge>
                       <Receipt className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <div className="min-w-0">
-                        <p className="font-medium truncate">{inv.invoice_number}</p>
+                        <p className="font-medium truncate">
+                          {inv.invoice_number}
+                        </p>
                         <p className="text-xs text-muted-foreground truncate">
                           {inv.customers?.name || "بدون عميل"}
                         </p>

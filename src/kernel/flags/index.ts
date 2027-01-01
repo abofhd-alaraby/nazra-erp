@@ -7,7 +7,9 @@ export interface FeatureFlagPort {
 }
 
 export class StaticFlagAdapter implements FeatureFlagPort {
-  constructor(private readonly flags: Readonly<Record<string, boolean | string>> = {}) {}
+  constructor(
+    private readonly flags: Readonly<Record<string, boolean | string>> = {},
+  ) {}
   isEnabled(flag: string): boolean {
     const v = this.flags[flag];
     return v === true || (typeof v === "string" && v.length > 0);

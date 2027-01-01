@@ -8,32 +8,42 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { Bell, Check, CheckCheck, AlertCircle, Info, CheckCircle2 } from "@/ui/icons";
+import {
+  Bell,
+  Check,
+  CheckCheck,
+  AlertCircle,
+  Info,
+  CheckCircle2,
+} from "@/ui/icons";
 import { MobileListSkeleton } from "@/components/mobile/MobileListSkeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PullToRefresh } from "@/components/mobile/PullToRefresh";
 import type { Database } from "@/integrations/supabase/types";
-import { formatDateTime, formatNumber } from '@/lib/format';
+import { formatDateTime, formatNumber } from "@/lib/format";
 
-
-type Notification = Database['public']['Tables']['notifications']['Row'];
+type Notification = Database["public"]["Tables"]["notifications"]["Row"];
 
 const NotificationsPage = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
-  const [filter, setFilter] = useState<'all' | 'unread' | 'read'>('all');
+  const [filter, setFilter] = useState<"all" | "unread" | "read">("all");
 
-  const { data: notifications, isLoading, refetch } = useQuery({
-    queryKey: ['notifications', user?.id],
+  const {
+    data: notifications,
+    isLoading,
+    refetch,
+  } = useQuery({
+    queryKey: ["notifications", user?.id],
     queryFn: async () => {
       if (!user?.id) return [];
       const { data, error } = await supabase
-        .from('notifications')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
+        .from("notifications")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false });
       if (error) throw error;
       return data as Notification[];
     },
@@ -44,13 +54,13 @@ const NotificationsPage = () => {
     meta: { silentSuccess: true },
     mutationFn: async (id: string) => {
       const { error } = await supabase
-        .from('notifications')
+        .from("notifications")
         .update({ is_read: true })
-        .eq('id', id);
+        .eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
   });
 
@@ -58,33 +68,34 @@ const NotificationsPage = () => {
     mutationFn: async () => {
       if (!user?.id) return;
       const { error } = await supabase
-        .from('notifications')
+        .from("notifications")
         .update({ is_read: true })
-        .eq('user_id', user.id)
-        .eq('is_read', false);
+        .eq("user_id", user.id)
+        .eq("is_read", false);
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
       toast({ title: "تم تحديد جميع الإشعارات كمقروءة" });
     },
   });
 
-  const filteredNotifications = notifications?.filter(n => {
-    if (filter === 'unread') return !n.is_read;
-    if (filter === 'read') return n.is_read;
-    return true;
-  }) || [];
+  const filteredNotifications =
+    notifications?.filter((n) => {
+      if (filter === "unread") return !n.is_read;
+      if (filter === "read") return n.is_read;
+      return true;
+    }) || [];
 
-  const unreadCount = notifications?.filter(n => !n.is_read).length || 0;
+  const unreadCount = notifications?.filter((n) => !n.is_read).length || 0;
 
   const getTypeIcon = (type: string | null) => {
     switch (type) {
-      case 'warning':
+      case "warning":
         return <AlertCircle className="h-5 w-5 text-warning" />;
-      case 'success':
+      case "success":
         return <CheckCircle2 className="h-5 w-5 text-success" />;
-      case 'error':
+      case "error":
         return <AlertCircle className="h-5 w-5 text-destructive" />;
       default:
         return <Info className="h-5 w-5 text-primary" />;
@@ -93,11 +104,25 @@ const NotificationsPage = () => {
 
   const getTypeBadge = (type: string | null) => {
     switch (type) {
-      case 'warning':
-        return <Badge variant="outline" className="bg-warning/10 text-warning border-warning/20">تنبيه</Badge>;
-      case 'success':
-        return <Badge variant="outline" className="bg-success/10 text-success border-success/20">نجاح</Badge>;
-      case 'error':
+      case "warning":
+        return (
+          <Badge
+            variant="outline"
+            className="bg-warning/10 text-warning border-warning/20"
+          >
+            تنبيه
+          </Badge>
+        );
+      case "success":
+        return (
+          <Badge
+            variant="outline"
+            className="bg-success/10 text-success border-success/20"
+          >
+            نجاح
+          </Badge>
+        );
+      case "error":
         return <Badge variant="destructive">خطأ</Badge>;
       default:
         return <Badge variant="secondary">معلومات</Badge>;
@@ -118,7 +143,11 @@ const NotificationsPage = () => {
         <EmptyState
           icon={Bell}
           title="لا توجد إشعارات"
-          description={filter === 'unread' ? "لا توجد إشعارات غير مقروءة" : "لا توجد إشعارات"}
+          description={
+            filter === "unread"
+              ? "لا توجد إشعارات غير مقروءة"
+              : "لا توجد إشعارات"
+          }
         />
       );
     }
@@ -129,9 +158,12 @@ const NotificationsPage = () => {
           <Card
             key={notification.id}
             className={`transition-colors cursor-pointer hover:bg-muted/50 ${
-              !notification.is_read ? 'border-primary/30 bg-primary/5' : ''
+              !notification.is_read ? "border-primary/30 bg-primary/5" : ""
             }`}
-            onClick={() => !notification.is_read && markAsReadMutation.mutate(notification.id)}
+            onClick={() =>
+              !notification.is_read &&
+              markAsReadMutation.mutate(notification.id)
+            }
           >
             <CardContent className="p-4">
               <div className="flex items-start gap-4">
@@ -146,7 +178,9 @@ const NotificationsPage = () => {
                       <span className="h-2 w-2 rounded-full bg-primary shrink-0" />
                     )}
                   </div>
-                  <p className="text-muted-foreground text-sm">{notification.message}</p>
+                  <p className="text-muted-foreground text-sm">
+                    {notification.message}
+                  </p>
                   <p className="text-xs text-muted-foreground mt-2">
                     {formatDateTime(new Date(notification.created_at))}
                   </p>
@@ -197,9 +231,15 @@ const NotificationsPage = () => {
 
       <Tabs value={filter} onValueChange={(v) => setFilter(v as typeof filter)}>
         <TabsList className="w-full md:w-auto">
-          <TabsTrigger value="all" className="flex-1 md:flex-none">الكل ({notifications?.length || 0})</TabsTrigger>
-          <TabsTrigger value="unread" className="flex-1 md:flex-none">غير مقروء ({unreadCount})</TabsTrigger>
-          <TabsTrigger value="read" className="flex-1 md:flex-none">مقروء ({(notifications?.length || 0) - unreadCount})</TabsTrigger>
+          <TabsTrigger value="all" className="flex-1 md:flex-none">
+            الكل ({notifications?.length || 0})
+          </TabsTrigger>
+          <TabsTrigger value="unread" className="flex-1 md:flex-none">
+            غير مقروء ({unreadCount})
+          </TabsTrigger>
+          <TabsTrigger value="read" className="flex-1 md:flex-none">
+            مقروء ({(notifications?.length || 0) - unreadCount})
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value={filter} className="mt-6">

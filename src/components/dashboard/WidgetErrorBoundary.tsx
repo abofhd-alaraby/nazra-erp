@@ -1,12 +1,15 @@
-import React from 'react';
-import { AlertTriangle, RotateCcw } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
+import React from "react";
+import { AlertTriangle, RotateCcw } from "@/ui/icons";
+import { Button } from "@/components/ui/button";
 
 interface Props {
   children: React.ReactNode;
   name?: string;
 }
-interface State { hasError: boolean; error?: Error }
+interface State {
+  hasError: boolean;
+  error?: Error;
+}
 
 export class WidgetErrorBoundary extends React.Component<Props, State> {
   state: State = { hasError: false };
@@ -18,7 +21,7 @@ export class WidgetErrorBoundary extends React.Component<Props, State> {
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     // Keep error contained — do not crash the whole dashboard.
     // eslint-disable-next-line no-console
-    console.error(`[Widget:${this.props.name || 'unknown'}]`, error, info);
+    console.error(`[Widget:${this.props.name || "unknown"}]`, error, info);
   }
 
   reset = () => this.setState({ hasError: false, error: undefined });
@@ -30,9 +33,18 @@ export class WidgetErrorBoundary extends React.Component<Props, State> {
           <AlertTriangle className="h-8 w-8 text-destructive" />
           <div className="text-sm text-muted-foreground">
             تعذّر عرض هذا القسم
-            {this.props.name && <span className="block text-xs opacity-70">{this.props.name}</span>}
+            {this.props.name && (
+              <span className="block text-xs opacity-70">
+                {this.props.name}
+              </span>
+            )}
           </div>
-          <Button variant="outline" size="sm" onClick={this.reset} className="gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={this.reset}
+            className="gap-2"
+          >
             <RotateCcw className="h-3.5 w-3.5" />
             إعادة المحاولة
           </Button>

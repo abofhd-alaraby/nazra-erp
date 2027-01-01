@@ -12,26 +12,57 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-composite-isolation.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-composite-isolation.json",
+);
 const SCAN = resolve(ROOT, "src/ui/composites");
 
 const FORBIDDEN = [
-  { pattern: /from\s+["']@\/ui\/layout(?:\/|["'])/, why: "Shell layout import in composite" },
-  { pattern: /from\s+["']@\/ui\/providers(?:\/|["'])/, why: "Shell provider import in composite" },
-  { pattern: /from\s+["']@\/ui\/hooks(?:\/|["'])/, why: "Shell hook import in composite" },
-  { pattern: /from\s+["']@\/integrations\//, why: "integration import in composite" },
-  { pattern: /from\s+["']@\/lib\/repositories\//, why: "repository import in composite" },
-  { pattern: /from\s+["']@\/lib\/queries\//, why: "query-layer import in composite" },
+  {
+    pattern: /from\s+["']@\/ui\/layout(?:\/|["'])/,
+    why: "Shell layout import in composite",
+  },
+  {
+    pattern: /from\s+["']@\/ui\/providers(?:\/|["'])/,
+    why: "Shell provider import in composite",
+  },
+  {
+    pattern: /from\s+["']@\/ui\/hooks(?:\/|["'])/,
+    why: "Shell hook import in composite",
+  },
+  {
+    pattern: /from\s+["']@\/integrations\//,
+    why: "integration import in composite",
+  },
+  {
+    pattern: /from\s+["']@\/lib\/repositories\//,
+    why: "repository import in composite",
+  },
+  {
+    pattern: /from\s+["']@\/lib\/queries\//,
+    why: "query-layer import in composite",
+  },
   { pattern: /from\s+["']@supabase\//, why: "supabase import in composite" },
-  { pattern: /from\s+["']@tanstack\/react-query["']/, why: "react-query import in composite" },
+  {
+    pattern: /from\s+["']@tanstack\/react-query["']/,
+    why: "react-query import in composite",
+  },
   { pattern: /from\s+["']axios["']/, why: "axios import in composite" },
-  { pattern: /from\s+["']zod["']/, why: "zod import in composite (Invariant C8 violated)" },
+  {
+    pattern: /from\s+["']zod["']/,
+    why: "zod import in composite (Invariant C8 violated)",
+  },
   { pattern: /\bfetch\s*\(/, why: "raw fetch in composite" },
 ];
 
 function walk(dir, out = []) {
   let entries;
-  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
   for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     const p = resolve(dir, e.name);
     if (e.isDirectory()) {
@@ -53,7 +84,9 @@ for (const f of files) {
     if (rule.pattern.test(code)) violations.push({ file: rel, why: rule.why });
   }
 }
-violations.sort((a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why));
+violations.sort(
+  (a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why),
+);
 
 const report = {
   schemaVersion: 1,
@@ -66,7 +99,9 @@ const report = {
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(report, null, 2) + "\n");
 const status = report.pass ? "PASS" : "FAIL";
-console.log(`[fitness:composite-isolation] ${status} — scanned=${files.length} violations=${violations.length}`);
+console.log(
+  `[fitness:composite-isolation] ${status} — scanned=${files.length} violations=${violations.length}`,
+);
 if (!report.pass) {
   for (const v of violations) console.log(`  ${v.file} — ${v.why}`);
   process.exit(1);

@@ -1,6 +1,6 @@
 /** Neutralizes spreadsheet formula injection: values starting with = + - @ tab or CR get a leading apostrophe. Numbers are left as-is. */
 export function neutralizeCsvCell<T>(value: T): T | string {
-  if (typeof value !== 'string') return value;
+  if (typeof value !== "string") return value;
   return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
 }
 

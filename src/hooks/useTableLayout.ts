@@ -6,10 +6,10 @@
  * localStorage so it survives navigation and reloads. Presentation only — it
  * never touches data, permissions or queries.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useAuth } from '@/hooks/useAuth';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAuth } from "@/hooks/useAuth";
 
-export type TableDensity = 'comfortable' | 'medium' | 'compact';
+export type TableDensity = "comfortable" | "medium" | "compact";
 
 export interface TableLayoutState {
   version: number;
@@ -31,7 +31,7 @@ const DEFAULT_STATE: TableLayoutState = {
   widths: {},
   hidden: [],
   order: [],
-  density: 'comfortable',
+  density: "comfortable",
   bodyHeight: 0,
   summaryCollapsed: false,
 };
@@ -44,15 +44,15 @@ interface TableLayoutOptions {
 export const DENSITY_CLASS: Record<TableDensity, string> = {
   // `comfortable` carries the numbers the app already shipped as "medium"
   // (py-2.5 / h-11): the default row height does not move.
-  comfortable: '[&_td]:py-2.5 [&_th]:h-11 text-sm',
-  medium: '[&_td]:py-2.5 [&_th]:h-11 text-sm',
-  compact: '[&_td]:py-1.5 [&_td]:px-2 [&_th]:h-9 [&_th]:px-2 text-[13px]',
+  comfortable: "[&_td]:py-2.5 [&_th]:h-11 text-sm",
+  medium: "[&_td]:py-2.5 [&_th]:h-11 text-sm",
+  compact: "[&_td]:py-1.5 [&_td]:px-2 [&_th]:h-9 [&_th]:px-2 text-[13px]",
 };
 
 export const DENSITY_LABEL: Record<TableDensity, string> = {
-  comfortable: 'مريح',
-  medium: 'متوسط',
-  compact: 'مضغوط',
+  comfortable: "مريح",
+  medium: "متوسط",
+  compact: "مضغوط",
 };
 
 export const TABLE_LAYOUT_VERSION = 2;
@@ -64,29 +64,46 @@ export const tableLayoutStorageKey = (section: string, userId: string) =>
 const legacyStorageKey = (section: string, userId: string) =>
   `table-layout:${userId}:${section}`;
 
-export function normalizeTableLayout(input: unknown, allColumnKeys: string[]): TableLayoutState {
-  const value = input && typeof input === 'object' ? input as Partial<TableLayoutState> : {};
+export function normalizeTableLayout(
+  input: unknown,
+  allColumnKeys: string[],
+): TableLayoutState {
+  const value =
+    input && typeof input === "object"
+      ? (input as Partial<TableLayoutState>)
+      : {};
   const validKeys = new Set(allColumnKeys);
   const widths = Object.fromEntries(
-    Object.entries(value.widths ?? {}).filter(([key, width]) => validKeys.has(key) && Number.isFinite(width)),
+    Object.entries(value.widths ?? {}).filter(
+      ([key, width]) => validKeys.has(key) && Number.isFinite(width),
+    ),
   );
   const hidden = (value.hidden ?? []).filter((key) => validKeys.has(key));
   const order = (value.order ?? []).filter((key) => validKeys.has(key));
-  const density = value.density === 'compact' ? 'compact' : 'comfortable';
+  const density = value.density === "compact" ? "compact" : "comfortable";
   return {
     version: TABLE_LAYOUT_VERSION,
     widths,
     hidden,
     order,
     density,
-    bodyHeight: typeof value.bodyHeight === 'number' && value.bodyHeight >= 0 ? value.bodyHeight : 0,
+    bodyHeight:
+      typeof value.bodyHeight === "number" && value.bodyHeight >= 0
+        ? value.bodyHeight
+        : 0,
     summaryCollapsed: value.summaryCollapsed === true,
   };
 }
 
-function defaultState(allColumnKeys: string[], defaultVisibleKeys?: readonly string[]): TableLayoutState {
+function defaultState(
+  allColumnKeys: string[],
+  defaultVisibleKeys?: readonly string[],
+): TableLayoutState {
   const visible = new Set(defaultVisibleKeys ?? allColumnKeys);
-  return { ...DEFAULT_STATE, hidden: allColumnKeys.filter((key) => !visible.has(key)) };
+  return {
+    ...DEFAULT_STATE,
+    hidden: allColumnKeys.filter((key) => !visible.has(key)),
+  };
 }
 
 function read(
@@ -96,15 +113,23 @@ function read(
   options: TableLayoutOptions,
 ): TableLayoutState {
   const fallback = defaultState(allColumnKeys, options.defaultVisibleKeys);
-  if (typeof window === 'undefined') return fallback;
+  if (typeof window === "undefined") return fallback;
   try {
-    const raw = window.localStorage.getItem(tableLayoutStorageKey(section, userId))
-      ?? window.localStorage.getItem(legacyStorageKey(section, userId));
+    const raw =
+      window.localStorage.getItem(tableLayoutStorageKey(section, userId)) ??
+      window.localStorage.getItem(legacyStorageKey(section, userId));
     if (!raw && options.legacyVisibleStorageKey) {
-      const legacyVisible = JSON.parse(window.localStorage.getItem(options.legacyVisibleStorageKey) ?? 'null');
+      const legacyVisible = JSON.parse(
+        window.localStorage.getItem(options.legacyVisibleStorageKey) ?? "null",
+      );
       if (Array.isArray(legacyVisible)) {
-        const visible = new Set(legacyVisible.filter((key): key is string => typeof key === 'string'));
-        return { ...fallback, hidden: allColumnKeys.filter((key) => !visible.has(key)) };
+        const visible = new Set(
+          legacyVisible.filter((key): key is string => typeof key === "string"),
+        );
+        return {
+          ...fallback,
+          hidden: allColumnKeys.filter((key) => !visible.has(key)),
+        };
       }
     }
     if (!raw) return fallback;
@@ -114,28 +139,51 @@ function read(
   }
 }
 
-export function useTableLayout(section: string, allColumnKeys: string[], options: TableLayoutOptions = {}) {
+export function useTableLayout(
+  section: string,
+  allColumnKeys: string[],
+  options: TableLayoutOptions = {},
+) {
   const { user } = useAuth();
-  const userId = user?.id ?? 'anonymous';
+  const userId = user?.id ?? "anonymous";
   const defaultVisibleKeys = options.defaultVisibleKeys;
   const legacyVisibleStorageKey = options.legacyVisibleStorageKey;
-  const [state, setState] = useState<TableLayoutState>(() => read(section, userId, allColumnKeys, options));
+  const [state, setState] = useState<TableLayoutState>(() =>
+    read(section, userId, allColumnKeys, options),
+  );
 
   // Switching account must not inherit the previous user's layout.
   useEffect(() => {
-    setState(read(section, userId, allColumnKeys, { defaultVisibleKeys, legacyVisibleStorageKey }));
-  }, [section, userId, allColumnKeys, defaultVisibleKeys, legacyVisibleStorageKey]);
+    setState(
+      read(section, userId, allColumnKeys, {
+        defaultVisibleKeys,
+        legacyVisibleStorageKey,
+      }),
+    );
+  }, [
+    section,
+    userId,
+    allColumnKeys,
+    defaultVisibleKeys,
+    legacyVisibleStorageKey,
+  ]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(tableLayoutStorageKey(section, userId), JSON.stringify(state));
+      window.localStorage.setItem(
+        tableLayoutStorageKey(section, userId),
+        JSON.stringify(state),
+      );
     } catch {
       /* storage may be unavailable (private mode) — layout stays in memory */
     }
   }, [section, userId, state]);
 
   const setWidth = useCallback((key: string, width: number) => {
-    setState((s) => ({ ...s, widths: { ...s.widths, [key]: Math.round(width) } }));
+    setState((s) => ({
+      ...s,
+      widths: { ...s.widths, [key]: Math.round(width) },
+    }));
   }, []);
 
   const autoFitWidth = useCallback((key: string) => {
@@ -149,7 +197,9 @@ export function useTableLayout(section: string, allColumnKeys: string[], options
   const toggleColumn = useCallback((key: string) => {
     setState((s) => ({
       ...s,
-      hidden: s.hidden.includes(key) ? s.hidden.filter((k) => k !== key) : [...s.hidden, key],
+      hidden: s.hidden.includes(key)
+        ? s.hidden.filter((k) => k !== key)
+        : [...s.hidden, key],
     }));
   }, []);
 
@@ -217,16 +267,20 @@ export function useTableLayout(section: string, allColumnKeys: string[], options
   /** Column keys in the user's order, hidden ones removed. */
   const visibleKeys = useMemo(() => {
     const ordered = state.order.length
-      ? [...state.order.filter((k) => allColumnKeys.includes(k)),
-         ...allColumnKeys.filter((k) => !state.order.includes(k))]
+      ? [
+          ...state.order.filter((k) => allColumnKeys.includes(k)),
+          ...allColumnKeys.filter((k) => !state.order.includes(k)),
+        ]
       : allColumnKeys;
     return ordered.filter((k) => !state.hidden.includes(k));
   }, [state.order, state.hidden, allColumnKeys]);
 
   const orderedKeys = useMemo(() => {
     return state.order.length
-      ? [...state.order.filter((k) => allColumnKeys.includes(k)),
-         ...allColumnKeys.filter((k) => !state.order.includes(k))]
+      ? [
+          ...state.order.filter((k) => allColumnKeys.includes(k)),
+          ...allColumnKeys.filter((k) => !state.order.includes(k)),
+        ]
       : allColumnKeys;
   }, [state.order, allColumnKeys]);
 

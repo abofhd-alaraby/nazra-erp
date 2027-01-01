@@ -1,6 +1,6 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback } from "react";
 
-export type SortDirection = 'asc' | 'desc' | null;
+export type SortDirection = "asc" | "desc" | null;
 
 export interface SortConfig {
   key: string;
@@ -9,23 +9,23 @@ export interface SortConfig {
 
 export function useTableSort<T extends Record<string, any>>(
   data: T[],
-  initialConfig?: SortConfig
+  initialConfig?: SortConfig,
 ) {
   const [sortConfig, setSortConfig] = useState<SortConfig>(
-    initialConfig || { key: '', direction: null }
+    initialConfig || { key: "", direction: null },
   );
 
   const requestSort = useCallback((key: string) => {
     setSortConfig((current) => {
       if (current.key === key) {
         // Cycle through: asc -> desc -> null
-        if (current.direction === 'asc') {
-          return { key, direction: 'desc' };
-        } else if (current.direction === 'desc') {
-          return { key: '', direction: null };
+        if (current.direction === "asc") {
+          return { key, direction: "desc" };
+        } else if (current.direction === "desc") {
+          return { key: "", direction: null };
         }
       }
-      return { key, direction: 'asc' };
+      return { key, direction: "asc" };
     });
   }, []);
 
@@ -44,12 +44,14 @@ export function useTableSort<T extends Record<string, any>>(
       if (bValue == null) return -1;
 
       // Handle different types
-      if (typeof aValue === 'number' && typeof bValue === 'number') {
-        return sortConfig.direction === 'asc' ? aValue - bValue : bValue - aValue;
+      if (typeof aValue === "number" && typeof bValue === "number") {
+        return sortConfig.direction === "asc"
+          ? aValue - bValue
+          : bValue - aValue;
       }
 
       if (aValue instanceof Date && bValue instanceof Date) {
-        return sortConfig.direction === 'asc'
+        return sortConfig.direction === "asc"
           ? aValue.getTime() - bValue.getTime()
           : bValue.getTime() - aValue.getTime();
       }
@@ -57,16 +59,16 @@ export function useTableSort<T extends Record<string, any>>(
       // String comparison
       const aStr = String(aValue).toLowerCase();
       const bStr = String(bValue).toLowerCase();
-      
-      if (sortConfig.direction === 'asc') {
-        return aStr.localeCompare(bStr, 'ar');
+
+      if (sortConfig.direction === "asc") {
+        return aStr.localeCompare(bStr, "ar");
       }
-      return bStr.localeCompare(aStr, 'ar');
+      return bStr.localeCompare(aStr, "ar");
     });
   }, [data, sortConfig]);
 
   const clearSort = useCallback(() => {
-    setSortConfig({ key: '', direction: null });
+    setSortConfig({ key: "", direction: null });
   }, []);
 
   return {

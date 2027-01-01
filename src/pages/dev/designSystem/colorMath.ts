@@ -8,7 +8,7 @@ export interface Hsl {
 }
 
 export function hslToRgb({ h, s, l }: Hsl): [number, number, number] {
-  const hue = ((h % 360) + 360) % 360 / 360;
+  const hue = (((h % 360) + 360) % 360) / 360;
   const sat = s / 100;
   const lig = l / 100;
   if (sat === 0) {
@@ -33,7 +33,10 @@ export function hslToRgb({ h, s, l }: Hsl): [number, number, number] {
   ];
 }
 
-const toHexPart = (value: number) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, "0");
+const toHexPart = (value: number) =>
+  Math.max(0, Math.min(255, Math.round(value)))
+    .toString(16)
+    .padStart(2, "0");
 
 /** The colour the seed produces, as the code the user copies. */
 export function hslToHex(hsl: Hsl): string {
@@ -58,13 +61,21 @@ export function hexToHsl(hex: string): Hsl | null {
   if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
   else if (max === g) h = ((b - r) / d + 2) / 6;
   else h = ((r - g) / d + 4) / 6;
-  return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+  return {
+    h: Math.round(h * 360),
+    s: Math.round(s * 100),
+    l: Math.round(l * 100),
+  };
 }
 
 /** "217 91% 50%" → { h: 217, s: 91, l: 50 }. */
 export function parseTriplet(triplet: string): Hsl {
   const [h, s, l] = triplet.trim().split(/\s+/);
-  return { h: Number(h), s: Number(s.replace("%", "")), l: Number(l.replace("%", "")) };
+  return {
+    h: Number(h),
+    s: Number(s.replace("%", "")),
+    l: Number(l.replace("%", "")),
+  };
 }
 
 export function hslVar(name: string): string {

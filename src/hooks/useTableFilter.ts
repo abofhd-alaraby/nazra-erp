@@ -1,10 +1,7 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback } from "react";
 
 export type FilterValue =
-  | string
-  | string[]
-  | { min?: unknown; max?: unknown }
-  | undefined;
+  string | string[] | { min?: unknown; max?: unknown } | undefined;
 
 export interface FilterConfig {
   [key: string]: FilterValue;
@@ -12,29 +9,26 @@ export interface FilterConfig {
 
 export function useTableFilter<T extends Record<string, unknown>>(data: T[]) {
   const [filters, setFilters] = useState<FilterConfig>({});
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
   const [searchFields, setSearchFields] = useState<string[]>([]);
 
-  const setFilter = useCallback(
-    (key: string, value: FilterValue | boolean) => {
-      setFilters((current) => {
-        if (
-          value === undefined ||
-          value === '' ||
-          (Array.isArray(value) && value.length === 0)
-        ) {
-          const { [key]: _omit, ...rest } = current;
-          return rest;
-        }
-        return { ...current, [key]: value as FilterValue };
-      });
-    },
-    [],
-  );
+  const setFilter = useCallback((key: string, value: FilterValue | boolean) => {
+    setFilters((current) => {
+      if (
+        value === undefined ||
+        value === "" ||
+        (Array.isArray(value) && value.length === 0)
+      ) {
+        const { [key]: _omit, ...rest } = current;
+        return rest;
+      }
+      return { ...current, [key]: value as FilterValue };
+    });
+  }, []);
 
   const clearFilters = useCallback(() => {
     setFilters({});
-    setSearchQuery('');
+    setSearchQuery("");
   }, []);
 
   const clearFilter = useCallback((key: string) => {
@@ -54,7 +48,7 @@ export function useTableFilter<T extends Record<string, unknown>>(data: T[]) {
         searchFields.some((field) => {
           const value = item[field];
           return value != null && String(value).toLowerCase().includes(query);
-        })
+        }),
       );
     }
 
@@ -71,17 +65,21 @@ export function useTableFilter<T extends Record<string, unknown>>(data: T[]) {
         }
 
         // Range filter
-        if (typeof filterValue === 'object' && filterValue !== null) {
+        if (typeof filterValue === "object" && filterValue !== null) {
           const { min, max } = filterValue as { min?: unknown; max?: unknown };
-          if (min !== undefined && (itemValue as number) < (min as number)) return false;
-          if (max !== undefined && (itemValue as number) > (max as number)) return false;
+          if (min !== undefined && (itemValue as number) < (min as number))
+            return false;
+          if (max !== undefined && (itemValue as number) > (max as number))
+            return false;
           return true;
         }
 
         // Exact / substring match
-        if (typeof filterValue === 'string') {
-          if (filterValue === '') return true;
-          return String(itemValue ?? '').toLowerCase().includes(filterValue.toLowerCase());
+        if (typeof filterValue === "string") {
+          if (filterValue === "") return true;
+          return String(itemValue ?? "")
+            .toLowerCase()
+            .includes(filterValue.toLowerCase());
         }
 
         return true;

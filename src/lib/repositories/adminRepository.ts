@@ -98,9 +98,7 @@ export const adminRepository = {
   },
 
   // ---------- Role Section Permissions ----------
-  async listRolePermissions(
-    roleId: string,
-  ): Promise<RoleSectionPermission[]> {
+  async listRolePermissions(roleId: string): Promise<RoleSectionPermission[]> {
     const { data, error } = await supabase
       .from("role_section_permissions")
       .select("*")

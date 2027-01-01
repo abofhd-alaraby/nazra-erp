@@ -22,17 +22,17 @@ export interface LowStockProduct {
  */
 export async function getLowStockProducts(): Promise<LowStockProduct[]> {
   const { data: products, error: pErr } = await supabase
-    .from('products')
-    .select('id, name, min_stock')
-    .eq('is_active', true)
-    .not('min_stock', 'is', null)
-    .gt('min_stock', 0);
+    .from("products")
+    .select("id, name, min_stock")
+    .eq("is_active", true)
+    .not("min_stock", "is", null)
+    .gt("min_stock", 0);
 
   if (pErr || !products) return [];
 
   const { data: stock, error: sErr } = await supabase
-    .from('product_stock')
-    .select('product_id, quantity');
+    .from("product_stock")
+    .select("product_id, quantity");
 
   if (sErr) return [];
 

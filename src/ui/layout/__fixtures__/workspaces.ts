@@ -45,7 +45,12 @@ export const financeWorkspace: WorkspaceDefinition = {
     },
   ],
   status: [
-    { id: "fin.period", label: "Period: 2026-06", tone: "info", icon: "Calendar" },
+    {
+      id: "fin.period",
+      label: "Period: 2026-06",
+      tone: "info",
+      icon: "Calendar",
+    },
   ],
   commands: [
     {

@@ -9,8 +9,8 @@
  * The delete guard (an invoice with linked payments) runs before the window
  * opens, so an invoice that may not be deleted never gets here.
  */
-import { Trash2, Undo2 } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
+import { Trash2, Undo2 } from "@/ui/icons";
+import { Button } from "@/components/ui/button";
 
 interface InvoiceDeleteUndoBarProps {
   /** Invoice number of the row waiting to be deleted. */
@@ -28,9 +28,10 @@ export function InvoiceDeleteUndoBar({
   windowSeconds,
   onUndo,
 }: InvoiceDeleteUndoBarProps) {
-  const progress = windowSeconds > 0
-    ? Math.max(0, Math.min(1, secondsLeft / windowSeconds))
-    : 0;
+  const progress =
+    windowSeconds > 0
+      ? Math.max(0, Math.min(1, secondsLeft / windowSeconds))
+      : 0;
 
   return (
     <div
@@ -42,11 +43,21 @@ export function InvoiceDeleteUndoBar({
         <div className="flex min-w-0 items-center gap-2 text-sm">
           <Trash2 className="h-4 w-4 shrink-0 text-warning-text" aria-hidden />
           <span className="truncate">
-            حذف الفاتورة <strong className="font-bold" dir="ltr">{label}</strong> خلال{' '}
-            <span className="font-bold tabular-nums">{secondsLeft}</span> ثانية
+            حذف الفاتورة{" "}
+            <strong className="font-bold" dir="ltr">
+              {label}
+            </strong>{" "}
+            خلال <span className="font-bold tabular-nums">{secondsLeft}</span>{" "}
+            ثانية
           </span>
         </div>
-        <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5" onClick={onUndo}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-8 gap-1.5"
+          onClick={onUndo}
+        >
           <Undo2 className="h-3.5 w-3.5" aria-hidden />
           تراجع
         </Button>

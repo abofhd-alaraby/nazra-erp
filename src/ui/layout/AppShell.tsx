@@ -20,7 +20,7 @@ export function AppShell({ children, className, topbarProps }: AppShellProps) {
     <div
       className={cn(
         "flex min-h-screen bg-background text-foreground",
-        className
+        className,
       )}
     >
       <Sidebar />

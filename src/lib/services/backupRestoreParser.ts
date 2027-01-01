@@ -13,12 +13,12 @@ export type ParsedBackup = Record<string, Record<string, unknown>[]>;
 
 export async function parseBackupFile(file: File): Promise<ParsedBackup> {
   const name = file.name.toLowerCase();
-  if (name.endsWith('.json')) return parseJson(await file.text());
-  if (name.endsWith('.sql')) return parseSql(await file.text());
-  if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
+  if (name.endsWith(".json")) return parseJson(await file.text());
+  if (name.endsWith(".sql")) return parseSql(await file.text());
+  if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
     return parseExcel(await file.arrayBuffer());
   }
-  throw new Error('صيغة الملف غير مدعومة. الصيغ المسموحة: JSON, SQL, Excel');
+  throw new Error("صيغة الملف غير مدعومة. الصيغ المسموحة: JSON, SQL, Excel");
 }
 
 function parseJson(text: string): ParsedBackup {
@@ -26,10 +26,10 @@ function parseJson(text: string): ParsedBackup {
   try {
     obj = JSON.parse(text);
   } catch {
-    throw new Error('ملف JSON غير صالح');
+    throw new Error("ملف JSON غير صالح");
   }
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-    throw new Error('بنية JSON غير متوقعة — يجب أن يكون كائناً يحتوي على جداول');
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+    throw new Error("بنية JSON غير متوقعة — يجب أن يكون كائناً يحتوي على جداول");
   }
   const out: ParsedBackup = {};
   for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
@@ -49,7 +49,7 @@ function parseSql(text: string): ParsedBackup {
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
     const table = m[1];
-    const cols = m[2].split(',').map((c) => c.trim());
+    const cols = m[2].split(",").map((c) => c.trim());
     const values = splitSqlValues(m[3]);
     if (cols.length !== values.length) continue;
     const row: Record<string, unknown> = {};
@@ -62,7 +62,7 @@ function parseSql(text: string): ParsedBackup {
 function splitSqlValues(raw: string): unknown[] {
   const result: unknown[] = [];
   let i = 0;
-  let buf = '';
+  let buf = "";
   let inStr = false;
   while (i < raw.length) {
     const ch = raw[i];
@@ -86,9 +86,9 @@ function splitSqlValues(raw: string): unknown[] {
       i++;
       continue;
     }
-    if (ch === ',') {
+    if (ch === ",") {
       result.push(coerce(buf.trim()));
-      buf = '';
+      buf = "";
       i++;
       continue;
     }
@@ -100,18 +100,18 @@ function splitSqlValues(raw: string): unknown[] {
 }
 
 function coerce(token: string): unknown {
-  if (token === 'NULL' || token === '') return null;
+  if (token === "NULL" || token === "") return null;
   if (/^-?\d+$/.test(token)) return Number(token);
   if (/^-?\d*\.\d+$/.test(token)) return Number(token);
-  if (token === 'true') return true;
-  if (token === 'false') return false;
+  if (token === "true") return true;
+  if (token === "false") return false;
   // strings have their quotes already stripped by splitSqlValues
   return token;
 }
 
 async function parseExcel(buf: ArrayBuffer): Promise<ParsedBackup> {
-  const XLSX = await import('xlsx');
-  const wb = XLSX.read(buf, { type: 'array' });
+  const XLSX = await import("xlsx");
+  const wb = XLSX.read(buf, { type: "array" });
   const out: ParsedBackup = {};
   for (const sheetName of wb.SheetNames) {
     const sheet = wb.Sheets[sheetName];

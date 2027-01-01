@@ -11,10 +11,7 @@
 import type { InvoiceEvent } from "./InvoiceEvent";
 
 export type VoidReasonCode =
-  | "Duplicate"
-  | "Erroneous"
-  | "Cancellation"
-  | "Other";
+  "Duplicate" | "Erroneous" | "Cancellation" | "Other";
 
 export interface InvoiceVoidedPayload {
   readonly reasonCode: VoidReasonCode;

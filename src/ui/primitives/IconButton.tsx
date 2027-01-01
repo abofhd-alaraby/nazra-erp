@@ -12,8 +12,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { assertAccessibleName } from "./_internal/a11y";
 
-export interface IconButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   size?: "sm" | "md" | "lg";
   variant?: "ghost" | "soft" | "solid" | "outline";
   /** Required accessible name. */

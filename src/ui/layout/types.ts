@@ -87,7 +87,7 @@ export interface Breadcrumb {
 
 export type BreadcrumbResolver = (
   pathname: string,
-  ctx: { workspaceId: WorkspaceId | null }
+  ctx: { workspaceId: WorkspaceId | null },
 ) => readonly Breadcrumb[];
 
 /* -------------------------------------------------------------------------- */
@@ -199,7 +199,10 @@ export interface LocationAdapter {
  * type-check, which is the first line of defence against domain leakage.
  */
 export type ShellEventMap = {
-  "workspace:changed": { workspaceId: WorkspaceId | null; previous: WorkspaceId | null };
+  "workspace:changed": {
+    workspaceId: WorkspaceId | null;
+    previous: WorkspaceId | null;
+  };
   "workspace:registered": { workspaceId: WorkspaceId };
   "workspace:unregistered": { workspaceId: WorkspaceId };
   "sidebar:collapsed": { collapsed: boolean };
@@ -215,7 +218,7 @@ export interface ShellEventBus {
   emit<E extends ShellEventName>(event: E, payload: ShellEventMap[E]): void;
   on<E extends ShellEventName>(
     event: E,
-    listener: (payload: ShellEventMap[E]) => void
+    listener: (payload: ShellEventMap[E]) => void,
   ): () => void;
 }
 

@@ -1,21 +1,21 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Eye, Edit, Trash2, Share2 } from '@/ui/icons';
-import { useLongPress } from '@/hooks/useLongPress';
-import { cn } from '@/lib/utils';
-import { haptics } from '@/lib/haptics';
+} from "@/components/ui/dropdown-menu";
+import { Eye, Edit, Trash2, Share2 } from "@/ui/icons";
+import { useLongPress } from "@/hooks/useLongPress";
+import { cn } from "@/lib/utils";
+import { haptics } from "@/lib/haptics";
 
 interface MenuItem {
   label: string;
   icon?: React.ReactNode;
   onClick: () => void;
-  variant?: 'default' | 'destructive';
+  variant?: "default" | "destructive";
   separator?: boolean;
 }
 
@@ -43,21 +43,33 @@ export function LongPressMenu({
 
   const defaultItems: MenuItem[] = [
     ...(onView
-      ? [{ label: 'عرض', icon: <Eye className="h-4 w-4" />, onClick: onView }]
+      ? [{ label: "عرض", icon: <Eye className="h-4 w-4" />, onClick: onView }]
       : []),
     ...(onEdit
-      ? [{ label: 'تعديل', icon: <Edit className="h-4 w-4" />, onClick: onEdit }]
+      ? [
+          {
+            label: "تعديل",
+            icon: <Edit className="h-4 w-4" />,
+            onClick: onEdit,
+          },
+        ]
       : []),
     ...(onShare
-      ? [{ label: 'مشاركة', icon: <Share2 className="h-4 w-4" />, onClick: onShare }]
+      ? [
+          {
+            label: "مشاركة",
+            icon: <Share2 className="h-4 w-4" />,
+            onClick: onShare,
+          },
+        ]
       : []),
     ...(onDelete
       ? [
           {
-            label: 'حذف',
+            label: "حذف",
             icon: <Trash2 className="h-4 w-4" />,
             onClick: onDelete,
-            variant: 'destructive' as const,
+            variant: "destructive" as const,
             separator: true,
           },
         ]
@@ -84,9 +96,9 @@ export function LongPressMenu({
       <DropdownMenuTrigger asChild>
         <div
           className={cn(
-            'touch-none select-none transition-all duration-150',
-            isPressing && 'scale-[0.98] opacity-80',
-            className
+            "touch-none select-none transition-all duration-150",
+            isPressing && "scale-[0.98] opacity-80",
+            className,
           )}
           {...longPressHandlers}
         >
@@ -104,8 +116,9 @@ export function LongPressMenu({
                 setIsMenuOpen(false);
               }}
               className={cn(
-                'gap-2',
-                item.variant === 'destructive' && 'text-destructive focus:text-destructive'
+                "gap-2",
+                item.variant === "destructive" &&
+                  "text-destructive focus:text-destructive",
               )}
             >
               {item.icon}

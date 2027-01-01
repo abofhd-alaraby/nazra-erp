@@ -14,7 +14,10 @@ import {
 
 const LIST_KEY = ["sales-orders"] as const;
 
-export function useSalesOrdersList(filters: SalesOrderFilters = {}, limit = 200) {
+export function useSalesOrdersList(
+  filters: SalesOrderFilters = {},
+  limit = 200,
+) {
   return useQuery({
     queryKey: [...LIST_KEY, filters, limit],
     queryFn: async () => (await salesOrderRepository.list(filters, limit)).data,
@@ -59,7 +62,8 @@ export function useCreateSalesOrder() {
       toast.success("تم إنشاء أمر البيع");
       qc.invalidateQueries({ queryKey: LIST_KEY });
     },
-    onError: (e) => toast.error(getSafeErrorMessage(e) || "تعذّر إنشاء أمر البيع"),
+    onError: (e) =>
+      toast.error(getSafeErrorMessage(e) || "تعذّر إنشاء أمر البيع"),
   });
 }
 
@@ -81,7 +85,8 @@ export function useUpdateSalesOrder() {
       qc.invalidateQueries({ queryKey: ["sales-order", vars.id] });
       qc.invalidateQueries({ queryKey: ["sales-order-items", vars.id] });
     },
-    onError: (e) => toast.error(getSafeErrorMessage(e) || "تعذّر تحديث أمر البيع"),
+    onError: (e) =>
+      toast.error(getSafeErrorMessage(e) || "تعذّر تحديث أمر البيع"),
   });
 }
 

@@ -26,8 +26,9 @@ const sideClassMap: Record<SheetSide, string> = {
   bottom: "inset-x-0 bottom-0 w-full border-t",
 };
 
-export interface SheetContentProps
-  extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
+export interface SheetContentProps extends React.ComponentPropsWithoutRef<
+  typeof DialogPrimitive.Content
+> {
   side?: SheetSide;
 }
 

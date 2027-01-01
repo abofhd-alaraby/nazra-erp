@@ -11,8 +11,7 @@ import {
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Package } from "@/ui/icons";
-import { formatNumber } from '@/lib/format';
-
+import { formatNumber } from "@/lib/format";
 
 interface SupplierProductsTabProps {
   supplierId: string;
@@ -20,10 +19,9 @@ interface SupplierProductsTabProps {
 
 const SupplierProductsTab = ({ supplierId }: SupplierProductsTabProps) => {
   const { data: productStats, isLoading } = useQuery({
-    queryKey: ['supplier-products', supplierId],
+    queryKey: ["supplier-products", supplierId],
     queryFn: () => supplierQueryService.listAggregatedProducts(supplierId),
   });
-
 
   if (isLoading) {
     return (
@@ -60,15 +58,15 @@ const SupplierProductsTab = ({ supplierId }: SupplierProductsTabProps) => {
               {productStats.map((stat, index) => (
                 <TableRow key={index}>
                   <TableCell className="font-medium">
-                    {stat.product?.name || 'منتج غير معروف'}
+                    {stat.product?.name || "منتج غير معروف"}
                   </TableCell>
                   <TableCell className="font-mono text-sm text-muted-foreground">
-                    {stat.product?.sku || '-'}
+                    {stat.product?.sku || "-"}
                   </TableCell>
                   <TableCell>{formatNumber(stat.totalQuantity)}</TableCell>
-                  <TableCell>{formatNumber(stat.averagePrice)} ج.م</TableCell>
+                  <TableCell>{formatNumber(stat.averagePrice)}</TableCell>
                   <TableCell className="font-bold text-primary">
-                    {formatNumber(stat.totalValue)} ج.م
+                    {formatNumber(stat.totalValue)}
                   </TableCell>
                   <TableCell>{stat.orderCount}</TableCell>
                 </TableRow>

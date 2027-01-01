@@ -1,7 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
-import type { Database } from '@/integrations/supabase/types';
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import type { Database } from "@/integrations/supabase/types";
 
 export interface SidebarCounts {
   pendingInvoices: number;
@@ -17,9 +17,9 @@ export interface SidebarCounts {
  * Quote statuses that still need attention. Same definition the /quotes page
  * uses for its own counters.
  */
-const OPEN_QUOTE_STATUSES: Database['public']['Enums']['quote_status'][] = [
-  'draft',
-  'sent',
+const OPEN_QUOTE_STATUSES: Database["public"]["Enums"]["quote_status"][] = [
+  "draft",
+  "sent",
 ];
 
 /**
@@ -32,15 +32,15 @@ const OPEN_QUOTE_STATUSES: Database['public']['Enums']['quote_status'][] = [
  */
 function useOpenQuoteCount(userId: string | undefined, enabled: boolean) {
   return useQuery({
-    queryKey: ['sidebar-counts-quotes', userId],
+    queryKey: ["sidebar-counts-quotes", userId],
     queryFn: async (): Promise<number> => {
       const { count, error } = await supabase
-        .from('quotes')
-        .select('id', { count: 'exact', head: true })
-        .in('status', OPEN_QUOTE_STATUSES);
+        .from("quotes")
+        .select("id", { count: "exact", head: true })
+        .in("status", OPEN_QUOTE_STATUSES);
 
       if (error) {
-        console.error('[useSidebarCounts] quotes count error:', error.message);
+        console.error("[useSidebarCounts] quotes count error:", error.message);
         return 0;
       }
 
@@ -60,12 +60,12 @@ export function useSidebarCounts(enabled = true) {
   const { user } = useAuth();
 
   const counts = useQuery({
-    queryKey: ['sidebar-counts', user?.id],
+    queryKey: ["sidebar-counts", user?.id],
     queryFn: async (): Promise<SidebarCounts> => {
-      const { data, error } = await supabase.rpc('get_sidebar_counts');
+      const { data, error } = await supabase.rpc("get_sidebar_counts");
 
       if (error) {
-        console.error('[useSidebarCounts] RPC error:', error.message);
+        console.error("[useSidebarCounts] RPC error:", error.message);
         return {
           pendingInvoices: 0,
           pendingSalesOrders: 0,

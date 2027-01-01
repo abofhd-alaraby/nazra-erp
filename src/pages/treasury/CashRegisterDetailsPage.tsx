@@ -1,26 +1,26 @@
-import { useState } from 'react';
-import { useParams, useNavigate } from '@/lib/router-compat';
-import PageHeader from '@/components/navigation/PageHeader';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { PullToRefresh } from '@/components/mobile/PullToRefresh';
-import { DataCard } from '@/components/mobile/DataCard';
-import { ListErrorState } from '@/components/shared/ListErrorState';
-import { EmptyState } from '@/components/shared/EmptyState';
+import { useState } from "react";
+import { useParams, useNavigate } from "@/lib/router-compat";
+import PageHeader from "@/components/navigation/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { PullToRefresh } from "@/components/mobile/PullToRefresh";
+import { DataCard } from "@/components/mobile/DataCard";
+import { ListErrorState } from "@/components/shared/ListErrorState";
+import { EmptyState } from "@/components/shared/EmptyState";
 import {
   ArrowLeft,
   ArrowUpCircle,
   ArrowDownCircle,
   Edit,
-  Wallet
-} from '@/ui/icons';
-import { CashRegisterFormDialog } from '@/components/treasury/CashRegisterFormDialog';
-import { CashTransactionDialog } from '@/components/treasury/CashTransactionDialog';
-import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
+  Wallet,
+} from "@/ui/icons";
+import { CashRegisterFormDialog } from "@/components/treasury/CashRegisterFormDialog";
+import { CashTransactionDialog } from "@/components/treasury/CashTransactionDialog";
+import { format } from "date-fns";
+import { ar } from "date-fns/locale";
 import {
   Table,
   TableBody,
@@ -28,35 +28,33 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import {
-  useCashRegister,
-  useCashTransactions,
-} from '@/hooks/treasury';
+} from "@/components/ui/table";
+import { useCashRegister, useCashTransactions } from "@/hooks/treasury";
 import type {
   CashRegisterRow,
   CashTransactionRow,
-} from '@/application/queries/treasury';
-import { formatNumber } from '@/lib/format';
-
+} from "@/application/queries/treasury";
+import { formatNumber, formatMoney } from "@/lib/format";
 
 type CashRegister = CashRegisterRow;
 type CashTransaction = CashTransactionRow;
 
 const transactionTypeLabels: Record<string, string> = {
-  income: 'إيداع',
-  expense: 'سحب',
-  transfer_in: 'تحويل وارد',
-  transfer_out: 'تحويل صادر',
-  adjustment: 'تعديل',
+  income: "إيداع",
+  expense: "سحب",
+  transfer_in: "تحويل وارد",
+  transfer_out: "تحويل صادر",
+  adjustment: "تعديل",
 };
 
 const transactionTypeColors: Record<string, string> = {
-  income: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200',
-  expense: 'bg-destructive/20 text-destructive',
-  transfer_in: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
-  transfer_out: 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200',
-  adjustment: 'bg-muted text-muted-foreground',
+  income:
+    "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200",
+  expense: "bg-destructive/20 text-destructive",
+  transfer_in: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
+  transfer_out:
+    "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
+  adjustment: "bg-muted text-muted-foreground",
 };
 
 export default function CashRegisterDetailsPage() {
@@ -65,15 +63,27 @@ export default function CashRegisterDetailsPage() {
   const isMobile = useIsMobile();
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isTransactionDialogOpen, setIsTransactionDialogOpen] = useState(false);
-  const [transactionType, setTransactionType] = useState<'income' | 'expense'>('income');
+  const [transactionType, setTransactionType] = useState<"income" | "expense">(
+    "income",
+  );
 
-  const { data: register, isLoading: isLoadingRegister, error: registerError, refetch: refetchRegister } = useCashRegister(id);
-  const { data: transactions, isLoading: isLoadingTransactions, error: txError, refetch } = useCashTransactions({
+  const {
+    data: register,
+    isLoading: isLoadingRegister,
+    error: registerError,
+    refetch: refetchRegister,
+  } = useCashRegister(id);
+  const {
+    data: transactions,
+    isLoading: isLoadingTransactions,
+    error: txError,
+    refetch,
+  } = useCashTransactions({
     registerId: id,
     limit: 50,
   });
 
-  const handleAddTransaction = (type: 'income' | 'expense') => {
+  const handleAddTransaction = (type: "income" | "expense") => {
     setTransactionType(type);
     setIsTransactionDialogOpen(true);
   };
@@ -95,7 +105,10 @@ export default function CashRegisterDetailsPage() {
   if (registerError) {
     return (
       <div className="p-6">
-        <ListErrorState error={registerError} onRetry={() => refetchRegister()} />
+        <ListErrorState
+          error={registerError}
+          onRetry={() => refetchRegister()}
+        />
       </div>
     );
   }
@@ -107,7 +120,10 @@ export default function CashRegisterDetailsPage() {
           icon={Wallet}
           title="الصندوق غير موجود"
           description="لم يتم العثور على هذا الصندوق"
-          action={{ label: 'العودة للخزينة', onClick: () => navigate('/treasury') }}
+          action={{
+            label: "العودة للخزينة",
+            onClick: () => navigate("/treasury"),
+          }}
         />
       </div>
     );
@@ -117,10 +133,10 @@ export default function CashRegisterDetailsPage() {
     <div className="space-y-6">
       <PageHeader
         title={register.name}
-        description={register.location || 'صندوق نقدية'}
+        description={register.location || "صندوق نقدية"}
         actions={
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => navigate('/treasury')}>
+            <Button variant="outline" onClick={() => navigate("/treasury")}>
               <ArrowLeft className="h-4 w-4 ms-2" />
               رجوع
             </Button>
@@ -142,24 +158,26 @@ export default function CashRegisterDetailsPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">الرصيد الحالي</p>
-                <p className={`text-3xl font-bold ${Number(register.current_balance) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}`}>
-                  {formatNumber(Number(register.current_balance))} ج.م
+                <p
+                  className={`text-3xl font-bold ${Number(register.current_balance) >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}
+                >
+                  {formatMoney(Number(register.current_balance))}
                 </p>
               </div>
             </div>
             <div className="flex gap-2">
-              <Button 
+              <Button
                 variant="outline"
                 className="text-emerald-600 dark:text-emerald-400 border-emerald-600 dark:border-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950"
-                onClick={() => handleAddTransaction('income')}
+                onClick={() => handleAddTransaction("income")}
               >
                 <ArrowDownCircle className="h-4 w-4 ms-2" />
                 إيداع
               </Button>
-              <Button 
+              <Button
                 variant="outline"
                 className="text-destructive border-destructive hover:bg-destructive/10"
-                onClick={() => handleAddTransaction('expense')}
+                onClick={() => handleAddTransaction("expense")}
               >
                 <ArrowUpCircle className="h-4 w-4 ms-2" />
                 سحب
@@ -194,19 +212,33 @@ export default function CashRegisterDetailsPage() {
               {transactions?.map((txn) => (
                 <DataCard
                   key={txn.id}
-                  title={txn.description || transactionTypeLabels[txn.transaction_type]}
-                  subtitle={format(new Date(txn.created_at), 'dd MMM yyyy - HH:mm', { locale: ar })}
+                  title={
+                    txn.description ||
+                    transactionTypeLabels[txn.transaction_type]
+                  }
+                  subtitle={format(
+                    new Date(txn.created_at),
+                    "dd MMM yyyy - HH:mm",
+                    { locale: ar },
+                  )}
                   badge={{
                     text: transactionTypeLabels[txn.transaction_type],
-                    variant: txn.transaction_type === 'income' || txn.transaction_type === 'transfer_in' ? 'default' : 'destructive',
+                    variant:
+                      txn.transaction_type === "income" ||
+                      txn.transaction_type === "transfer_in"
+                        ? "default"
+                        : "destructive",
                   }}
                   fields={[
-                    { label: 'رقم العملية', value: txn.transaction_number },
-                    { 
-                      label: 'المبلغ', 
-                      value: `${txn.transaction_type === 'income' || txn.transaction_type === 'transfer_in' ? '+' : '-'}${formatNumber(Number(txn.amount))} ج.م`,
+                    { label: "رقم العملية", value: txn.transaction_number },
+                    {
+                      label: "المبلغ",
+                      value: `${txn.transaction_type === "income" || txn.transaction_type === "transfer_in" ? "+" : "-"}${formatNumber(Number(txn.amount))} ج.م`,
                     },
-                    { label: 'الرصيد بعدها', value: `${formatNumber(Number(txn.balance_after))} ج.م` },
+                    {
+                      label: "الرصيد بعدها",
+                      value: `${formatMoney(Number(txn.balance_after))}`,
+                    },
                   ]}
                 />
               ))}
@@ -226,19 +258,39 @@ export default function CashRegisterDetailsPage() {
               <TableBody>
                 {transactions?.map((txn) => (
                   <TableRow key={txn.id}>
-                    <TableCell className="font-mono">{txn.transaction_number}</TableCell>
+                    <TableCell className="font-mono">
+                      {txn.transaction_number}
+                    </TableCell>
                     <TableCell>
-                      <Badge className={transactionTypeColors[txn.transaction_type]}>
+                      <Badge
+                        className={transactionTypeColors[txn.transaction_type]}
+                      >
                         {transactionTypeLabels[txn.transaction_type]}
                       </Badge>
                     </TableCell>
-                    <TableCell className={txn.transaction_type === 'income' || txn.transaction_type === 'transfer_in' ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}>
-                      {txn.transaction_type === 'income' || txn.transaction_type === 'transfer_in' ? '+' : '-'}
-                      {formatNumber(Number(txn.amount))} ج.م
+                    <TableCell
+                      className={
+                        txn.transaction_type === "income" ||
+                        txn.transaction_type === "transfer_in"
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-destructive"
+                      }
+                    >
+                      {txn.transaction_type === "income" ||
+                      txn.transaction_type === "transfer_in"
+                        ? "+"
+                        : "-"}
+                      {formatNumber(Number(txn.amount))}
                     </TableCell>
-                    <TableCell>{formatNumber(Number(txn.balance_after))} ج.م</TableCell>
-                    <TableCell>{txn.description || '-'}</TableCell>
-                    <TableCell>{format(new Date(txn.created_at), 'dd/MM/yyyy HH:mm', { locale: ar })}</TableCell>
+                    <TableCell>
+                      {formatNumber(Number(txn.balance_after))}
+                    </TableCell>
+                    <TableCell>{txn.description || "-"}</TableCell>
+                    <TableCell>
+                      {format(new Date(txn.created_at), "dd/MM/yyyy HH:mm", {
+                        locale: ar,
+                      })}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -265,9 +317,7 @@ export default function CashRegisterDetailsPage() {
   if (isMobile) {
     return (
       <PullToRefresh onRefresh={handleRefresh}>
-        <div className="p-4">
-          {content}
-        </div>
+        <div className="p-4">{content}</div>
       </PullToRefresh>
     );
   }

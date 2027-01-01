@@ -16,11 +16,17 @@ interface Props {
  * شريط رفيع يظهر عند تفعيل وضع التركيز (compact)، يلخّص الحالة ويسمح بإعادة الفتح بنقرة واحدة.
  */
 export const CollapsedSummaryBar = memo(function CollapsedSummaryBar({
-  filteredCount, totalCount, hasActiveFilters, sortLabel, onExpand, className,
+  filteredCount,
+  totalCount,
+  hasActiveFilters,
+  sortLabel,
+  onExpand,
+  className,
 }: Props) {
-  const showCount = filteredCount !== totalCount
-    ? `${filteredCount} من ${totalCount}`
-    : `${totalCount} عميل`;
+  const showCount =
+    filteredCount !== totalCount
+      ? `${filteredCount} من ${totalCount}`
+      : `${totalCount} عميل`;
 
   return (
     <button
@@ -35,8 +41,12 @@ export const CollapsedSummaryBar = memo(function CollapsedSummaryBar({
       aria-label={tooltips.showToolbar}
     >
       <div className="flex items-center gap-2 min-w-0">
-        {hasActiveFilters && <FilterIcon className="h-3.5 w-3.5 text-primary shrink-0" />}
-        <span className="tabular-nums font-medium text-foreground">{showCount}</span>
+        {hasActiveFilters && (
+          <FilterIcon className="h-3.5 w-3.5 text-primary shrink-0" />
+        )}
+        <span className="tabular-nums font-medium text-foreground">
+          {showCount}
+        </span>
         {sortLabel && (
           <>
             <span className="opacity-50">•</span>

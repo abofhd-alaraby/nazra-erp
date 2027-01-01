@@ -12,11 +12,12 @@
  * grant it returns is the only way into the low-level PDF writers: a new output
  * path cannot skip the gate without failing to compile.
  */
-export const MONEY_PERMISSION_HINT = 'مش من حقك تشوف مبالغ الفواتير';
-export const MONEY_PENDING_HINT = 'بيتم التحقق من صلاحياتك، جرّب بعد لحظة';
-export const MONEY_ERROR_HINT = 'تعذر التحقق من صلاحياتك، حدّث الصفحة وحاول تاني';
+export const MONEY_PERMISSION_HINT = "مش من حقك تشوف مبالغ الفواتير";
+export const MONEY_PENDING_HINT = "بيتم التحقق من صلاحياتك، جرّب بعد لحظة";
+export const MONEY_ERROR_HINT =
+  "تعذر التحقق من صلاحياتك، حدّث الصفحة وحاول تاني";
 
-export type MoneyAccess = 'pending' | 'error' | 'allowed' | 'denied';
+export type MoneyAccess = "pending" | "error" | "allowed" | "denied";
 
 export interface MoneyAccessInput {
   /** False once the session bootstrap finished without a signed-in user. */
@@ -31,37 +32,37 @@ export interface MoneyAccessInput {
 
 export function resolveMoneyAccess(input: MoneyAccessInput): MoneyAccess {
   // Still checking is "wait", not "no".
-  if (input.permissionsPending) return 'pending';
+  if (input.permissionsPending) return "pending";
   // The session finished without a signed-in user: nobody may produce a priced
   // file, whatever the permission defaults would say for an anonymous visitor.
-  if (!input.hasAuthenticatedUser) return 'error';
-  if (input.permissionsError) return 'error';
-  return input.canSeeInvoiceMoney ? 'allowed' : 'denied';
+  if (!input.hasAuthenticatedUser) return "error";
+  if (input.permissionsError) return "error";
+  return input.canSeeInvoiceMoney ? "allowed" : "denied";
 }
 
 /** The reason to show, or `null` when the output may be produced. */
 export function moneyOutputDenial(access: MoneyAccess): string | null {
   switch (access) {
-    case 'allowed':
+    case "allowed":
       return null;
-    case 'pending':
+    case "pending":
       return MONEY_PENDING_HINT;
-    case 'error':
+    case "error":
       return MONEY_ERROR_HINT;
-    case 'denied':
+    case "denied":
       return MONEY_PERMISSION_HINT;
   }
 }
 
 /** Proof that the gate ran and said yes. Cannot be constructed any other way. */
 export interface MoneyGrant {
-  readonly access: 'allowed';
+  readonly access: "allowed";
 }
 
 export class MoneyOutputBlocked extends Error {
   constructor(readonly reason: string) {
     super(reason);
-    this.name = 'MoneyOutputBlocked';
+    this.name = "MoneyOutputBlocked";
   }
 }
 
@@ -70,15 +71,21 @@ export class MoneyOutputBlocked extends Error {
  * grant, so every path that writes a priced file has to ask this first.
  */
 export function requireMoneyGrant(access: MoneyAccess): MoneyGrant {
-  if (access !== 'allowed') throw new MoneyOutputBlocked(moneyOutputDenial(access) ?? MONEY_PERMISSION_HINT);
-  return { access: 'allowed' };
+  if (access !== "allowed")
+    throw new MoneyOutputBlocked(
+      moneyOutputDenial(access) ?? MONEY_PERMISSION_HINT,
+    );
+  return { access: "allowed" };
 }
 
 /**
  * Run a produce step only with a grant. The produce function cannot reach the
  * writers without one, so a caller that skips the resolver does not compile.
  */
-export function runMoneyOutput<T>(access: MoneyAccess, produce: (grant: MoneyGrant) => T): T {
+export function runMoneyOutput<T>(
+  access: MoneyAccess,
+  produce: (grant: MoneyGrant) => T,
+): T {
   return produce(requireMoneyGrant(access));
 }
 
@@ -92,7 +99,7 @@ export function runMoneyOutput<T>(access: MoneyAccess, produce: (grant: MoneyGra
 export function isMoneyDeniedError(error: unknown): boolean {
   if (!error) return false;
   const e = error as { message?: string; details?: string; hint?: string };
-  const text = [e.message, e.details, e.hint].filter(Boolean).join(' ');
+  const text = [e.message, e.details, e.hint].filter(Boolean).join(" ");
   return text.includes(MONEY_PERMISSION_HINT);
 }
 
@@ -118,5 +125,7 @@ export function moneyDeniedSnapshot(): boolean {
 
 export function subscribeMoneyDenied(listener: () => void): () => void {
   deniedListeners.add(listener);
-  return () => { deniedListeners.delete(listener); };
+  return () => {
+    deniedListeners.delete(listener);
+  };
 }

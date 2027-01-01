@@ -9,19 +9,26 @@
  *  - يعرض overlay أخطاء عند فشل validateProfile (إعدادات غير صالحة → لا يُرسم المحتوى).
  *  - يدعم: header zone, footer, watermark (نص + position + repeat/tiled).
  */
-import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle } from '@/ui/icons';
-import type { DocumentRenderProfile } from '@/domain/pdf/entities/DocumentRenderProfile';
-import { validateProfile } from '@/domain/pdf/entities/DocumentRenderProfile';
-import { PAPER_DIMENSIONS_MM } from '@/lib/pdf/config/PageConfig';
-import type { WatermarkPosition } from '@/domain/pdf/value-objects/PdfWatermark';
-import { usePdfAssetUrl } from '@/hooks/usePdfAssetUrl';
+import {
+  memo,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { AlertTriangle } from "@/ui/icons";
+import type { DocumentRenderProfile } from "@/domain/pdf/entities/DocumentRenderProfile";
+import { validateProfile } from "@/domain/pdf/entities/DocumentRenderProfile";
+import { PAPER_DIMENSIONS_MM } from "@/lib/pdf/config/PageConfig";
+import type { WatermarkPosition } from "@/domain/pdf/value-objects/PdfWatermark";
+import { usePdfAssetUrl } from "@/hooks/usePdfAssetUrl";
 
 const FONT_STACK: Record<string, string> = {
   cairo: '"Cairo", "Tajawal", system-ui, sans-serif',
   tajawal: '"Tajawal", "Cairo", system-ui, sans-serif',
   amiri: '"Amiri", "Cairo", serif',
-  'noto-naskh': '"Noto Naskh Arabic", "Cairo", serif',
+  "noto-naskh": '"Noto Naskh Arabic", "Cairo", serif',
   system: 'system-ui, -apple-system, "Segoe UI", sans-serif',
 };
 
@@ -38,7 +45,12 @@ export interface PreviewDocument {
   /** null → not generated yet */
   number: string | null;
   companyName?: string | null;
-  lines: Array<{ name: string; quantity: number; unitPrice: number; total: number }>;
+  lines: Array<{
+    name: string;
+    quantity: number;
+    unitPrice: number;
+    total: number;
+  }>;
   total: number;
 }
 
@@ -46,31 +58,46 @@ const fmt = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 
 function resolveDims(p: DocumentRenderProfile) {
   const base = PAPER_DIMENSIONS_MM[p.layout.pageSize] ?? PAPER_DIMENSIONS_MM.A4;
-  return p.layout.orientation === 'landscape'
+  return p.layout.orientation === "landscape"
     ? { w: base.height, h: base.width }
     : { w: base.width, h: base.height };
 }
 
-function watermarkOffsets(pos: WatermarkPosition): { top: string; left: string; translate: string } {
+function watermarkOffsets(pos: WatermarkPosition): {
+  top: string;
+  left: string;
+  translate: string;
+} {
   switch (pos) {
-    case 'top-left': return { top: '8%', left: '8%', translate: 'translate(0,0)' };
-    case 'top-right': return { top: '8%', left: '92%', translate: 'translate(-100%,0)' };
-    case 'bottom-left': return { top: '92%', left: '8%', translate: 'translate(0,-100%)' };
-    case 'bottom-right': return { top: '92%', left: '92%', translate: 'translate(-100%,-100%)' };
-    case 'center':
-    case 'tiled':
-    default: return { top: '50%', left: '50%', translate: 'translate(-50%,-50%)' };
+    case "top-left":
+      return { top: "8%", left: "8%", translate: "translate(0,0)" };
+    case "top-right":
+      return { top: "8%", left: "92%", translate: "translate(-100%,0)" };
+    case "bottom-left":
+      return { top: "92%", left: "8%", translate: "translate(0,-100%)" };
+    case "bottom-right":
+      return { top: "92%", left: "92%", translate: "translate(-100%,-100%)" };
+    case "center":
+    case "tiled":
+    default:
+      return { top: "50%", left: "50%", translate: "translate(-50%,-50%)" };
   }
 }
 
-function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) {
+function LivePreviewPanelInner({
+  profile,
+  height = 560,
+  document: doc,
+}: Props) {
   const deferred = useDeferredValue(profile);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [box, setBox] = useState({ w: 0, h: height });
 
   const { url: logoUrl } = usePdfAssetUrl(deferred.branding.logoAssetId);
   const { url: watermarkImageUrl } = usePdfAssetUrl(
-    deferred.watermark.type === 'image' ? deferred.watermark.imageAssetId : null,
+    deferred.watermark.type === "image"
+      ? deferred.watermark.imageAssetId
+      : null,
   );
 
   useEffect(() => {
@@ -92,9 +119,8 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
   const PAD = 16;
   const availW = Math.max(0, box.w - PAD);
   const availH = Math.max(0, (box.h || height) - PAD);
-  const scale = availW > 0 && availH > 0
-    ? Math.min(availW / pageMmW, availH / pageMmH)
-    : 0;
+  const scale =
+    availW > 0 && availH > 0 ? Math.min(availW / pageMmW, availH / pageMmH) : 0;
 
   const pxW = pageMmW * scale;
   const pxH = pageMmH * scale;
@@ -110,20 +136,20 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
         fontSize: `${Math.max(6, deferred.typography.baseFontSizePx * scale * 0.7)}px`,
         lineHeight: deferred.typography.lineHeight,
         color: deferred.branding.textColor,
-        background: 'hsl(var(--background))',
-        boxShadow: '0 4px 24px hsl(var(--foreground) / 0.15)',
-        position: 'relative' as const,
-        overflow: 'hidden' as const,
-        transition: 'width 180ms ease, height 180ms ease',
+        background: "hsl(var(--background))",
+        boxShadow: "0 4px 24px hsl(var(--foreground) / 0.15)",
+        position: "relative" as const,
+        overflow: "hidden" as const,
+        transition: "width 180ms ease, height 180ms ease",
       },
       inner: {
         paddingTop: `${m.top * scale}px`,
         paddingRight: `${m.right * scale}px`,
         paddingBottom: `${m.bottom * scale}px`,
         paddingLeft: `${m.left * scale}px`,
-        height: '100%',
-        display: 'flex' as const,
-        flexDirection: 'column' as const,
+        height: "100%",
+        display: "flex" as const,
+        flexDirection: "column" as const,
         gap: `${8 * scale}px`,
       },
     };
@@ -132,8 +158,8 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
   const renderWatermark = () => {
     const w = deferred.watermark;
     if (!w.enabled) return null;
-    const isImage = w.type === 'image';
-    const txt = !isImage ? (w.text ?? '') : '';
+    const isImage = w.type === "image";
+    const txt = !isImage ? (w.text ?? "") : "";
     if (!isImage && !txt) return null;
     if (isImage && !watermarkImageUrl) return null;
 
@@ -148,10 +174,10 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
           style={{
             ...style,
             width: `${size}px`,
-            height: 'auto',
-            objectFit: 'contain',
-            pointerEvents: 'none',
-            userSelect: 'none',
+            height: "auto",
+            objectFit: "contain",
+            pointerEvents: "none",
+            userSelect: "none",
           }}
         />
       ) : (
@@ -162,24 +188,24 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
             fontSize: `${size * (1 / 0.35) * 0.18}px`,
             fontWeight: 800,
             color: deferred.branding.primaryColor,
-            whiteSpace: 'nowrap',
-            pointerEvents: 'none',
-            userSelect: 'none',
+            whiteSpace: "nowrap",
+            pointerEvents: "none",
+            userSelect: "none",
           }}
         >
           {txt}
         </div>
       );
 
-    if (w.position === 'tiled' || w.repeat) {
+    if (w.position === "tiled" || w.repeat) {
       const cells = 9;
       return (
-        <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+        <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
           {Array.from({ length: cells }).map((_, i) => {
             const row = Math.floor(i / 3);
             const col = i % 3;
             return renderSingle(i, {
-              position: 'absolute',
+              position: "absolute",
               top: `${(row + 0.5) * 33}%`,
               left: `${(col + 0.5) * 33}%`,
               transform: `translate(-50%,-50%) rotate(${w.rotation}deg) scale(0.6)`,
@@ -191,8 +217,8 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
     }
 
     const pos = watermarkOffsets(w.position);
-    return renderSingle('single', {
-      position: 'absolute',
+    return renderSingle("single", {
+      position: "absolute",
       top: pos.top,
       left: pos.left,
       transform: `${pos.translate} rotate(${w.rotation}deg)`,
@@ -206,8 +232,9 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
     <div className="space-y-2" dir="rtl">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>
-          {deferred.layout.pageSize} · {deferred.layout.orientation === 'landscape' ? 'عرضي' : 'طولي'} ·
-          {' '}{pageMmW}×{pageMmH}mm
+          {deferred.layout.pageSize} ·{" "}
+          {deferred.layout.orientation === "landscape" ? "عرضي" : "طولي"} ·{" "}
+          {pageMmW}×{pageMmH}mm
         </span>
         <span>~{dpi} DPI معاينة</span>
       </div>
@@ -226,8 +253,8 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
                     height: `${deferred.header.height * scale}px`,
                     background: deferred.branding.secondaryColor,
                     borderRadius: `${2 * scale}px`,
-                    display: 'flex',
-                    alignItems: 'center',
+                    display: "flex",
+                    alignItems: "center",
                     paddingInline: `${6 * scale}px`,
                     fontSize: `${8 * scale}px`,
                     color: deferred.branding.primaryColor,
@@ -242,26 +269,40 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
                 style={{
                   borderBottom: `2px solid ${deferred.branding.primaryColor}`,
                   paddingBottom: `${4 * scale}px`,
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'flex-end',
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-end",
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: `${6 * scale}px` }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: `${6 * scale}px`,
+                  }}
+                >
                   {logoUrl && (
                     <img
                       src={logoUrl}
                       alt=""
                       style={{
                         height: `${24 * scale}px`,
-                        width: 'auto',
-                        objectFit: 'contain',
+                        width: "auto",
+                        objectFit: "contain",
                       }}
                     />
                   )}
                   <div>
-                    <div style={{ fontWeight: 700, color: deferred.branding.primaryColor, fontSize: `${14 * scale}px` }}>
-                      {doc?.companyName || deferred.branding.companyName || 'اسم الشركة'}
+                    <div
+                      style={{
+                        fontWeight: 700,
+                        color: deferred.branding.primaryColor,
+                        fontSize: `${14 * scale}px`,
+                      }}
+                    >
+                      {doc?.companyName ||
+                        deferred.branding.companyName ||
+                        "اسم الشركة"}
                     </div>
                     {deferred.branding.taxNumber && (
                       <div style={{ fontSize: `${8 * scale}px`, opacity: 0.7 }}>
@@ -280,7 +321,9 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
                     fontSize: `${10 * scale}px`,
                   }}
                 >
-                  {doc ? `${doc.title} #${doc.number ?? 'سيتم التوليد عند الحفظ'}` : 'فاتورة #2026-0001'}
+                  {doc
+                    ? `${doc.title} #${doc.number ?? "سيتم التوليد عند الحفظ"}`
+                    : "فاتورة #2026-0001"}
                 </div>
               </div>
 
@@ -288,8 +331,8 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
               <div style={{ fontSize: `${8 * scale}px`, flex: 1 }}>
                 <div
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: '2fr 1fr 1fr 1fr',
+                    display: "grid",
+                    gridTemplateColumns: "2fr 1fr 1fr 1fr",
                     gap: `${4 * scale}px`,
                     fontWeight: 600,
                     background: deferred.branding.secondaryColor,
@@ -297,45 +340,67 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
                     borderRadius: `${2 * scale}px`,
                   }}
                 >
-                  <span>الصنف</span><span>الكمية</span><span>السعر</span><span>الإجمالي</span>
+                  <span>الصنف</span>
+                  <span>الكمية</span>
+                  <span>السعر</span>
+                  <span>الإجمالي</span>
                 </div>
                 {doc ? (
                   <>
                     {doc.lines.length === 0 && (
-                      <div style={{ padding: `${4 * scale}px`, opacity: 0.6 }}>لا توجد أصناف بعد</div>
+                      <div style={{ padding: `${4 * scale}px`, opacity: 0.6 }}>
+                        لا توجد أصناف بعد
+                      </div>
                     )}
                     {doc.lines.map((l, i) => (
-                      <div key={i} style={{
-                      display: 'grid',
-                      gridTemplateColumns: '2fr 1fr 1fr 1fr',
-                      gap: `${4 * scale}px`,
-                      padding: `${3 * scale}px ${4 * scale}px`,
-                      borderBottom: '1px solid #eee',
-                    }}>
-                        <span>{l.name || '—'}</span>
+                      <div
+                        key={i}
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: "2fr 1fr 1fr 1fr",
+                          gap: `${4 * scale}px`,
+                          padding: `${3 * scale}px ${4 * scale}px`,
+                          borderBottom: "1px solid #eee",
+                        }}
+                      >
+                        <span>{l.name || "—"}</span>
                         <span>{l.quantity}</span>
                         <span>{fmt(l.unitPrice)}</span>
                         <span>{fmt(l.total)}</span>
                       </div>
                     ))}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, padding: `${4 * scale}px`, marginTop: `${4 * scale}px` }}>
-                      <span>الإجمالي</span><span>{fmt(doc.total)}</span>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontWeight: 700,
+                        padding: `${4 * scale}px`,
+                        marginTop: `${4 * scale}px`,
+                      }}
+                    >
+                      <span>الإجمالي</span>
+                      <span>{fmt(doc.total)}</span>
                     </div>
                   </>
-                ) : [1, 2, 3, 4].map((i) => (
-                  <div key={i} style={{
-                      display: 'grid',
-                      gridTemplateColumns: '2fr 1fr 1fr 1fr',
-                      gap: `${4 * scale}px`,
-                      padding: `${3 * scale}px ${4 * scale}px`,
-                      borderBottom: '1px solid #eee',
-                    }}>
-                    <span>صنف تجريبي {i}</span>
-                    <span>{i}</span>
-                    <span>{(i * 100).toFixed(2)}</span>
-                    <span>{(i * i * 100).toFixed(2)}</span>
-                  </div>
-                ))}
+                ) : (
+                  [1, 2, 3, 4].map((i) => (
+                    <div
+                      key={i}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "2fr 1fr 1fr 1fr",
+                        gap: `${4 * scale}px`,
+                        padding: `${3 * scale}px ${4 * scale}px`,
+                        borderBottom: "1px solid #eee",
+                      }}
+                    >
+                      <span>صنف تجريبي {i}</span>
+                      <span>{i}</span>
+                      <span>{(i * 100).toFixed(2)}</span>
+                      <span>{(i * i * 100).toFixed(2)}</span>
+                    </div>
+                  ))
+                )}
               </div>
 
               {/* تذييل */}
@@ -345,11 +410,12 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
                     borderTop: `1px solid ${deferred.branding.primaryColor}`,
                     paddingTop: `${3 * scale}px`,
                     fontSize: `${7 * scale}px`,
-                    textAlign: 'center',
+                    textAlign: "center",
                     opacity: 0.75,
                   }}
                 >
-                  {deferred.footer.showPageNumbers ? 'صفحة 1 / 1 — ' : ''}شكراً لتعاملكم معنا
+                  {deferred.footer.showPageNumbers ? "صفحة 1 / 1 — " : ""}شكراً
+                  لتعاملكم معنا
                 </div>
               )}
             </div>
@@ -370,7 +436,9 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
               توجد إعدادات غير صالحة. أصلح الأخطاء التالية لاستئناف الرسم:
             </p>
             <ul className="text-xs text-destructive/90 list-disc pe-4 max-h-32 overflow-auto text-start">
-              {validation.errors.slice(0, 5).map((e, i) => <li key={i}>{e}</li>)}
+              {validation.errors.slice(0, 5).map((e, i) => (
+                <li key={i}>{e}</li>
+              ))}
               {validation.errors.length > 5 && (
                 <li>… و{validation.errors.length - 5} أخرى</li>
               )}
@@ -379,7 +447,9 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
         )}
 
         {scale === 0 && !hasFatal && (
-          <div className="text-xs text-muted-foreground">جارٍ حساب أبعاد المعاينة…</div>
+          <div className="text-xs text-muted-foreground">
+            جارٍ حساب أبعاد المعاينة…
+          </div>
         )}
       </div>
     </div>

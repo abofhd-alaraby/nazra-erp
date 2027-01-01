@@ -25,7 +25,10 @@ const ROOT = resolve(__dirname, "../..");
 const SCOPES = ["src/domain", "src/application"]
   .map((p) => resolve(ROOT, p))
   .filter((p) => existsSync(p));
-const OUT = resolve(__dirname, "../audits/output/fitness/check-ui-infrastructure-isolation.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-ui-infrastructure-isolation.json",
+);
 const TEST_RE = /\/(__tests__|__integration__|__mocks__)\//;
 const IMPORT_RE = /from\s+["']([^"']+)["']/g;
 
@@ -70,6 +73,7 @@ console.log(
   `[fitness:ui-infrastructure-isolation] ${report.pass ? "PASS" : "FAIL"} — scanned=${scannedFiles} violations=${violations.length}`,
 );
 if (!report.pass) {
-  for (const v of violations) console.log(`  ${v.file} — ${v.why} (${v.import})`);
+  for (const v of violations)
+    console.log(`  ${v.file} — ${v.why} (${v.import})`);
   process.exit(1);
 }

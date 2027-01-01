@@ -1,10 +1,10 @@
-import { useEffect } from 'react';
-import { Outlet, useNavigate } from '@/lib/router-compat';
-import { useAuth } from '@/hooks/useAuth';
-import { usePlatformAdmin } from '@/hooks/usePlatformAdmin';
-import PlatformSidebar from './PlatformSidebar';
-import { Loader2, ShieldAlert } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
+import { useEffect } from "react";
+import { Outlet, useNavigate } from "@/lib/router-compat";
+import { useAuth } from "@/hooks/useAuth";
+import { usePlatformAdmin } from "@/hooks/usePlatformAdmin";
+import PlatformSidebar from "./PlatformSidebar";
+import { Loader2, ShieldAlert } from "@/ui/icons";
+import { Button } from "@/components/ui/button";
 
 export default function PlatformLayout() {
   const { user, loading: authLoading } = useAuth();
@@ -13,7 +13,7 @@ export default function PlatformLayout() {
 
   useEffect(() => {
     if (!authLoading && !user) {
-      navigate('/platform/auth');
+      navigate("/platform/auth");
     }
   }, [user, authLoading, navigate]);
 
@@ -39,13 +39,17 @@ export default function PlatformLayout() {
           </div>
           <h1 className="text-2xl font-bold">غير مصرح بالوصول</h1>
           <p className="text-muted-foreground">
-            هذه المنطقة مخصصة لمسؤولي المنصة فقط. إذا كنت تعتقد أن هذا خطأ، يرجى التواصل مع مالك المنصة.
+            هذه المنطقة مخصصة لمسؤولي المنصة فقط. إذا كنت تعتقد أن هذا خطأ، يرجى
+            التواصل مع مالك المنصة.
           </p>
           <div className="flex gap-3 justify-center">
-            <Button variant="outline" onClick={() => navigate('/dashboard')}>
+            <Button variant="outline" onClick={() => navigate("/dashboard")}>
               العودة للنظام
             </Button>
-            <Button variant="outline" onClick={() => navigate('/platform/auth')}>
+            <Button
+              variant="outline"
+              onClick={() => navigate("/platform/auth")}
+            >
               تسجيل دخول آخر
             </Button>
           </div>

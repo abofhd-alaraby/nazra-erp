@@ -8,4 +8,5 @@ export const INTELLIGENCE_SLOTS = {
   topbarTrigger: "intelligence.topbar.trigger",
   workspaceFooter: "intelligence.workspace.footer",
 } as const;
-export type IntelligenceSlot = (typeof INTELLIGENCE_SLOTS)[keyof typeof INTELLIGENCE_SLOTS];
+export type IntelligenceSlot =
+  (typeof INTELLIGENCE_SLOTS)[keyof typeof INTELLIGENCE_SLOTS];

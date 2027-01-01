@@ -1,7 +1,6 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { ClipboardList, RefreshCw, type LucideIcon } from "@/ui/icons";
-import { formatNumber } from '@/lib/format';
-
+import { formatNumber } from "@/lib/format";
 
 export interface StatItem {
   label: string;
@@ -16,22 +15,60 @@ interface PurchaseOrderStatsProps {
   pending: number;
   completed: number;
   totalValue: number;
-  variant?: 'desktop' | 'mobile';
+  variant?: "desktop" | "mobile";
 }
 
 export const buildPurchaseOrderStatItems = (s: {
-  total: number; pending: number; completed: number; totalValue: number;
+  total: number;
+  pending: number;
+  completed: number;
+  totalValue: number;
 }): StatItem[] => [
-  { label: 'إجمالي الأوامر', value: s.total, icon: ClipboardList, color: 'text-primary-text', bgColor: 'bg-primary/10' },
-  { label: 'قيد الانتظار', value: s.pending, icon: RefreshCw, color: 'text-warning', bgColor: 'bg-warning/10' },
-  { label: 'مكتملة', value: s.completed, icon: ClipboardList, color: 'text-success', bgColor: 'bg-success/10' },
-  { label: 'إجمالي القيمة', value: formatNumber(s.totalValue), icon: ClipboardList, color: 'text-info', bgColor: 'bg-info/10' },
+  {
+    label: "إجمالي الأوامر",
+    value: s.total,
+    icon: ClipboardList,
+    color: "text-primary-text",
+    bgColor: "bg-primary/10",
+  },
+  {
+    label: "قيد الانتظار",
+    value: s.pending,
+    icon: RefreshCw,
+    color: "text-warning",
+    bgColor: "bg-warning/10",
+  },
+  {
+    label: "مكتملة",
+    value: s.completed,
+    icon: ClipboardList,
+    color: "text-success",
+    bgColor: "bg-success/10",
+  },
+  {
+    label: "إجمالي القيمة",
+    value: formatNumber(s.totalValue),
+    icon: ClipboardList,
+    color: "text-info",
+    bgColor: "bg-info/10",
+  },
 ];
 
-export const PurchaseOrderStats = ({ total, pending, completed, totalValue, variant = 'desktop' }: PurchaseOrderStatsProps) => {
-  const items = buildPurchaseOrderStatItems({ total, pending, completed, totalValue });
+export const PurchaseOrderStats = ({
+  total,
+  pending,
+  completed,
+  totalValue,
+  variant = "desktop",
+}: PurchaseOrderStatsProps) => {
+  const items = buildPurchaseOrderStatItems({
+    total,
+    pending,
+    completed,
+    totalValue,
+  });
 
-  if (variant === 'mobile') {
+  if (variant === "mobile") {
     return (
       <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide -mx-4 px-4">
         {items.map((stat, i) => (
