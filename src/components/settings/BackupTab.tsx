@@ -31,6 +31,18 @@ import { format } from "date-fns";
 import { logErrorSafely, getSafeErrorMessage } from "@/lib/errorHandler";
 import { ImportOptionsDialog, type ImportMode } from "./ImportOptionsDialog";
 import { formatNumber } from "@/lib/format";
+import { readWholeTable } from "@/lib/backup/readWholeTable";
+import {
+  buildBackupWorkbook,
+  overallFileSuffix,
+  overallLabel,
+  overallStatus,
+  readTableSheetRows,
+  reasonText,
+  statusLabel,
+  type ExportTableReport,
+  type XlsxLike,
+} from "@/lib/backup/exportWorkbook";
 
 // Table definitions with match keys for smart import
 const tables = [
@@ -63,6 +75,28 @@ interface ImportResult {
   errors: number;
 }
 
+/**
+ * A user-facing reason for a failed table. The raw database message stays in the
+ * exported file and the logs; the screen never shows schema or policy details.
+ */
+function describeExportError(error: string | null): string {
+  if (!error) return "سبب غير معروف";
+  if (/permission denied/i.test(error)) return "لا توجد صلاحية لقراءة الجدول";
+  if (/does not exist/i.test(error))
+    return "الجدول غير موجود في قاعدة البيانات";
+  if (/timeout|timed out/i.test(error)) return "انتهت مهلة القراءة";
+  return "فشلت قراءة الجدول";
+}
+
+/** Identifies one export, so a sheet found on its own can be traced back to it. */
+function newExportId(): string {
+  const cryptoApi = globalThis.crypto;
+  if (cryptoApi && typeof cryptoApi.randomUUID === "function") {
+    return cryptoApi.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export function BackupTab() {
   const queryClient = useQueryClient();
   const [selectedTables, setSelectedTables] = useState<string[]>([]);
@@ -76,6 +110,9 @@ export function BackupTab() {
   const [importResults, setImportResults] = useState<ImportResult[] | null>(
     null,
   );
+  const [exportReport, setExportReport] = useState<ExportTableReport[] | null>(
+    null,
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: tableCounts = {}, isLoading } = useQuery({
@@ -83,10 +120,11 @@ export function BackupTab() {
     queryFn: async () => {
       const counts: Record<string, number> = {};
       for (const table of tables) {
-        const { count } = await supabase
+        const { count, error } = await supabase
           .from(table.name as never)
           .select("*", { count: "exact", head: true });
-        counts[table.name] = count || 0;
+        // -1 = the count could not be read, so a refused read never shows as 0 rows.
+        counts[table.name] = error ? -1 : (count ?? 0);
       }
       return counts;
     },
@@ -104,31 +142,79 @@ export function BackupTab() {
       return;
     }
     setIsExporting(true);
+    setExportReport(null);
     try {
       const allData: Record<string, any[]> = {};
+      const report: ExportTableReport[] = [];
+
       for (const tableName of selectedTables) {
-        const { data } = await supabase.from(tableName as never).select("*");
-        allData[tableName] = data || [];
+        const label =
+          tables.find((t) => t.name === tableName)?.label || tableName;
+        const read = await readWholeTable(tableName);
+        report.push({
+          table: tableName,
+          label,
+          rows: read.rows.length,
+          total: read.total,
+          status: read.status,
+          reason: read.reason,
+          error: read.error,
+        });
+        // A table that failed on its first page is left out of the data body
+        // entirely, so nobody can read it back as a real empty table. What was
+        // read before a later failure is kept and marked partial in the manifest.
+        if (read.rows.length > 0) allData[tableName] = read.rows;
       }
 
-      const fileName = `backup_${format(new Date(), "yyyy-MM-dd_HH-mm")}`;
+      const overall = overallStatus(report);
+      const failed = report.filter((r) => r.status === "incomplete");
+      const unverified = report.filter((r) => r.status === "empty-or-denied");
+      const totalRows = report.reduce((sum, r) => sum + r.rows, 0);
+      const exportedAt = new Date().toISOString();
+      const exportId = newExportId();
+      const manifest = {
+        export_id: exportId,
+        exported_at: exportedAt,
+        status: overall,
+        complete: overall === "complete",
+        snapshot: {
+          // What "the same snapshot" rests on, so a reader of the file can
+          // judge the claim instead of taking the row count for proof.
+          rule: "كل صفحة بتقرأ عدد الصفوف من الخادم، والأرقام لازم تتصل من غير تكرار، والعدد بيتقرأ تاني بعد آخر صفحة",
+          tables: report.map((r) => ({
+            table: r.table,
+            status: r.status,
+            rows: r.rows,
+            total: r.total,
+            reason: r.reason,
+            ...(r.error ? { error: r.error } : {}),
+          })),
+        },
+        tables: report.map((r) => ({
+          table: r.table,
+          label: r.label,
+          rows: r.rows,
+          total: r.total,
+          status: r.status,
+          reason: r.reason,
+          ...(r.error ? { error: r.error } : {}),
+        })),
+      };
+
+      const fileName = `backup_${format(new Date(), "yyyy-MM-dd_HH-mm")}${overallFileSuffix(overall)}`;
 
       if (exportFormat === "excel") {
         const XLSX = await import("xlsx");
-        const workbook = XLSX.utils.book_new();
-        for (const [name, data] of Object.entries(allData)) {
-          if (data.length > 0) {
-            const ws = XLSX.utils.json_to_sheet(data);
-            XLSX.utils.book_append_sheet(
-              workbook,
-              ws,
-              tables.find((t) => t.name === name)?.label || name,
-            );
-          }
-        }
-        XLSX.writeFile(workbook, `${fileName}.xlsx`);
+        const workbook = buildBackupWorkbook(XLSX as unknown as XlsxLike, {
+          report,
+          data: allData,
+          exportedAt,
+          exportId,
+        });
+        XLSX.writeFile(workbook as never, `${fileName}.xlsx`);
       } else {
-        const blob = new Blob([JSON.stringify(allData, null, 2)], {
+        const payload = { _meta: manifest, ...allData };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], {
           type: "application/json",
         });
         const url = URL.createObjectURL(blob);
@@ -138,7 +224,23 @@ export function BackupTab() {
         a.click();
         URL.revokeObjectURL(url);
       }
-      toast.success("تم تصدير النسخة الاحتياطية");
+
+      setExportReport(report);
+      if (overall === "incomplete") {
+        toast.error(
+          `التصدير ناقص: ${failed.length} من ${report.length} جدول لم يُقرأ بالكامل`,
+        );
+      } else if (overall === "unverified") {
+        toast.warning(
+          `التصدير غير متحقَّق: ${unverified.length} من ${report.length} جدول رجع فاضي أو غير مصرّح`,
+        );
+      } else {
+        toast.success(
+          `تم تصدير النسخة الاحتياطية: ${report.length} جدول كامل، ${formatNumber(
+            totalRows,
+          )} صف`,
+        );
+      }
     } catch (error) {
       logErrorSafely("BackupTab", error);
       toast.error("فشل التصدير");
@@ -169,7 +271,12 @@ export function BackupTab() {
           const tableName =
             tables.find((t) => t.label === sheetName)?.name || sheetName;
           const worksheet = workbook.Sheets[sheetName];
-          data[tableName] = XLSX.utils.sheet_to_json(worksheet);
+          // The export writes a marker block above each sheet's header row;
+          // this reads the table rows and leaves the marker behind.
+          data[tableName] = readTableSheetRows(
+            XLSX as unknown as XlsxLike,
+            worksheet,
+          );
         }
 
         setImportData(data);
@@ -361,10 +468,23 @@ export function BackupTab() {
       }));
   };
 
+  const unreadableCounts = Object.values(tableCounts).filter(
+    (c) => c === -1,
+  ).length;
   const totalRecords = Object.values(tableCounts).reduce(
-    (sum, c) => sum + c,
+    (sum, c) => sum + Math.max(c, 0),
     0,
   );
+  const exportFailed = (exportReport ?? []).filter(
+    (r) => r.status === "incomplete",
+  );
+  const exportUnverified = (exportReport ?? []).filter(
+    (r) => r.status === "empty-or-denied",
+  );
+  const exportSucceeded = (exportReport ?? []).filter(
+    (r) => r.status === "complete",
+  );
+  const exportOverall = exportReport ? overallStatus(exportReport) : null;
 
   return (
     <>
@@ -381,8 +501,24 @@ export function BackupTab() {
         <CardContent className="space-y-6">
           <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
             <span>إجمالي السجلات</span>
-            <span className="font-bold">{formatNumber(totalRecords)}</span>
+            <span className="font-bold">
+              {unreadableCounts > 0
+                ? `${formatNumber(totalRecords)}+`
+                : formatNumber(totalRecords)}
+            </span>
           </div>
+          {unreadableCounts > 0 && (
+            <p className="text-xs text-muted-foreground">
+              تعذّر قراءة عدد {unreadableCounts} جدول، فالإجمالي أعلى من المعروض.
+            </p>
+          )}
+          {unreadableCounts === 0 &&
+            Object.values(tableCounts).some((c) => c === 0) && (
+              <p className="text-xs text-muted-foreground">
+                الجداول اللي عددها صفر إما فارغة فعلًا أو محجوبة بصلاحيات القراءة
+                — التصدير بيسمّيها «فارغ أو غير مصرّح» بدل ما يعدّها فاضية.
+              </p>
+            )}
 
           <div className="flex gap-2">
             <Button
@@ -422,7 +558,9 @@ export function BackupTab() {
                       <span className="text-sm">{table.label}</span>
                     </div>
                     <span className="text-xs text-muted-foreground">
-                      {formatNumber(tableCounts[table.name] ?? 0)}
+                      {tableCounts[table.name] === -1
+                        ? "تعذّر القراءة"
+                        : formatNumber(tableCounts[table.name] ?? 0)}
                     </span>
                   </div>
                 ))}
@@ -482,6 +620,65 @@ export function BackupTab() {
               استيراد نسخة احتياطية
             </Button>
           </div>
+
+          {/* Export Results Summary: shown before the user can call it done */}
+          {exportReport && exportReport.length > 0 && (
+            <Alert
+              variant={exportFailed.length > 0 ? "destructive" : "default"}
+            >
+              {exportOverall === "complete" ? (
+                <CheckCircle className="h-4 w-4" />
+              ) : (
+                <AlertTriangle className="h-4 w-4" />
+              )}
+              <AlertDescription>
+                <div className="space-y-2 mt-2">
+                  <p className="font-medium">
+                    {exportOverall === "complete" &&
+                      `تم تصدير ${exportSucceeded.length} جدول كامل`}
+                    {exportOverall === "unverified" &&
+                      `تم تصدير ${exportReport.length} جدول — ${exportUnverified.length} جدول رجع فاضي أو غير مصرّح، فمش دليل إنه فاضي`}
+                    {exportOverall === "incomplete" &&
+                      `تم تصدير ${exportSucceeded.length} من ${exportReport.length} جدول — ${exportFailed.length} جدول لم يُقرأ بالكامل`}
+                  </p>
+                  <div className="space-y-1">
+                    {exportReport.map((r) => (
+                      <div
+                        key={r.table}
+                        className="flex items-center gap-2 text-sm"
+                      >
+                        <span className="min-w-24">{r.label}:</span>
+                        <span className="text-muted-foreground">
+                          {formatNumber(r.rows)} صف
+                          {r.total !== null
+                            ? ` من ${formatNumber(r.total)}`
+                            : " — العدد الإجمالي غير مبلّغ"}
+                        </span>
+                        {r.status === "complete" && (
+                          <span className="text-emerald-600 dark:text-emerald-400">
+                            كامل
+                          </span>
+                        )}
+                        {r.status === "empty-or-denied" && (
+                          <span className="text-amber-600 dark:text-amber-400">
+                            فارغ أو غير مصرّح
+                          </span>
+                        )}
+                        {r.status === "incomplete" && (
+                          <span className="text-destructive">
+                            ناقص —{" "}
+                            {r.reason === "page-error"
+                              ? describeExportError(r.error)
+                              : reasonText(r.reason)}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </AlertDescription>
+            </Alert>
+          )}
 
           {/* Import Results Summary */}
           {importResults && importResults.length > 0 && (
