@@ -1,11 +1,16 @@
+import { useState } from "react";
+import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useNavigate } from "@/lib/router-compat";
 import {
   BookOpen,
   AlertCircle,
   CheckCircle2,
+  Copy,
+  Check,
   MinusCircle,
   Wand2,
 } from "@/ui/icons";
@@ -63,6 +68,22 @@ export default function PostingLogPage() {
   const navigate = useNavigate();
   const { data: rows = [], isLoading } = usePostingLog();
   const ensureAccounts = useEnsureLogisticsAccounts();
+  const failure = ensureAccounts.failure;
+  const [refCopied, setRefCopied] = useState(false);
+
+  // The toast is transient, and the reference is the only handle support has on
+  // the restricted failure log. Copying it from a field the user can also select
+  // by hand is what makes it recoverable.
+  const copyRef = async () => {
+    if (!failure?.ref) return;
+    try {
+      await navigator.clipboard.writeText(failure.ref);
+      setRefCopied(true);
+      window.setTimeout(() => setRefCopied(false), 2000);
+    } catch {
+      toast.error("تعذّر النسخ — حدّد الرقم في الخانة وانسخه يدويًا.");
+    }
+  };
 
   const failed = rows.filter((r) => r.status === "failed").length;
   const success = rows.filter((r) => r.status === "success").length;
@@ -90,6 +111,69 @@ export default function PostingLogPage() {
           {ensureAccounts.isPending ? "جارٍ الإعداد…" : "إعداد حسابات الترحيل"}
         </Button>
       </div>
+
+      {failure && (
+        <Card
+          role="alert"
+          className="p-4 border-destructive/40 bg-destructive/5 space-y-3"
+        >
+          <div className="flex items-start gap-2">
+            <AlertCircle className="h-4 w-4 text-destructive mt-0.5 shrink-0" />
+            <div className="text-sm space-y-1">
+              <div className="font-semibold">تعذّر إعداد حسابات الترحيل</div>
+              <div className="text-muted-foreground">{failure.message}</div>
+              {failure.rolledBack && (
+                <div className="text-muted-foreground">
+                  العملية اتلغت بالكامل — مفيش أي حساب أو ربط اتثبت.
+                </div>
+              )}
+            </div>
+          </div>
+
+          {failure.ref && (
+            <div className="space-y-1">
+              <label
+                htmlFor="posting-map-ref"
+                className="text-xs font-medium"
+              >
+                الرقم المرجعي — ابعتُه للدعم مع وقت المحاولة
+              </label>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="posting-map-ref"
+                  readOnly
+                  dir="ltr"
+                  value={failure.ref}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="font-mono text-xs"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={copyRef}
+                >
+                  {refCopied ? (
+                    <Check className="h-4 w-4 ms-1" />
+                  ) : (
+                    <Copy className="h-4 w-4 ms-1" />
+                  )}
+                  {refCopied ? "اتنسخ" : "نسخ"}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={ensureAccounts.clearFailure}
+          >
+            إغلاق
+          </Button>
+        </Card>
+      )}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card className="p-4">
