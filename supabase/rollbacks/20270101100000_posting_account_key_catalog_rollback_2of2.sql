@@ -39,6 +39,18 @@
 --  الـrun_id هو اللي في `private.posting_map_backfill_log` قبل الخطوة ١ (والخطوة ١
 --  سجّلته في صفّها). من غير المدخل ⇒ رفض. اختلافه عن المسجّل ⇒ رفض بالاتنين.
 --
+--  **حدود البصمة — بالاسم (مش ادعاء تغطية):**
+--   · بتغطي **تلات تعريفات في القاعدة** بس: تعريف القيد (مقروء بالاسم **مع تحديد
+--     الجدول** `conrelid = public.posting_account_map`)، وجسم
+--     `private.posting_keys()`، وجسم `public.ensure_logistics_posting_accounts()`.
+--   · **مش بتغطي**: بايتات ملفات التراجع نفسها · المنح (`GRANT`/`REVOKE`) ·
+--     تعليق القيد (`COMMENT`) · أي دالة أو كائن تاني.
+--   · الأسماء المحفوظة في `package_files` **مجرد نصّين** بيسجّلوا إصداري الملفين
+--     اللي التراجع بيخصهم — **مش إثبات إن الإصدار ده هو اللي اتنفّذ**.
+--   · مقارنة الـ`run_id` بتتم على **أحدث صف** للخطوة ١ (`order by id desc limit 1`)،
+--     و**مش** بتثبت مصدر مستقل، ولا بتربط كل صف متأثر، ولا إصدار الملف.
+--     اللي بتثبته: إن المحاولة اللي المشغّل قاصدها هي نفس المحاولة المسجّلة.
+--
 --  **الشرط المسبق (إثبات، مش استنتاج):** سجل التراجع `private.posting_package_rollback`
 --  لازم يكون فيه صف `step = 1` هو آخر صف للحزمة، **وحامل بصمة الكائنات اللي
 --  الخطوة ١ سلّمتها** (تعريف القيد + كتالوج المفاتيح + دالة الزر) + **محاولة
@@ -130,7 +142,7 @@ begin
    limit 1;
 
   if _stored_fp is null then
-    raise exception 'ROLLBACK_REFUSED: صف الخطوة ١ مش حامل بصمة الكائنات — مفيش طريقة أتأكد إنه لسه بيوصف الحالة الحالية. أعد تنفيذ الخطوة ١.';
+    raise exception 'ROLLBACK_REFUSED: صف الخطوة ١ مش حامل بصمة الكائنات — مفيش طريقة أتأكد إنه لسه بيوصف الحالة الحالية. الخطوة ١ **اتنفّذت خلاص ومش هتتنفّذ تاني** (هي اللي شالت سجل التعبئة). الحالة مش قابلة للاسترجاع بالملفين: **محتاجة تدخل يدوي**، مش إعادة تشغيل.';
   end if;
 
   -- (أ٣) المحاولة: run_id متوقع **مدخل إلزامي** من المشغّل، بيتقارن بالمسجّل في
@@ -142,22 +154,24 @@ begin
   end if;
 
   if _stored_run is null then
-    raise exception 'ROLLBACK_REFUSED: صف الخطوة ١ مش حامل run_id للمحاولة — مفيش حاجة أقارن بيها المدخل (%). أعد تنفيذ الخطوة ١.', _expected_run;
+    raise exception 'ROLLBACK_REFUSED: صف الخطوة ١ مش حامل run_id للمحاولة — مفيش حاجة أقارن بيها المدخل (%). الخطوة ١ **اتنفّذت خلاص ومش هتتنفّذ تاني**، فالمطلوب **معرّف المحاولة الصح** أو **تدخل يدوي**، مش إعادة تشغيل.', _expected_run;
   end if;
 
   if _expected_run <> _stored_run then
-    raise exception 'ROLLBACK_REFUSED: run_id المتوقع % مش المحاولة المسجّلة في الخطوة ١ (%). الأثر بتاع محاولة تانية — أعد تنفيذ الخطوة ١ على الحالة دي، أو استخدم الـrun_id الصح.',
+    raise exception 'ROLLBACK_REFUSED: run_id المتوقع % مش المحاولة المسجّلة في الخطوة ١ (%). الأثر بتاع محاولة تانية — الخطوة ١ **اتنفّذت خلاص ومش هتتنفّذ تاني**: استخدم **معرّف المحاولة الصح**، أو الحالة محتاجة **تدخل يدوي**، مش إعادة تشغيل.',
       _expected_run, _stored_run;
   end if;
 
   select md5(
-           coalesce((select pg_get_constraintdef(oid) from pg_constraint where conname = 'posting_account_map_key_chk'), '') || '|' ||
+           coalesce((select pg_get_constraintdef(oid) from pg_constraint
+                      where conname = 'posting_account_map_key_chk'
+                        and conrelid = 'public.posting_account_map'::regclass), '') || '|' ||
            coalesce((select pg_get_functiondef('private.posting_keys()'::regprocedure)), '') || '|' ||
            coalesce((select pg_get_functiondef('public.ensure_logistics_posting_accounts()'::regprocedure)), '')
          ) into _now_fp;
 
   if _now_fp is distinct from _stored_fp then
-    raise exception 'ROLLBACK_REFUSED: بصمة الكائنات اتغيّرت بعد الخطوة ١ (المسجّل % · الحالي %). الأثر أقدم من الحالة الحالية — أعد تنفيذ الخطوة ١ على الحالة دي، مش تكمّل.',
+    raise exception 'ROLLBACK_REFUSED: بصمة الكائنات اتغيّرت بعد الخطوة ١ (المسجّل % · الحالي %). الأثر أقدم من الحالة الحالية — الخطوة ١ **اتنفّذت خلاص ومش هتتنفّذ تاني**: الحالة **محتاجة تدخل يدوي**، مش إعادة تشغيل.',
       _stored_fp, _now_fp;
   end if;
 
