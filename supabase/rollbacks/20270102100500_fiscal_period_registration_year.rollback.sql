@@ -1,4 +1,4 @@
--- 20261231060400_fiscal_period_registration_year.rollback.sql
+-- 20270102100500_fiscal_period_registration_year.rollback.sql
 --
 -- رجوع private.ensure_fiscal_periods لنص المنشورة (acb4338b6d7bba3a8745ed89d362a585 · 2752):
 -- سنة التسجيل مابقتش بتتفتح من مسار التريجر.

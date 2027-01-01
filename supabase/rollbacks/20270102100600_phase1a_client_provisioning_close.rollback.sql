@@ -1,4 +1,4 @@
--- تراجع 20261231070000_phase1a_client_provisioning_close.sql
+-- تراجع 20270102100600_phase1a_client_provisioning_close.sql
 -- بيرجّع provision_tenant لنص المنشورة بالظبط وبمنحها القديم (authenticated +
 -- service_role)، وبيشيل platform_provision_tenant.
 
@@ -24,11 +24,11 @@ grant execute on function public.provision_tenant(text, text, text, integer) to 
 do $rb$
 begin
   if not has_function_privilege('authenticated', 'public.provision_tenant(text,text,text,integer)', 'EXECUTE') then
-    raise exception 'ROLLBACK_20261231070000: المنح القديم مرجعش';
+    raise exception 'ROLLBACK_20270102100600: المنح القديم مرجعش';
   end if;
   if to_regprocedure('public.platform_provision_tenant(uuid,text,text,text,integer)') is not null then
-    raise exception 'ROLLBACK_20261231070000: platform_provision_tenant لسه موجودة';
+    raise exception 'ROLLBACK_20270102100600: platform_provision_tenant لسه موجودة';
   end if;
-  raise notice 'ROLLBACK_20261231070000: رجع provision_tenant للمنشورة، وplatform_provision_tenant اتشالت';
+  raise notice 'ROLLBACK_20270102100600: رجع provision_tenant للمنشورة، وplatform_provision_tenant اتشالت';
 end
 $rb$;

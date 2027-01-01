@@ -1,25 +1,43 @@
--- 20261231060200_provision_full_posting_map.rollback.sql
+-- 20270102100300_provision_full_posting_map.sql
 --
--- رجوع provision_tenant_core لنص المنشورة حرفيًا
--- (a9f8d93a4bfa032b294a5064161dc31c · 13043): ٥ مفاتيح و٣١ حساب.
--- آمن لو اتشغل مرتين.
+-- الغرض: التجهيز يزرع خريطة الترحيل الكاملة (١٥ مفتاح) ودليل الحسابات اللي
+-- الخريطة بتستخدمه — بدل ٥ مفاتيح و٣١ حساب.
 --
--- ملاحظة: الشركات اللي اتجهزت بالنسخة الجديدة مابترجعش بأثر رجعي — الرجوع بيغيّر
--- الدالة بس. خريطتها الكاملة بتفضل موجودة.
+-- مصدر الأكواد: خريطة الشركات الموجودة على القاعدة المنشورة (إجماع ٢/٢ على ١٤ مفتاح)
+-- + قرار واحد بيخالف الإجماع: SALES_RETURNS → 4120 «مرتجع مبيعات» بدل 4100، لأن
+-- 4100 متوصّل بـREVENUE أصلًا وحارس الحساب المكرر بيرفض مفتاحين على نفس الحساب
+-- (الاستثناء الوحيد المسموح: GR_IR + GR_IR_CLEARING).
+--
+-- الدليل: بيضيف ١٢٥٠ · ١٢٩٠ · ٣٣٠٠ · ٤١١٠ · ٤١٢٠، ومابيشيلش أي حساب قديم
+-- (1.1.4 · 1.1.6 · 2.1.5 · 4.2.2 فاضلين زي ما هما). ٣١ → ٣٦ حساب.
+--
+-- PURCHASE_DISCOUNT ← 4.2.2: مكتوب ومفيش دالة بتقراه لحد الآن — بند مفتوح،
+-- ومتسجل في التقرير.
+--
+-- البصمة المرجعية على المنشورة: a9f8d93a4bfa032b294a5064161dc31c · 13043
+-- بعد التطبيق: 85483898e8f32821bf386dfaf12bb787 · 14967
 --
 -- مفيش أي كتابة على المنشورة من الملف ده.
 
-do $rollback_guard$
+do $guard$
 declare
   v_md5 text;
+  v_len integer;
 begin
   v_md5 := md5(pg_get_functiondef('private.provision_tenant_core(uuid,text,text,text,integer)'::regprocedure));
-  raise notice 'ROLLBACK PROVMAP: db=%, md5=%', current_database(), v_md5;
+  v_len := length(pg_get_functiondef('private.provision_tenant_core(uuid,text,text,text,integer)'::regprocedure));
+  raise notice 'PROVMAP: db=%, provision_tenant_core md5=% len=%', current_database(), v_md5, v_len;
   if v_md5 not in ('a9f8d93a4bfa032b294a5064161dc31c', '85483898e8f32821bf386dfaf12bb787') then
-    raise exception 'ROLLBACK_GUARD: provision_tenant_core مش من الحزمة ولا من المنشورة (md5=%)', v_md5;
+    -- قاعدة فيها بيانات = قاعدة حقيقية: الحارس بيفشل. قاعدة بناء من الصفر (مفيش
+    -- مستخدمين ولا شركات) مفيش فيها «منشورة» تقارن بيها، فبتتخطى بنداء صريح
+    -- SKIPPED بدل ما تعدّي في صمت.
+    if exists (select 1 from auth.users) or exists (select 1 from public.tenants) then
+      raise exception 'PROVMAP_GUARD: provision_tenant_core مختلفة عن المنشورة (md5=%)', v_md5;
+    end if;
+    raise notice 'PHASE1_FINGERPRINT: SKIPPED fresh-build provision_tenant_core md5=%', v_md5;
   end if;
 end
-$rollback_guard$;
+$guard$;
 
 CREATE OR REPLACE FUNCTION private.provision_tenant_core(_uid uuid, _company_name text, _owner_full_name text DEFAULT NULL::text, _slug text DEFAULT NULL::text, _trial_days integer DEFAULT 14)
  RETURNS jsonb
@@ -222,24 +240,62 @@ begin
    where not exists (select 1 from public.chart_of_accounts c
                       where c.tenant_id = _tid and c.code = v.code);
 
+  -- (ز-٢) حسابات دليل الشركات الحية اللي خريطة الترحيل بتستخدمها.
+  --     اتقرت من دليل الشركات الموجودة على القاعدة المنشورة (كود/اسم/نوع)،
+  --     وبتتضاف من غير ما نشيل أي حساب قديم.
+  insert into public.chart_of_accounts (tenant_id, code, name, account_type, normal_balance, is_active)
+  select _tid, v.code, v.name, v.atype::public.account_type, v.nbal::public.balance_type, true
+    from (values
+      ('1250', 'حساب تسوية استلام البضاعة (GR/IR)', 'asset',   'debit'),
+      ('1290', 'ضريبة المدخلات',                     'asset',   'debit'),
+      ('3300', 'أرصدة افتتاحية',                     'equity',  'credit'),
+      ('4110', 'خصم مسموح به',                       'revenue', 'debit'),
+      ('4120', 'مرتجع مبيعات',                       'revenue', 'debit')
+    ) as v(code, name, atype, nbal)
+   where not exists (select 1 from public.chart_of_accounts c
+                      where c.tenant_id = _tid and c.code = v.code);
+
+  update public.chart_of_accounts c set parent_id = p.id
+    from public.chart_of_accounts p
+   where c.tenant_id = _tid and p.tenant_id = _tid
+     and ((c.code in ('1250','1290') and p.code = '1100')
+       or (c.code = '3300' and p.code = '3000')
+       or (c.code in ('4110','4120') and p.code = '4000'));
+
   -- مرتجعات المبيعات: الحساب 4100 الموجود في الدليل القياسي هو «إيرادات المبيعات»،
   -- ودالة ensure_credit_note_posting_accounts الحالية بتستخدمه هو نفسه لـSALES_RETURNS.
   -- الحزمة بتكرر نفس السلوك بدل ما تخترع حساب عكسي جديد — ده قرار محاسبي مش قرار حزمة.
+  -- خريطة الترحيل الكاملة: ١٥ مفتاح. الأكواد مأخوذة من خريطة الشركات الموجودة على
+  -- القاعدة المنشورة (إجماع ٢/٢)، ما عدا SALES_RETURNS: الإجماع كان 4100، واتغيّر
+  -- لـ4120 «مرتجع مبيعات» لأن 4100 متوصّل بـREVENUE أصلًا، وحارس الحساب المكرر في
+  -- posting_map_health بيرفض مفتاحين على نفس الحساب (GR_IR+GR_IR_CLEARING هو
+  -- الاستثناء الوحيد المسموح).
+  -- PURCHASE_DISCOUNT ← 4.2.2: مكتوب ومفيش دالة بتقراه لحد الآن (بند مفتوح).
   insert into public.posting_account_map (tenant_id, posting_key, account_id, description)
-  select _tid, m.pkey, c.id, m.descr
+  select _tid, m.pkey, c.id, c.name
     from (values
-      ('INVENTORY',         '1.1.4', 'المخزون'),
-      ('VAT_RECEIVABLE',    '1.1.6', 'ضريبة قيمة مضافة (مدخلات)'),
-      ('GR_IR_CLEARING',    '2.1.5', 'بضاعة في الطريق (وسيط)'),
-      ('PURCHASE_DISCOUNT', '4.2.2', 'خصم المشتريات المكتسب'),
-      ('SALES_RETURNS',     '4100',  'مرتجعات المبيعات')
-    ) as m(pkey, code, descr)
+      ('AP',               '2110'),
+      ('AR',               '1130'),
+      ('BANK',             '1120'),
+      ('CASH',             '1110'),
+      ('COGS',             '5100'),
+      ('EXPENSE_DEFAULT',  '5900'),
+      ('GR_IR',            '1250'),
+      ('GR_IR_CLEARING',   '1250'),
+      ('INVENTORY',        '1140'),
+      ('PURCHASE_DISCOUNT','4.2.2'),
+      ('REVENUE',          '4100'),
+      ('SALES_DISCOUNT',   '4110'),
+      ('SALES_RETURNS',    '4120'),
+      ('VAT_PAYABLE',      '2120'),
+      ('VAT_RECEIVABLE',   '1290')
+    ) as m(pkey, code)
     join public.chart_of_accounts c on c.tenant_id = _tid and c.code = m.code
   on conflict (tenant_id, posting_key) do nothing;
 
   select count(*) into _n from public.posting_account_map m where m.tenant_id = _tid;
-  if _n < 5 then
-    raise exception 'PROVISION FAILED: خريطة الترحيل % مفتاح بس — متوقع ٥', _n;
+  if _n < 15 then
+    raise exception 'PROVISION FAILED: خريطة الترحيل % مفتاح بس — متوقع ١٥', _n;
   end if;
 
   -- (ح) الفترة المحاسبية: تريجر 20261216120000 بيزرع 2027 و2028 لحظة إنشاء الشركة.
@@ -279,9 +335,13 @@ end
 $function$;
 
 do $post$
+declare
+  v_md5 text;
 begin
-  if md5(pg_get_functiondef('private.provision_tenant_core(uuid,text,text,text,integer)'::regprocedure)) <> 'a9f8d93a4bfa032b294a5064161dc31c' then
-    raise exception 'ROLLBACK_POST: بصمة provision_tenant_core بعد الرجوع مختلفة';
+  v_md5 := md5(pg_get_functiondef('private.provision_tenant_core(uuid,text,text,text,integer)'::regprocedure));
+  if v_md5 <> '85483898e8f32821bf386dfaf12bb787' then
+    raise exception 'PROVMAP_POST: البصمة بعد التطبيق مختلفة (md5=%)', v_md5;
   end if;
+  raise notice 'PROVMAP: التجهيز بقى ١٥ مفتاح و٣٦ حساب';
 end
 $post$;

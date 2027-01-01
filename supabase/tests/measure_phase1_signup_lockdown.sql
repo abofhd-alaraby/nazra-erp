@@ -51,14 +51,14 @@ grant all on m_res to public;
 -- (handle_new_user القديمة + كتابة المتصفح على tenants) مش موجودة في أي ميجريشن
 -- في المستودع، هي موجودة في تراجع الحزمة نفسه بس.
 --
--- فبنعيد بناءها هنا بتراجع 20261231060000: idempotent، وحارسه بيقبل بصمة الحزمة
+-- فبنعيد بناءها هنا بتراجع 20270102100100: idempotent، وحارسه بيقبل بصمة الحزمة
 -- (8f3ce1db) وبصمة المنشورة (672dc9c5). وده كمان بيقيس التراجع نفسه: لو مانفعش،
 -- A1/A2/A3 هتفشل وتقول إن التراجع مش بيرجّع الحالة المنشورة، مش إن القياس غلط.
 --
 -- مقيس على بناء من الشجرة (PG 16.2): قبل التراجع functiondef=8f3ce1db (len 654)،
 -- بعده 672dc9c5 (len 1192)، وصلاحيات tenants رجعت insert/update/delete=true.
 -- ---------------------------------------------------------------------
-\ir ../rollbacks/20261231060000_phase1_signup_lockdown.rollback.sql
+\ir ../rollbacks/20270102100100_phase1_signup_lockdown.rollback.sql
 
 -- ---------------------------------------------------------------------
 -- أ) حالة ما قبل الحزمة
@@ -115,12 +115,12 @@ $pre$;
 -- 059000 بقت جزء الحزمة: بتضمن القيد 15 مفتاح والدالة الصحية لو حزمة المصالحة مش
 -- في البناء. على قاعدة فيها #92/#99 هي no-op (NOTICE بس) ومابتغيّرش أي خطوة.
 -- ---------------------------------------------------------------------
-\ir ../migrations/20261231059000_phase1a_reconciliation_prereqs.sql
-\ir ../migrations/20261231060000_phase1_signup_lockdown.sql
-\ir ../migrations/20261231060100_provisioning_tenant_context.sql
-\ir ../migrations/20261231060200_provision_full_posting_map.sql
-\ir ../migrations/20261231060300_company_tax_rate.sql
-\ir ../migrations/20261231060400_fiscal_period_registration_year.sql
+\ir ../migrations/20270102100000_phase1a_reconciliation_prereqs.sql
+\ir ../migrations/20270102100100_phase1_signup_lockdown.sql
+\ir ../migrations/20270102100200_provisioning_tenant_context.sql
+\ir ../migrations/20270102100300_provision_full_posting_map.sql
+\ir ../migrations/20270102100400_company_tax_rate.sql
+\ir ../migrations/20270102100500_fiscal_period_registration_year.sql
 
 -- ---------------------------------------------------------------------
 -- ج) حالة ما بعد الحزمة
@@ -606,7 +606,7 @@ $normal$;
 -- ---------------------------------------------------------------------
 -- ي٢) التحكم الإيجابي على محرّك التجهيز: الحالة السليمة لازم تنجح
 --     (ده اللي موافقة المرحلة ٢ هتنادي عليه) — من مسار الخادم، لأن المتصفح
---     مقفول بالقصد بعد 20261231070000، وقياس الإغلاق نفسه في
+--     مقفول بالقصد بعد 20270102100600، وقياس الإغلاق نفسه في
 --     measure_phase1a_client_provisioning.sql
 -- ---------------------------------------------------------------------
 do $prov$
@@ -624,7 +624,7 @@ begin
   insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
   values (v_uid, 'provision-me@example.test', now(), '{"full_name":"Provision Me"}'::jsonb);
 
-  -- التجهيز نفسه بقى مسار الخادم بعد 20261231070000: المتصفح ممنوع بالقصد،
+  -- التجهيز نفسه بقى مسار الخادم بعد 20270102100600: المتصفح ممنوع بالقصد،
   -- والقياس بتاع ده في measure_phase1a_client_provisioning.sql (قسم ج).
   -- هنا النداء محتاج شركة موجودة عشان N2–N4 تقيس محرّك التجهيز نفسه، فبينده
   -- private.provision_tenant_core مباشرة بصلاحية المالك (نفس اللي بيشغّل الميجريشنز)،
@@ -952,12 +952,12 @@ delete from public.posting_account_map where posting_key = 'PURCHASE_DISCOUNT';
 -- ---------------------------------------------------------------------
 -- ك) التراجع: طبّق، تراجع، أعد التطبيق
 -- ---------------------------------------------------------------------
-\ir ../rollbacks/20261231060400_fiscal_period_registration_year.rollback.sql
+\ir ../rollbacks/20270102100500_fiscal_period_registration_year.rollback.sql
 update public.company_settings set tax_rate = null where tax_rate is not null;
-\ir ../rollbacks/20261231060300_company_tax_rate.rollback.sql
-\ir ../rollbacks/20261231060200_provision_full_posting_map.rollback.sql
-\ir ../rollbacks/20261231060100_provisioning_tenant_context.rollback.sql
-\ir ../rollbacks/20261231060000_phase1_signup_lockdown.rollback.sql
+\ir ../rollbacks/20270102100400_company_tax_rate.rollback.sql
+\ir ../rollbacks/20270102100300_provision_full_posting_map.rollback.sql
+\ir ../rollbacks/20270102100200_provisioning_tenant_context.rollback.sql
+\ir ../rollbacks/20270102100100_phase1_signup_lockdown.rollback.sql
 
 insert into m_res
 select 'K1 بعد التراجع: handle_new_user رجعت لنص المنشورة',
@@ -1013,8 +1013,8 @@ select 'K8 بعد التراجع: ensure_fiscal_periods رجعت لنص المن
        'md5=' || md5(pg_get_functiondef('private.ensure_fiscal_periods(uuid,uuid)'::regprocedure));
 
 -- إعادة التطبيق
-\ir ../migrations/20261231060000_phase1_signup_lockdown.sql
-\ir ../migrations/20261231060100_provisioning_tenant_context.sql
+\ir ../migrations/20270102100100_phase1_signup_lockdown.sql
+\ir ../migrations/20270102100200_provisioning_tenant_context.sql
 
 insert into m_res
 select 'L1 إعادة التطبيق: النسخة الجديدة رجعت',
