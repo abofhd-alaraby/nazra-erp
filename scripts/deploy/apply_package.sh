@@ -13,8 +13,18 @@
 #
 # الهاش إجباري هنا كمان: «الحزمة دي بالظبط» جزء من البوابة، مش رفاهية.
 set -uo pipefail
-FILE="${1:?usage: apply_package.sh <file.sql> <expected_sha256> [fn_regex] — التنفيذ بقى من run_package.sh، والهاش إجباري}"
-EXPECT="${2:?expected sha256 is required - no hash, no execution}"
+# ٢ مش ١: «مش قادر يشتغل» في عيلة البوابات دي ليها رقمها (٢)، و«١» مش بيطلع من هنا
+# خالص — عشان مايتلخبطش مع اصطلاح ١=مخالفة في بوابات تانية في الريبو.
+if [ -z "${1:-}" ]; then
+  echo "usage: apply_package.sh <file.sql> <expected_sha256> [fn_regex] — التنفيذ من run_package.sh، والهاش إجباري"
+  exit 2
+fi
+if [ -z "${2:-}" ]; then
+  echo "expected sha256 is required - no hash, no execution"
+  exit 2
+fi
+FILE="$1"
+EXPECT="$2"
 HERE=$(cd "$(dirname "$0")" && pwd)
 echo "apply_package.sh: بيحوّل لـrun_package.sh — البوابات والسجل من مكان واحد."
 exec "$HERE/run_package.sh" "$@"

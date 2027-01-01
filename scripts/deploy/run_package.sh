@@ -43,8 +43,18 @@
 #  13  log integrity refused inside the transaction: more than one log row in this
 #      transaction (a row without an execution), or our row is not the one we wrote
 set -uo pipefail
-FILE="${1:?usage: run_package.sh <file.sql> <expected_sha256> [fn_regex]}"
-EXPECT="${2:?expected sha256 is required - no hash, no execution}"
+# ٢ = «مش قادر يشتغل» (مدخل ناقص)، مش ١: ١ محجوز لاصطلاح «مخالفة» في بوابات تانية
+# في الريبو، والرانر ده مش بيطلّعه.
+if [ -z "${1:-}" ]; then
+  echo "usage: run_package.sh <file.sql> <expected_sha256> [fn_regex]"
+  exit 2
+fi
+if [ -z "${2:-}" ]; then
+  echo "expected sha256 is required - no hash, no execution"
+  exit 2
+fi
+FILE="$1"
+EXPECT="$2"
 PAT="${3:-^(__none__)$}"
 
 [ -f "$FILE" ] || { echo "FAIL: $FILE not found"; exit 2; }

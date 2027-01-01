@@ -228,7 +228,7 @@ check "exit code (وجهة غلط)" "$RC" "4"
 check "صفر تنفيذ" "$(grep -c '^EXEC' "$PSQL_LOG" || true)" "0"
 reset_log
 OUT=$(env -u NAZRA_EXPECTED_TARGET bash "$TMP/repo/scripts/deploy/apply_package.sh" "$TMP/pkg.sql" 2>&1); RC=$?
-check "exit code (بلا هاش)" "$RC" "1"
+check "exit code (بلا هاش)" "$RC" "2"
 check "نداءات psql (ولا اتصال)" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "0"
 
 echo "== K. حقن في NAZRA_EXPECTED_TARGET — رفض قبل أي اتصال"
