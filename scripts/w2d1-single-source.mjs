@@ -14,7 +14,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const DIR = "supabase/migrations";
+// --dir يسمح للاختبار الذاتي إنه يشتغل على مجلد مؤقت: الاختبار مابيلمسش
+// supabase/migrations الحقيقي، فمابيتعارضش مع ملفات الفرع المجمّع.
+const dirArg = process.argv.indexOf("--dir");
+const DIR = dirArg > -1 && process.argv[dirArg + 1] ? process.argv[dirArg + 1] : "supabase/migrations";
 // (مراجعة #96) الحارس بيدوّر على **الحزمة** بنسختها من الاسم، مش على رقم تاريخ
 // بالحرف: رقم الملف بيتغيّر (اتغيّر مرة من 016000 لـ023000)، والاسم بيفضل.
 // الترتيب الزمني بيتحدد من الرقم اللي في أول الاسم بعد ما يتلاقى الملف.

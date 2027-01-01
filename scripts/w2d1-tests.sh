@@ -58,14 +58,27 @@ else echo "FAIL  T4c الرقمين متساويين ($GOT_A) — الاختبا
 # بنفس قيمته بالحرف · T7b/T7c = داخل النافذة **وغير معتمد** ⇒ الهامش يظهر.
 # ---------------------------------------------------------------------------
 probe() { # extra_sql -> jsonb (admin)
-  printf "begin;\n%s\nset local role authenticated; select set_config('request.jwt.claim.sub','$U_ADMIN',true);\nselect public.get_dashboard_overview()::text; rollback;" "$1" | "${PSQL[@]}" -f - 2>&1 | tail -1
+  # الهوية قبل الإدخال: حارس اعتماد الفاتورة بيرفض اعتمادًا بلا هوية مستخدم
+  # (`APPROVAL_PERMISSION_REQUIRED`)، فبنحط الـclaim كـpostgres قبل البنود.
+  printf "begin;\nselect set_config('request.jwt.claim.sub','$U_ADMIN',true);\n%s\nset local role authenticated;\nselect public.get_dashboard_overview()::text; rollback;" "$1" | "${PSQL[@]}" -f - 2>&1 | tail -1
 }
 margin_of() { printf '%s' "$1" | grep -o '"gross_margin_value": [^,}]*'; }
-CLEAN="insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000d1','W2-D1-C','paid','approved','$TA',10,10,'88888888-0000-0000-0000-000000000001');
-insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000d1','99999999-0000-0000-0000-000000000001',1,10,10,'$TA');"
-suspect() { # id created_at status approval -> sql
-  printf "insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id,created_at) values ('%s','%s','%s','%s','$TA',10,10,'88888888-0000-0000-0000-000000000001', %s);\ninsert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'%s','99999999-0000-0000-0000-000000000002',1,10,10,'$TA');" \
-    "$1" "W2-D1-$2" "$3" "$4" "$5" "$1"
+# ترتيب الإدخال زي التطبيق: فاتورة pending ← البنود ← الاعتماد.
+# الاعتماد المباشر على الإدخال مرفوض بحارس الصلاحية، وتعديل بند بعد الاعتماد
+# بيرجّع الاعتماد (`trg_reset_approval_on_edit`) — فالاتنين لازم ييجوا قبل الاعتماد.
+mk_invoice() { # id number product price created [approve] [inv_tenant] [item_tenant]
+  local id="$1" num="$2" prod="$3" price="$4" created="$5" approve="${6:-1}"
+  local itenant="${7:-$TA}"
+  local itemtenant="${8:-$itenant}"
+  printf "insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id,created_at) values ('%s','%s','pending','pending','%s',%s,%s,'88888888-0000-0000-0000-000000000001',%s);\n" "$id" "$num" "$itenant" "$price" "$price" "$created"
+  printf "insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'%s','%s',1,%s,%s,'%s');\n" "$id" "$prod" "$price" "$price" "$itemtenant"
+  if [ "$approve" = "1" ]; then
+    printf "update public.invoices set approval_status='approved', status='approved' where id='%s';\n" "$id"
+  fi
+}
+CLEAN="$(mk_invoice '33333333-0000-0000-0000-0000000000d1' 'W2-D1-C' '99999999-0000-0000-0000-000000000001' 10 'now()')"
+suspect() { # id tag created [approve]
+  mk_invoice "$1" "W2-D1-$2" '99999999-0000-0000-0000-000000000002' 10 "$3" "${4:-1}"
 }
 
 # T3 موجب (تحكم): بند سليم ومعتمد ⇒ الهامش رقم، ومفيش علامة نقص. وده الأساس اللي
@@ -85,14 +98,14 @@ expect_eq "T3d قيمة الهامش = ١٠.٠٠ لصف أدخلناه إحنا"
 
 # T2 داخل النافذة ومعتمد ⇒ حجب كامل للحقول (مع بقاء اللوحة).
 OUT_B=$(probe "$CLEAN
-$(suspect '33333333-0000-0000-0000-0000000000d2' S 'paid' 'approved' 'now()')")
+$(suspect '33333333-0000-0000-0000-0000000000d2' S 'now()')")
 expect_eq "T2 الهامش محجوب عند التعارض داخل الشهر" '"gross_margin_value": null' "$(printf '%s' "$OUT_B" | grep -o '\"gross_margin_value\": [^,}]*')"
 expect_eq "T2b عدد البنود المكسورة = ١" '"suspect_rows": 1' "$(printf '%s' "$OUT_B" | grep -o '\"suspect_rows\": [0-9]*')"
 expect_eq "T2c الكود المحايد ظاهر للمستدعي" '"code": "DASHBOARD_DATA_INCOMPLETE"' "$(printf '%s' "$OUT_B" | grep -o '\"code\": \"[A-Z_]*\"' | head -1)"
 
 # T7a خارج النافذة (قبل شهرين) ومعتمد ⇒ **قيمة** الهامش زي الأساس بالحرف، والمفتاح موجود.
 OUT_OLD=$(probe "$CLEAN
-$(suspect '33333333-0000-0000-0000-0000000000d3' O 'paid' 'approved' "now() - interval '2 months'")")
+$(suspect '33333333-0000-0000-0000-0000000000d3' O "now() - interval '2 months'")")
 expect_eq "T7a صف قديم خارج الشهر ⇒ مفيش حجب" '"suspect_rows": 0' "$(printf '%s' "$OUT_OLD" | grep -o '\"suspect_rows\": [0-9]*')"
 expect_eq "T7a2 قيمة الهامش ما اتغيّرتش بسبب صف قديم" "$BASE_MARGIN" "$(margin_of "$OUT_OLD")"
 if printf '%s' "$OUT_OLD" | grep -q '"gross_margin_value":'; then
@@ -101,7 +114,7 @@ else echo "FAIL  T7a3 مفتاح الهامش غايب"; fail=$((fail+1)); fi
 
 # T7b داخل النافذة **وغير معتمد** ⇒ الهامش يظهر (الفحص على نفس مجموعة صفوف الهامش).
 OUT_PEND=$(probe "$CLEAN
-$(suspect '33333333-0000-0000-0000-0000000000d4' P 'pending' 'pending' 'now()')")
+$(suspect '33333333-0000-0000-0000-0000000000d4' P 'now()' 0)")
 expect_eq "T7b صف غير معتمد داخل الشهر ⇒ مفيش حجب" '"suspect_rows": 0' "$(printf '%s' "$OUT_PEND" | grep -o '\"suspect_rows\": [0-9]*')"
 expect_eq "T7c قيمة الهامش ظاهرة زي الأساس" "$BASE_MARGIN" "$(margin_of "$OUT_PEND")"
 
@@ -110,8 +123,7 @@ expect_eq "T7c قيمة الهامش ظاهرة زي الأساس" "$BASE_MARGIN
 # (mtd_revenue). القرار (٣١ ديسمبر): **نعلّمها** بنفس علامة الاتساق بدل ما نسيب
 # نسبة بتقارن مجموعتين مختلفتين تبان رقم عادي. الحساب نفسه ما اتلمسش.
 OUT_DEN=$(probe "$CLEAN
-insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000e1','W2-D1-DEN','paid','approved','$TA',100,100,'88888888-0000-0000-0000-000000000001');
-insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000e1','99999999-0000-0000-0000-000000000001',1,100,100,'$TB');")
+$(mk_invoice '33333333-0000-0000-0000-0000000000e1' 'W2-D1-DEN' '99999999-0000-0000-0000-000000000001' 100 'now()' 1 "$TA" "$TB")")
 expect_eq "T8a بند شركة تانية مش بيتحسب مشتبهًا" '"suspect_rows": 0' "$(printf '%s' "$OUT_DEN" | grep -o '\"suspect_rows\": [0-9]*')"
 expect_eq "T8b الهامش من صفوف شركتنا بس" '"gross_margin_value": 10.00' "$(margin_of "$OUT_DEN")"
 expect_eq "T8c النسبة محجوبة (البسط والمقام من مجموعتين)" '"gross_margin_pct": null' "$(printf '%s' "$OUT_DEN" | grep -o '\"gross_margin_pct\": [^,}]*')"
@@ -124,30 +136,30 @@ else echo "FAIL  T8e partial_fields مش مضبوط: $PF"; fail=$((fail+1)); fi
 # T9 (مراجعة #96) تكلفة معروفة: الصنف '...0003' تكلفته ٤. ١ × (١٠ − ٤) = ٦.٠٠.
 # مع T3d (صنف تكلفته NULL ⇒ ١٠.٠٠) الاتنين بيفرّقوا بين «تكلفة مش معروفة اتحسبت صفر»
 # و«تكلفة صفر فعلًا».
-OUT_COST=$(probe "insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000e2','W2-D1-K','paid','approved','$TA',10,10,'88888888-0000-0000-0000-000000000001');
-insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000e2','99999999-0000-0000-0000-000000000003',1,10,10,'$TA');")
+OUT_COST=$(probe "$(mk_invoice '33333333-0000-0000-0000-0000000000e2' 'W2-D1-K' '99999999-0000-0000-0000-000000000003' 10 'now()')")
 expect_eq "T9 تكلفة معروفة (٤) ⇒ الهامش ٦.٠٠" '"gross_margin_value": 6.00' "$(margin_of "$OUT_COST")"
 
 # T10 (مراجعة #96) سطر اللوج مش مكرر: نداءين في نفس المعاملة ⇒ سطر واحد.
 # القياس على stderr بتاع psql بعد ما نرفع client_min_messages لـlog.
-LOG_OUT=$(printf "begin;\nset local client_min_messages to log;\n%s\n%s\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','$U_ADMIN',true);\nselect public.get_dashboard_overview();\nselect public.get_dashboard_overview();\nrollback;" "$CLEAN" "$(suspect '33333333-0000-0000-0000-0000000000e3' L 'paid' 'approved' 'now()')" | "${PSQL[@]}" -f - 2>&1)
-LOG_LINES=$(printf '%s' "$LOG_OUT" | grep -c 'DASHBOARD_DATA_INCOMPLETE')
+LOG_OUT=$(printf "begin;\nset local client_min_messages to log;\nselect set_config('request.jwt.claim.sub','$U_ADMIN',true);\n%s\n%s\nset local role authenticated;\nselect public.get_dashboard_overview();\nselect public.get_dashboard_overview();\nrollback;" "$CLEAN" "$(suspect '33333333-0000-0000-0000-0000000000e3' L 'now()')" | "${PSQL[@]}" -f - 2>&1)
+# بنعدّ سطور الـLOG بس: الكود نفسه بيظهر في الرد مرتين (نداءين)، فالعدّ الخام بيخلط
+# بين سطر اللوج والحمولة.
+LOG_LINES=$(printf '%s' "$LOG_OUT" | grep -c 'LOG:  DASHBOARD_DATA_INCOMPLETE')
 expect_eq "T10 نداءان في معاملة واحدة ⇒ سطر لوج واحد" "1" "$LOG_LINES"
 
 # T11 حدود النافذة والمجموعة:
 # T11a أول لحظة في الشهر (date_trunc) **داخل** النافذة.
 OUT_BOM=$(probe "$CLEAN
-$(suspect '33333333-0000-0000-0000-0000000000e4' B 'paid' 'approved' "date_trunc('month', now())")")
+$(suspect '33333333-0000-0000-0000-0000000000e4' B "date_trunc('month', now())")")
 expect_eq "T11a أول الشهر داخل النافذة" '"suspect_rows": 1' "$(printf '%s' "$OUT_BOM" | grep -o '\"suspect_rows\": [0-9]*')"
 # T11b معتمد + غير معتمد في نفس الشهر ⇒ العدّ ١ (المعتمد بس).
 OUT_MIX=$(probe "$CLEAN
-$(suspect '33333333-0000-0000-0000-0000000000e5' M 'paid' 'approved' 'now()')
-$(suspect '33333333-0000-0000-0000-0000000000e6' N 'pending' 'pending' 'now()')")
+$(suspect '33333333-0000-0000-0000-0000000000e5' M 'now()')
+$(suspect '33333333-0000-0000-0000-0000000000e6' N 'now()' 0)")
 expect_eq "T11b معتمد + غير معتمد ⇒ العدّ ١" '"suspect_rows": 1' "$(printf '%s' "$OUT_MIX" | grep -o '\"suspect_rows\": [0-9]*')"
 # T11c صف مشتبه في شركة ب مايأثرش على لوحة شركة أ.
 OUT_OTHER=$(probe "$CLEAN
-insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000e7','W2-D1-B','paid','approved','$TB',10,10,'88888888-0000-0000-0000-000000000002');
-insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000e7','99999999-0000-0000-0000-000000000001',1,10,10,'$TB');")
+$(mk_invoice '33333333-0000-0000-0000-0000000000e7' 'W2-D1-B' '99999999-0000-0000-0000-000000000001' 10 'now()' 1 "$TB" "$TB")")
 expect_eq "T11c صف شركة ب مايأثرش على شركة أ" '"suspect_rows": 0' "$(printf '%s' "$OUT_OTHER" | grep -o '\"suspect_rows\": [0-9]*')"
 
 # T12 القيم والكود منفصلين: في حالة الحجب النسبة كمان null، والكود في مكانه،
