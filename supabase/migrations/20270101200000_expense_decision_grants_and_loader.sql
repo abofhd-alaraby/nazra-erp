@@ -7,8 +7,10 @@
 -- wherever that grant exists — the fix has to bound the grant, not the revoke.
 --
 --   1  TABLE UPDATE IS REVOKED, THEN GRANTED BACK COLUMN BY COLUMN, on the columns the
---      application actually writes. The list is computed from the catalogue minus the
---      decision columns, so a column added later is not silently writable.
+--      application actually writes. The order matters: REVOKE at table level also drops any
+--      column-level grants for that privilege, so the column grants have to come after it.
+--      The list is computed from the catalogue minus the decision columns, so a column added
+--      later is not silently writable.
 --   2  A LOADER EXISTS. 20270101190000 allowed a decided INSERT from a service-role claim,
 --      but that claim is a value the connection states about itself, and nothing in the
 --      repository ever loaded a decided row — a dead condition replacing a dead marker.

@@ -2,11 +2,12 @@
 
 مرجع: `20270101120000_expense_decision_actor_audit.sql` و`20270101130000_expense_decision_guard_hardening.sql`
 و`20270101140000_expense_decision_effect_site.sql` و`20270101150000_expense_decision_eligibility_everywhere.sql` و`20270101160000_expense_decision_import_delete_loud.sql` و`20270101170000_expense_decision_attempt_id.sql` و`20270101180000_expense_decision_single_path.sql` و`20270101190000_expense_decision_column_privileges.sql` و`20270101200000_expense_decision_grants_and_loader.sql`
+و`20270101210000_expense_decision_entrypoints_and_effects.sql`
 و`supabase/functions/approve-expense/index.ts`.
 
 ## الترتيب الإلزامي
 
-1. **الترحيل أولًا، الدالة بعده.** طبّق `20270101120000` ثم `20270101130000` ثم `20270101140000` ثم `20270101150000` ثم `20270101160000` ثم `20270101170000` ثم `20270101180000` ثم `20270101190000` ثم `20270101200000`، وبعدها انشر `approve-expense`.
+1. **الترحيل أولًا، الدالة بعده.** طبّق `20270101120000` ثم `20270101130000` ثم `20270101140000` ثم `20270101150000` ثم `20270101160000` ثم `20270101170000` ثم `20270101180000` ثم `20270101190000` ثم `20270101200000` ثم `20270101210000`، وبعدها انشر `approve-expense`.
    لو الدالة اتنشرت الأول، هتنادي `decide_expense` و`assert_expense_repair_allowed` مش موجودين → كل قرار بيرجّع فشل.
    الترحيلات آمنة على الدالة القديمة: بتضيف دوال وترجر، ومابتغيّرش سلوك `approve-expense` القديم.
 2. **اتأكد إن الترحيلات نزلت فعلًا** قبل النشر:
@@ -17,13 +18,16 @@
    - الفهرس `ux_cash_transactions_expense_reference` موجود (حركة واحدة لكل مصروف).
    - السياسات الفعلية على `expenses` (admin/accountant `FOR ALL`) — الترحيل مابيغيّرهاش؛ الحارس بيفرض القاعدة فوقيها.
    - المنح الفعلية على الأعمدة: `select column_name, api_can_update, api_can_insert from public.expense_decision_grant_audit where api_can_update or api_can_insert;` → **مافيش أي عمود قرار في النتيجة**.
+   - `expense_decision_security_audit`: `select * from public.expense_decision_security_audit where role_name in ('anon','authenticated');` → **صفر صفوف**. بيرصد منح الأعمدة، ومنح الجدول (صف بـ`column_name` فاضي)، ومنح الدوال، ومصدر كل منحة (`PUBLIC` / جدول / عمود / موروث).
+   - `expense_privilege_audit`: نفس البيانات لكل الأدوار، وفيها `effective` و`granted_to` عشان تشوف المنحة الموروثة.
+   - `expense_rls_audit`: سياسات RLS على `expenses` — بتدي صفوف، مش أعمدة.
    - `expense_decision_grant_audit` **view عادية** (مش دالة، مفيش تنفيذ كود)، قراءتها ممنوحة لـ`authenticated` و`service_role` ومسحوبة من `anon`. بتعرض أسماء أعمدة و`true/false` بس — مفيش بيانات.
    - `service_role` فقط على `decide_expense` و`repair_expense_posting` و`import_decided_expense`:
      `select has_function_privilege('authenticated','public.decide_expense(uuid,text,uuid,uuid,text)','EXECUTE');` → false.
 4. **شغّل ملف الاختبار** بعد الترحيل وقبل النشر، على قاعدة مبنية من الترحيلات:
    `psql "$DB_URL" -f supabase/tests/test_expense_decision_actor.sql`
-   لازم يطلع 29 سطر `PASS` وآخره `ALL TESTS PASSED`. الملف بيلف كله في `BEGIN … ROLLBACK` فمايكتبش حاجة.
-   تغطيته (29 بلوك): نسبة الفعل في الجدولين · منع المُنشئ اعتمادًا ورفضًا · استثناء مدير الشركة ·
+   لازم يطلع 40 سطر `PASS` وآخره `ALL TESTS PASSED`. الملف بيلف كله في `BEGIN … ROLLBACK` فمايكتبش حاجة.
+   تغطيته (40 بلوك): نسبة الفعل في الجدولين · منع المُنشئ اعتمادًا ورفضًا · استثناء مدير الشركة ·
    **مدير شركة تانية مرفوض** · الكتابة المباشرة من جلسة عميل · استكمال الترحيل (فحص + ترحيل في معاملة واحدة) ·
    صف `audit_trail` ناقص · **حركة نقدية ناقصة** · **مصروف نقدي بلا صندوق (المسارين)** ·
    **صاحب القرار الأصلي بعد تغيير القرار** · **الإنشاء بحالة قرار مرفوض** · **حقول القرار مش بتتاخد من البيان** ·
@@ -62,11 +66,13 @@
   **فضل NULL** لأن صاحب القرار الأصلي مش مسجل ومش بيتخمّن.
 
 ## ما لا يثبته هذا الملف
-**٢٩ بلوك `DO` · ٢٩ إشعار `PASS` · ~١٦ قاعدة سلوكية مستقلة · التكرار مقصود** (نفس القاعدة على مسار مختلف). **مش ٢٩ دليل مستقل.**
+**٤٠ بلوك `DO` · ٤٠ إشعار `PASS` · ~٢٠ قاعدة سلوكية مستقلة · التكرار مقصود** (نفس القاعدة على مسار مختلف). **مش ٤٠ دليل مستقل.** ودي **إفادة فريق** من تشغيل محلي، مش قياس مستقل ولا على القاعدة المنشورة.
 - **السبب الجذري لفشل البناء على `d0846f88` مثبت من لوج الـjob (`164503348079`: `schema "private" does not exist`)، لكن اختيار شكل الـcheckout (شجرة ناقصة) وسببها مش مثبتين.**
 - **معرّف المحاولة بقى على صفوف التدقيق كمان** (`activity_logs.correlation_id` و`audit_trail.attempt_id`)، و`decide_expense` بيتحقق بيهم مش بالوقت.
 - **الاختبار ٢٨ بيثبت إن الصلاحية مسحوبة، مش إن PostgREST بيمرر نفس الدور:** الاختبار بيعمل `SET LOCAL ROLE authenticated` بنفسه؛ إن الـAPI بيوصل بنفس الدور ده مفترض من إعداد Supabase، مش مقاس هنا.
 - **الضابط هو منحة `EXECUTE` على `import_decided_expense` لـ`service_role` بس. مفيش فحص claims — القيمة بيعلنها الاتصال، ومش دليل هوية.** نفس المنطق على `app.import`: أي دور يقدر يحطها، فهي **مش ضابط**؛ الضابط إن `authenticated` مش قادر يكتب `status` أصلًا (لا INSERT ولا UPDATE)، فالفرع ده مش بيوصله.
+- **مسار التصحيح غير موجود:** الصف المتقرر **متجمّد** (amount, payment_method, register_id, expense_date, supplier_id, category_id, tenant_id, expense_number, created_by). مفيش دالة عكس قرار في الشجرة، فتصحيح مصروف متقرر **مش ممكن غير يدويًا** حاليًا — الرفض صريح، مش صامت، لكن ده **عيب مسجّل** مش حل.
+- **`expense_effect_sync` بيمزامن الحركة النقدية والقيد، مش بيتحقق من صحة القيد نفسه:** القيد بيتبني من `create_journal_for_expense` الموجودة، وأي خطأ في حساباتها أو في فترة مالية مقفولة بيظهر كخطأ صريح مش كتصحيح.
 - **ضوابط الأهلية/الشركة/النقدي ونسبة صاحب القرار التاريخي مش مكفولة في مسار التحميل:** الدالة بتتحقق من الشركة والفاعل والحالة بس؛ مفيش فحص أهلية قرار ولا حركة نقدية ولا قاعدة القرار الذاتي لصف محمّل.
 - **ربط صفّي التدقيق والحركة بالـattempt مثبت في القرار المحروس بس** (`decide_expense`) — **مش في قيد GL ولا في التحميل**؛ الصف المحمّل ممكن يوجد **بلا صف تدقيق يقابله** لأن الحارس بيرجع قبل ما يلمس أي حاجة تدقيق.
 - **قياس صفوف القيد** اتعمل على `post_document_atomic` **بديل (stub)** بيكتب في `journals`، مش على دالة الترحيل الحقيقية.

@@ -7,7 +7,7 @@
 --     00000000-0000-0000-0000-000000000000 and NULL, even though expenses.approved_by
 --     named the user);
 --   * the creator of an expense may not approve it AND may not reject it, with one admin
---     exception, on every path (public.decide_expense and public.approve_expense_posted);
+--     exception, on every path (public.decide_expense, the only writer since 20270101210000);
 --   * a failed audit write takes the decision with it: nothing is left half-written;
 --   * public.decide_expense() is service-role only.
 --
@@ -185,35 +185,15 @@ BEGIN
   RAISE NOTICE 'PASS 8 decide_expense is service_role only';
 END $$;
 
--- 9. approve_expense_posted decides through decide_expense(), so the same rule applies.
+-- 9. RETIRED, and kept as a test of the retirement: approve_expense_posted used to be the
+--    second path, and 9a/9b here checked that it obeyed the same rule. The function is gone
+--    now (see 30), so the rule has one place to hold: decide_expense(), covered by 3 to 6.
 DO $$
 BEGIN
-  SET LOCAL request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
-  BEGIN
-    PERFORM public.approve_expense_posted('eeeeeeee-0000-0000-0000-000000000016');
-    RAISE EXCEPTION 'FAIL: approve_expense_posted let the creator approve their own expense';
-  EXCEPTION WHEN others THEN
-    IF SQLERRM NOT LIKE 'SELF_DECISION%' AND SQLERRM NOT LIKE 'SELF_APPROVAL%' THEN RAISE; END IF;
-  END;
-  PERFORM set_config('request.jwt.claim.sub', '', true);
-  RAISE NOTICE 'PASS 9a approve_expense_posted refuses the creator through the shared rule';
-END $$;
-
-DO $$
-DECLARE v_status text;
-BEGIN
-  SET LOCAL request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000003';
-  BEGIN
-    PERFORM public.approve_expense_posted('eeeeeeee-0000-0000-0000-000000000021');
-  EXCEPTION WHEN others THEN
-    IF SQLERRM LIKE 'SELF_DECISION%' OR SQLERRM LIKE 'SELF_APPROVAL%' THEN
-      RAISE EXCEPTION 'FAIL: the admin exception is missing from approve_expense_posted';
-    END IF;
-  END;
-  PERFORM set_config('request.jwt.claim.sub', '', true);
-  SELECT status INTO v_status FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000021';
-  IF v_status <> 'approved' THEN RAISE EXCEPTION 'FAIL: approve_expense_posted did not approve (%)', v_status; END IF;
-  RAISE NOTICE 'PASS 9b approve_expense_posted lets the admin through the same rule';
+  IF to_regprocedure('public.approve_expense_posted(uuid)') IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL: the second decision writer is back';
+  END IF;
+  RAISE NOTICE 'PASS 9 the second decision writer is gone; the rule lives in decide_expense only';
 END $$;
 
 -- 10. An admin of ANOTHER company is not an admin here: the exception is bound to the
@@ -645,16 +625,21 @@ END $$;
 DO $$
 DECLARE v_amount numeric; v_sqlstate text;
 BEGIN
+  INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,created_by)
+  VALUES ('eeeeeeee-0000-0000-0000-000000000042','11111111-1111-1111-1111-111111111111','EXP-PRIV',90,'bank',
+          'aaaaaaaa-0000-0000-0000-000000000001')
+  ON CONFLICT (id) DO NOTHING;
+
   ALTER TABLE public.expenses DISABLE TRIGGER trg_expense_decision_guard;
 
   SET LOCAL ROLE authenticated;
   BEGIN
-    UPDATE public.expenses SET status='rejected' WHERE id='eeeeeeee-0000-0000-0000-000000000041';
+    UPDATE public.expenses SET status='rejected' WHERE id='eeeeeeee-0000-0000-0000-000000000042';
     RAISE EXCEPTION 'FAIL: the API role updated a decision column';
   EXCEPTION WHEN insufficient_privilege THEN
     GET STACKED DIAGNOSTICS v_sqlstate = RETURNED_SQLSTATE;
   END;
-  UPDATE public.expenses SET amount = 96 WHERE id='eeeeeeee-0000-0000-0000-000000000041';
+  UPDATE public.expenses SET amount = 96 WHERE id='eeeeeeee-0000-0000-0000-000000000042';
   RESET ROLE;
 
   ALTER TABLE public.expenses ENABLE TRIGGER trg_expense_decision_guard;
@@ -662,7 +647,7 @@ BEGIN
   IF v_sqlstate IS DISTINCT FROM '42501' THEN
     RAISE EXCEPTION 'FAIL: expected 42501 from the privilege layer, got %', coalesce(v_sqlstate,'nothing');
   END IF;
-  SELECT amount INTO v_amount FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000041';
+  SELECT amount INTO v_amount FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000042';
   IF v_amount <> 96 THEN RAISE EXCEPTION 'FAIL: the business column was not writable'; END IF;
   RAISE NOTICE 'PASS 28 with the guard off, the API role is still refused on a decision column (42501) and can edit a business one';
 END $$;
@@ -682,6 +667,210 @@ BEGIN
   RAISE NOTICE 'PASS 29 no decision column is writable by the API role, on update or on insert';
 END $$;
 
-SELECT 'ALL TESTS PASSED' AS result;SELECT 'ALL TESTS PASSED' AS result;
+
+
+-- 30. approve_expense_posted is gone, and so is its writer-allowlist row.
+DO $$
+BEGIN
+  IF to_regprocedure('public.approve_expense_posted(uuid)') IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL: the second decision writer still exists';
+  END IF;
+  IF to_regclass('private.writer_allowlist') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM private.writer_allowlist WHERE fn='approve_expense_posted') THEN
+    RAISE EXCEPTION 'FAIL: its allowlist row survived';
+  END IF;
+  RAISE NOTICE 'PASS 30 one decision writer: approve_expense_posted and its allowlist row are gone';
+END $$;
+
+-- 31. A decided row is frozen on every field that changes what the decision means.
+DO $$
+DECLARE v_state text; v_desc text;
+BEGIN
+  BEGIN
+    UPDATE public.expenses SET amount = 250 WHERE id='eeeeeeee-0000-0000-0000-000000000012';
+    RAISE EXCEPTION 'FAIL: the amount of an approved expense changed';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'DECIDED_EXPENSE_FROZEN%' THEN RAISE; END IF;
+    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE;
+  END;
+  IF v_state IS DISTINCT FROM '23514' THEN RAISE EXCEPTION 'FAIL: freeze did not fire'; END IF;
+
+  UPDATE public.expenses SET description = 'وصف مصحح' WHERE id='eeeeeeee-0000-0000-0000-000000000012';
+  SELECT description INTO v_desc FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000012';
+  IF v_desc IS DISTINCT FROM 'وصف مصحح' THEN RAISE EXCEPTION 'FAIL: description is not editable'; END IF;
+  RAISE NOTICE 'PASS 31 an approved expense refuses a financial change and still allows the description';
+END $$;
+
+-- 32. register_id cannot move on a decided row: that was a silent cash transfer between drawers.
+DO $$
+DECLARE v_ok boolean := false;
+BEGIN
+  INSERT INTO public.cash_registers(id,tenant_id,name,opening_balance,current_balance)
+  VALUES ('cccccccc-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111','خزنة تانية',0,0)
+  ON CONFLICT (id) DO NOTHING;
+  BEGIN
+    UPDATE public.expenses SET register_id='cccccccc-0000-0000-0000-000000000002'
+     WHERE id='eeeeeeee-0000-0000-0000-000000000012';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'DECIDED_EXPENSE_FROZEN%register_id%' THEN RAISE; END IF;
+    v_ok := true;
+  END;
+  IF NOT v_ok THEN RAISE EXCEPTION 'FAIL: the drawer of an approved expense moved'; END IF;
+  RAISE NOTICE 'PASS 32 the drawer cannot be moved on a decided expense';
+END $$;
+
+-- 33. created_by is frozen too, because the self-decision rule is evaluated against it.
+DO $$
+DECLARE v_ok boolean := false;
+BEGIN
+  BEGIN
+    UPDATE public.expenses SET created_by='aaaaaaaa-0000-0000-0000-000000000002'
+     WHERE id='eeeeeeee-0000-0000-0000-000000000012';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'DECIDED_EXPENSE_FROZEN%created_by%' THEN RAISE; END IF;
+    v_ok := true;
+  END;
+  IF NOT v_ok THEN RAISE EXCEPTION 'FAIL: created_by changed after the decision'; END IF;
+  RAISE NOTICE 'PASS 33 created_by cannot be rewritten after the decision';
+END $$;
+
+-- 34. A loaded approved row now gets its cash movement and its journal: an INSERT never fires
+--     the AFTER UPDATE OF status trigger, so before this it got neither.
+DO $$
+DECLARE v_id uuid; v_rows int; v_journals int;
+BEGIN
+  v_id := public.import_decided_expense(
+    '11111111-1111-1111-1111-111111111111','EXP-LD1',75,'cash','approved',
+    'aaaaaaaa-0000-0000-0000-000000000003','aaaaaaaa-0000-0000-0000-000000000001',
+    'cccccccc-0000-0000-0000-000000000001','2027-01-01','تحميل');
+
+  SELECT count(*) INTO v_rows FROM public.cash_transactions
+   WHERE reference_type='expense' AND reference_id=v_id;
+  SELECT count(*) INTO v_journals FROM public.journals
+   WHERE source_type='expense' AND source_id=v_id;
+  IF v_rows <> 1 THEN RAISE EXCEPTION 'FAIL: the loaded row has % cash movements', v_rows; END IF;
+  IF v_journals <> 1 THEN RAISE EXCEPTION 'FAIL: the loaded row has % journals', v_journals; END IF;
+  RAISE NOTICE 'PASS 34 a loaded approved row gets exactly one cash movement and one journal';
+END $$;
+
+-- 35. The effect function is idempotent.
+DO $$
+DECLARE v_id uuid; v_rows int;
+BEGIN
+  SELECT id INTO v_id FROM public.expenses WHERE expense_number='EXP-LD1';
+  PERFORM public.expense_effect_sync(v_id);
+  PERFORM public.expense_effect_sync(v_id);
+  SELECT count(*) INTO v_rows FROM public.cash_transactions
+   WHERE reference_type='expense' AND reference_id=v_id;
+  IF v_rows <> 1 THEN RAISE EXCEPTION 'FAIL: syncing twice produced % movements', v_rows; END IF;
+  RAISE NOTICE 'PASS 35 the effect function is idempotent';
+END $$;
+
+-- 36. The catalogue check sees a PUBLIC grant.
+DO $$
+DECLARE v_hits int;
+BEGIN
+  GRANT UPDATE (status) ON public.expenses TO PUBLIC;
+  SELECT count(*) INTO v_hits FROM public.expense_decision_security_audit
+   WHERE role_name='authenticated' AND column_name='status' AND grant_source='PUBLIC';
+  REVOKE UPDATE (status) ON public.expenses FROM PUBLIC;
+  IF v_hits = 0 THEN RAISE EXCEPTION 'FAIL: a PUBLIC grant on status was invisible'; END IF;
+  RAISE NOTICE 'PASS 36 a PUBLIC grant on a decision column is reported, with its source';
+END $$;
+
+-- 37. It sees a table-level grant, and a column grant surviving its removal.
+DO $$
+DECLARE v_table int; v_after int;
+BEGIN
+  GRANT UPDATE ON public.expenses TO authenticated;
+  SELECT count(*) INTO v_table FROM public.expense_decision_security_audit
+   WHERE role_name='authenticated' AND column_name IS NULL AND privilege='UPDATE';
+  REVOKE UPDATE ON public.expenses FROM authenticated;
+  SELECT count(*) INTO v_after FROM public.expense_decision_security_audit
+   WHERE role_name IN ('authenticated','anon') AND object_name='expenses';
+  IF v_table = 0 THEN RAISE EXCEPTION 'FAIL: a table-level UPDATE grant was invisible'; END IF;
+  IF v_after <> 0 THEN RAISE EXCEPTION 'FAIL: decision columns writable after the revoke'; END IF;
+
+  -- PostgreSQL drops the column grants along with the table grant, which is why 20270101200000
+  -- revokes first and grants the columns back. Put them back here so the rest of the file runs
+  -- against the state the migration leaves behind.
+  EXECUTE (SELECT 'GRANT UPDATE (' || string_agg(quote_ident(column_name), ', ') || ') ON public.expenses TO authenticated'
+             FROM information_schema.columns
+            WHERE table_schema='public' AND table_name='expenses'
+              AND column_name NOT IN ('status','approved_by','rejection_reason','decision_by',
+                                      'decision_at','original_decision_by','decision_attempt_id'));
+  IF (SELECT count(*) FROM public.expense_decision_grant_audit WHERE api_can_update) = 0 THEN
+    RAISE EXCEPTION 'FAIL: the business columns were not granted back';
+  END IF;
+  RAISE NOTICE 'PASS 37 a table-level grant is reported as a leak, and revoking it takes the column grants with it';
+END $$;
+
+-- 38. It sees an inherited grant through role membership.
+DO $$
+DECLARE v_hits int;
+BEGIN
+  CREATE ROLE tmp_expense_member;
+  GRANT authenticated TO tmp_expense_member;
+  SELECT count(*) INTO v_hits FROM public.expense_privilege_audit
+   WHERE role_name='tmp_expense_member' AND effective
+     AND object_name='expenses' AND column_name='amount' AND privilege='UPDATE';
+  DROP ROLE tmp_expense_member;
+  IF v_hits = 0 THEN RAISE EXCEPTION 'FAIL: an inherited grant was invisible'; END IF;
+  RAISE NOTICE 'PASS 38 an inherited grant is reported for the member role';
+END $$;
+
+-- 39. The decision functions: not executable by the API roles, executable by service_role.
+DO $$
+DECLARE v_api int; v_svc int;
+BEGIN
+  SELECT count(*) INTO v_api FROM public.expense_decision_security_audit
+   WHERE object_kind='function' AND role_name IN ('anon','authenticated');
+  SELECT count(*) INTO v_svc FROM public.expense_decision_security_audit
+   WHERE object_kind='function' AND role_name='service_role' AND object_name='decide_expense';
+  IF v_api <> 0 THEN RAISE EXCEPTION 'FAIL: % function grants reach the API roles', v_api; END IF;
+  IF v_svc = 0 THEN RAISE EXCEPTION 'FAIL: service_role does not hold EXECUTE on decide_expense'; END IF;
+  RAISE NOTICE 'PASS 39 no decision function is executable by the API roles';
+END $$;
+
+-- 40. RLS is a row gate, never a column gate: a permitted row still refuses the decision column.
+DO $$
+DECLARE v_policies int; v_ok boolean := false;
+BEGIN
+  SELECT count(*) INTO v_policies FROM public.expense_rls_audit;
+  IF v_policies = 0 THEN RAISE EXCEPTION 'FAIL: the RLS audit sees no policy'; END IF;
+
+  SET LOCAL ROLE authenticated;
+  BEGIN
+    UPDATE public.expenses SET description='من RLS' WHERE id='eeeeeeee-0000-0000-0000-000000000012';
+  EXCEPTION WHEN others THEN
+    RAISE EXCEPTION 'FAIL: RLS blocked a business column (%)', SQLERRM;
+  END;
+  BEGIN
+    UPDATE public.expenses SET status='rejected' WHERE id='eeeeeeee-0000-0000-0000-000000000012';
+  EXCEPTION WHEN insufficient_privilege THEN v_ok := true;
+  END;
+  RESET ROLE;
+  IF NOT v_ok THEN RAISE EXCEPTION 'FAIL: RLS let a decision column through'; END IF;
+  RAISE NOTICE 'PASS 40 the policy allows the row and the privilege still refuses the decision column';
+END $$;
+
+-- 41. No column is granted by inheritance: the writable set is exactly the business columns.
+DO $$
+DECLARE v_writable int; v_expected int;
+BEGIN
+  SELECT count(*) INTO v_writable FROM public.expense_decision_grant_audit WHERE api_can_update OR api_can_insert;
+  SELECT count(*) INTO v_expected FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='expenses'
+     AND column_name NOT IN ('status','approved_by','rejection_reason','decision_by',
+                             'decision_at','original_decision_by','decision_attempt_id');
+  IF v_writable <> v_expected THEN
+    RAISE EXCEPTION 'FAIL: % columns writable, % business columns — a new column was granted by inheritance', v_writable, v_expected;
+  END IF;
+  RAISE NOTICE 'PASS 41 the API role can write exactly the business columns (% of them)', v_expected;
+END $$;
+
+SELECT 'ALL TESTS PASSED' AS result;
 
 ROLLBACK;
+
+SELECT 'ALL TESTS PASSED' AS result;
