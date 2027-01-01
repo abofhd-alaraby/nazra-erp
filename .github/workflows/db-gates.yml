@@ -121,8 +121,7 @@ jobs:
   # مالوش دعوة يشيل قياس تسجيل — تحمير الفروع على حاجة مالهاش علاقة بيها بيموّت الإشارة.
   #
   #   * السكربت متاح (في الكوميت أو على الفرع الأساسي) — القياس لازم يشتغل. أي طريق
-  #     بيخلص من غيره (مفيش DB_URL، مفيش psql/pg_dump، فشل القاعدة المؤقتة، فشل النسخ)
-  #     ::error وفشل.
+  #     بيخلص من غيره (مفيش DB_URL، مفيش psql) ::error وفشل.
   #   * السكربت مش متاح في الاتنين — notice واضحة إن مفيش سكربت قياس على الفرع الأساسي
   #     فمفيش قياس اتعمل، والخطوات الباقية بتتخطى، والـjob أخضر. مفيش حاجة تتقاس، ومفيش
   #     فشل. القياس نفسه مسؤولية الفرع اللي بيضيفه (#91/#120).
@@ -180,44 +179,24 @@ jobs:
         if: steps.scope.outputs.available == 'true'
         name: Run the Phase 1a measurement
         run: |
-          set -o pipefail
           DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
           if [ -z "$DB_URL" ]; then
             echo "::error title=Phase 1a measurement::مقدرتش أقرأ DB_URL — القياس ماتعملش، والبوابة بتفشل."
             exit 1
           fi
-          for bin in psql pg_dump; do
-            if ! command -v "$bin" >/dev/null 2>&1; then
-              echo "::error title=Phase 1a measurement::$bin مش موجود على الـrunner — القياس ماتعملش، والبوابة بتفشل."
-              exit 1
-            fi
-          done
+          if ! command -v psql >/dev/null 2>&1; then
+            echo "::error title=Phase 1a measurement::psql مش موجود على الـrunner — القياس ماتعملش، والبوابة بتفشل."
+            exit 1
+          fi
 
-          TEMP_DB=phase1a_measure
-          # التنضيف دايمًا، نجح القياس أو فشل.
-          cleanup() { psql "$DB_URL" -c "drop database if exists $TEMP_DB" >/dev/null 2>&1 || true; }
-          trap cleanup EXIT
-
-          # السكربت بيرفض يشتغل على قاعدة اسمها postgres (اسم قاعدة المنشورة)،
-          # فبنقيس على نسخة، والقاعدة الأصلية بتفضل زي ما هي.
+          # القياس بيشتغل على قاعدة البناء نفسها. مفيش نسخ: `CREATE EXTENSION` مسموح
+          # في قاعدة postgres بس على Supabase، فأي قاعدة مؤقتة بتفشل مهما عملنا في
+          # الـdump. الأمان هنا إن السكربت كله معاملة واحدة بتنتهي بـROLLBACK، والقاعدة
+          # بتفضل زي ما هي حتى لو السكربت فشل في النص.
           #
-          # النسخة بـpg_dump/psql مش `create database ... template postgres`:
-          # التمبلت بيفشل لو أي جلسة تانية ماسكة القاعدة (PostgREST/GoTrue/Realtime
-          # بيفضلوا متصلين)، وده مقيس: «source database is being accessed by other
-          # users». وبنحافظ على المنح (بلا --no-privileges) لأن سكربت القياس بيقيس
-          # has_table_privilege/has_function_privilege.
-          BASE="${DB_URL%/*}"
-          if ! psql "$DB_URL" -v ON_ERROR_STOP=1 -c "create database $TEMP_DB"; then
-            echo "::error title=Phase 1a measurement::مقدرتش أعمل قاعدة مؤقتة ($TEMP_DB) — القياس ماتعملش، والبوابة بتفشل. السبب فوق في اللوج."
-            exit 1
-          fi
-          if ! pg_dump --no-owner "$DB_URL" | psql "$BASE/$TEMP_DB" -v ON_ERROR_STOP=1 >/tmp/phase1a-copy.log 2>&1; then
-            echo "::error title=Phase 1a measurement::نسخ القاعدة فشل — القياس ماتعملش، والبوابة بتفشل. آخر سطور اللوج:"
-            tail -5 /tmp/phase1a-copy.log || true
-            exit 1
-          fi
-
-          psql "$BASE/$TEMP_DB" -v ON_ERROR_STOP=1 -f supabase/tests/measure_phase1_signup_lockdown.sql
+          # `measure_allow_postgres=1` بيقول لحارس الاسم إن الـpostgres هنا هو بناء CI
+          # مؤقت مش المنشورة؛ من غير الـflag الحارس بيرفض زي ما هو.
+          psql "$DB_URL" -v measure_allow_postgres=1 -v ON_ERROR_STOP=1 -f supabase/tests/measure_phase1_signup_lockdown.sql
 
       - id: stop
         if: always() && steps.scope.outputs.available == 'true'
