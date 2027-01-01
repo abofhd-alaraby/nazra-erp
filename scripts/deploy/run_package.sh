@@ -115,6 +115,14 @@ POLICY="$POLICY expected_target=$(sha256sum "$HERE/expected_target" 2>/dev/null 
 . "$HERE/package_scope_guard.sh"
 package_scope_assert "$PKG"
 
+# إثبات الـcheckout: لو فيه رأس معلن في البيئة، بنتحقق منه قبل أي اتصال. لو مفيش،
+# بنقول صريح إن الرأس ما اتثبتش — مش بنعدّي بصمت.
+if [ -n "${NAZRA_EXPECTED_HEAD:-}" ]; then
+  bash "$HERE/checkout_proof.sh" "$NAZRA_EXPECTED_HEAD" "$HERE/../.." || exit 2
+else
+  echo "NOTE (checkout): مفيش NAZRA_EXPECTED_HEAD — الرأس اللي بيتنفذ منه مش متحقق منه." >&2
+fi
+
 if [ ! -f "$HERE/../conn.sh" ]; then
   echo "FAIL: conn.sh مش موجود — انسخه من conn.sh.example:"
   echo "      cp scripts/conn.sh.example scripts/conn.sh && chmod 600 scripts/conn.sh"
