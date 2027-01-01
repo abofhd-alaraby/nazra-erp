@@ -193,7 +193,8 @@
 - **الاستكمال:** الفحص + الترحيل (`post_document_atomic`) في **معاملة واحدة** (`repair_expense_posting`).
 - **الإنشاء:** إدخال جديد لازم يبقى `pending` بلا قرار — **إلا التحميل** (`app.import = 'true'`)، ووقتها الفاعل هو اللي بيتسجل و`original_decision_by` يفضل NULL.
 - **الحذف:** مصروف متخذ فيه قرار **مايتحذفش**؛ الـpending بيتحذف بفاعل مسموح.
-- **التعديل:** أي تعديل بيمر على الحارس، وأي محاولة لتغيير حقل قرار في تعديل مش قرار بترجع `DECISION_FIELDS_READ_ONLY`. حقول القرار (`status`/`approved_by`/`rejection_reason`/`decision_by`/`decision_at`/`original_decision_by`) **مش بتتغيّر** في تعديل مش قرار، وبتتاخد من الفاعل الموثّق مش من البيان.
+- **التعديل:** أي تعديل بيمر على الحارس، وأي محاولة لتغيير حقل قرار في تعديل مش قرار بترجع `DECISION_FIELDS_READ_ONLY`.
+- **مسار واحد للقرار:** تغيير الحالة من أي كتابة مباشرة بيترفض بـ`DECISION_PATH_REQUIRED`؛ القرار من `decide_expense()` بس (و`approve_expense_posted` بقت بتناديها). حقول القرار (`status`/`approved_by`/`rejection_reason`/`decision_by`/`decision_at`/`original_decision_by`) **مش بتتغيّر** في تعديل مش قرار، وبتتاخد من الفاعل الموثّق مش من البيان.
 
 **العمليات عند الموافقة**:
 - Update expense status → 'approved'

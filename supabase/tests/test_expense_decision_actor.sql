@@ -185,7 +185,7 @@ BEGIN
   RAISE NOTICE 'PASS 8 decide_expense is service_role only';
 END $$;
 
--- 9. approve_expense_posted carries the same rule: creator refused, admin allowed.
+-- 9. approve_expense_posted decides through decide_expense(), so the same rule applies.
 DO $$
 BEGIN
   SET LOCAL request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
@@ -193,24 +193,28 @@ BEGIN
     PERFORM public.approve_expense_posted('eeeeeeee-0000-0000-0000-000000000016');
     RAISE EXCEPTION 'FAIL: approve_expense_posted let the creator approve their own expense';
   EXCEPTION WHEN others THEN
-    IF SQLERRM NOT LIKE 'SELF_APPROVAL%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE 'SELF_DECISION%' AND SQLERRM NOT LIKE 'SELF_APPROVAL%' THEN RAISE; END IF;
   END;
+  PERFORM set_config('request.jwt.claim.sub', '', true);
   RAISE NOTICE 'PASS 9a approve_expense_posted refuses the creator through the shared rule';
 END $$;
 
 DO $$
+DECLARE v_status text;
 BEGIN
   SET LOCAL request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000003';
   BEGIN
-    PERFORM public.approve_expense_posted('eeeeeeee-0000-0000-0000-000000000016');
+    PERFORM public.approve_expense_posted('eeeeeeee-0000-0000-0000-000000000021');
   EXCEPTION WHEN others THEN
-    IF SQLERRM LIKE 'SELF_APPROVAL%' THEN
+    IF SQLERRM LIKE 'SELF_DECISION%' OR SQLERRM LIKE 'SELF_APPROVAL%' THEN
       RAISE EXCEPTION 'FAIL: the admin exception is missing from approve_expense_posted';
     END IF;
   END;
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  SELECT status INTO v_status FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000021';
+  IF v_status <> 'approved' THEN RAISE EXCEPTION 'FAIL: approve_expense_posted did not approve (%)', v_status; END IF;
   RAISE NOTICE 'PASS 9b approve_expense_posted lets the admin through the same rule';
 END $$;
-
 
 -- 10. An admin of ANOTHER company is not an admin here: the exception is bound to the
 --     expense's company, not to the word "admin".
@@ -238,28 +242,23 @@ BEGIN
   RAISE NOTICE 'PASS 10 admin of another company is refused, and nothing changed';
 END $$;
 
--- 11. A direct write on expenses from a client session meets the same guard.
+-- 11. A direct write cannot decide an expense at all: there is one decision path.
 DO $$
 DECLARE v_status text;
 BEGIN
-  -- the creator, in their own session, tries to approve their own expense directly
-  -- (EXP-S1, created by user 001 in test 3 and still pending). No recorded actor: this
-  -- block is a plain client session, so auth.uid() is what the guard must read.
-  PERFORM set_config('app.actor_id', '', true);
+  PERFORM set_config('app.actor_id','',true);
   SET LOCAL request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
   BEGIN
     UPDATE public.expenses SET status='approved', approved_by='aaaaaaaa-0000-0000-0000-000000000001'
      WHERE id='eeeeeeee-0000-0000-0000-000000000013';
-    RAISE EXCEPTION 'FAIL: the direct write skipped the rule';
+    RAISE EXCEPTION 'FAIL: a direct write decided an expense';
   EXCEPTION WHEN others THEN
-    IF SQLERRM NOT LIKE 'PERMISSION_DENIED%' AND SQLERRM NOT LIKE 'SELF_DECISION%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE 'DECISION_PATH_REQUIRED%' THEN RAISE; END IF;
   END;
   SELECT status INTO v_status FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000013';
   IF v_status <> 'pending' THEN RAISE EXCEPTION 'FAIL: direct write changed status to %', v_status; END IF;
-  -- leave the session as it was: the rest of the file runs without a JWT, the way the
-  -- service-role edge function runs.
   PERFORM set_config('request.jwt.claim.sub', '', true);
-  RAISE NOTICE 'PASS 11 a direct client UPDATE of the status meets the same guard';
+  RAISE NOTICE 'PASS 11 a direct write cannot decide an expense (DECISION_PATH_REQUIRED)';
 END $$;
 
 -- 12. The repair path has its own check: role, company, and the self-decision rule.
@@ -348,19 +347,22 @@ BEGIN
   SELECT status INTO v_status FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000016';
   IF v_status <> 'pending' THEN RAISE EXCEPTION 'FAIL: status changed to %', v_status; END IF;
 
+  -- The direct write cannot decide at all, so the cash rule is reachable only through the
+  -- decision path — and the refusal there is the one asserted above.
   PERFORM set_config('app.actor_id','aaaaaaaa-0000-0000-0000-000000000002',true);
   BEGIN
     UPDATE public.expenses SET status='approved', approved_by='aaaaaaaa-0000-0000-0000-000000000002'
      WHERE id='eeeeeeee-0000-0000-0000-000000000016';
     RAISE EXCEPTION 'FAIL: the direct write approved a cash expense with no register';
   EXCEPTION WHEN others THEN
-    IF SQLERRM NOT LIKE 'CASH_MOVEMENT_REQUIRED%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE 'DECISION_PATH_REQUIRED%' THEN RAISE; END IF;
   END;
   PERFORM set_config('app.actor_id','',true);
-  RAISE NOTICE 'PASS 15 a cash expense with no register cannot be approved, on either path';
+  RAISE NOTICE 'PASS 15 a cash expense with no register cannot be approved (decision path), and a direct write cannot decide';
 END $$;
 
--- 16. Who decided, and who decided first.
+-- 16. Who decided: the original decider is recorded, and a second decision cannot slip in
+--     through a direct write.
 DO $$
 DECLARE v_decision uuid; v_original uuid;
 BEGIN
@@ -372,19 +374,22 @@ BEGIN
   END IF;
 
   PERFORM set_config('app.actor_id','aaaaaaaa-0000-0000-0000-000000000003',true);
-  UPDATE public.expenses SET status='approved', approved_by='aaaaaaaa-0000-0000-0000-000000000003'
-   WHERE id='eeeeeeee-0000-0000-0000-000000000011';
+  BEGIN
+    UPDATE public.expenses SET status='approved', approved_by='aaaaaaaa-0000-0000-0000-000000000003'
+     WHERE id='eeeeeeee-0000-0000-0000-000000000011';
+    RAISE EXCEPTION 'FAIL: a direct write re-decided an expense';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'DECISION_PATH_REQUIRED%' THEN RAISE; END IF;
+  END;
   PERFORM set_config('app.actor_id','',true);
 
   SELECT decision_by, original_decision_by INTO v_decision, v_original
     FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000011';
-  IF v_decision IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000003'::uuid THEN
-    RAISE EXCEPTION 'FAIL: latest decider not updated (%)', v_decision;
+  IF v_decision IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid
+     OR v_original IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid THEN
+    RAISE EXCEPTION 'FAIL: a refused re-decision changed the recorded decider';
   END IF;
-  IF v_original IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid THEN
-    RAISE EXCEPTION 'FAIL: the original decider was overwritten (%)', v_original;
-  END IF;
-  RAISE NOTICE 'PASS 16 the original decider survives a later change of decision';
+  RAISE NOTICE 'PASS 16 the first decider is recorded, and a second decision cannot come in by a direct write';
 END $$;
 
 -- 17. The repair path checks and posts in one transaction.
@@ -433,29 +438,23 @@ BEGIN
   RAISE NOTICE 'PASS 18 creation cannot carry a decision';
 END $$;
 
--- 19. A business edit cannot carry the decision columns with it.
+-- 19. A business edit leaves the decision columns exactly as they were.
 INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,created_by) VALUES
  ('eeeeeeee-0000-0000-0000-000000000031','11111111-1111-1111-1111-111111111111','EXP-B1',120,'bank','aaaaaaaa-0000-0000-0000-000000000001')
   ON CONFLICT (id) DO NOTHING;
 DO $$
-DECLARE v_decision uuid; v_amount numeric;
+DECLARE v_decision uuid; v_amount numeric; v_status text;
 BEGIN
   PERFORM set_config('app.actor_id','aaaaaaaa-0000-0000-0000-000000000002',true);
-  UPDATE public.expenses
-     SET amount = 130,
-         decision_by = 'aaaaaaaa-0000-0000-0000-000000000003',
-         decision_at = now(),
-         original_decision_by = 'aaaaaaaa-0000-0000-0000-000000000003',
-         status = 'approved'
-   WHERE id = 'eeeeeeee-0000-0000-0000-000000000031';
+  UPDATE public.expenses SET amount = 130 WHERE id = 'eeeeeeee-0000-0000-0000-000000000031';
   PERFORM set_config('app.actor_id','',true);
-  SELECT decision_by, amount INTO v_decision, v_amount FROM public.expenses
+  SELECT decision_by, amount, status INTO v_decision, v_amount, v_status FROM public.expenses
    WHERE id='eeeeeeee-0000-0000-0000-000000000031';
-  IF v_decision IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid THEN
-    RAISE EXCEPTION 'FAIL: decision_by was taken from the statement (%)', v_decision;
-  END IF;
   IF v_amount <> 130 THEN RAISE EXCEPTION 'FAIL: the business edit did not apply'; END IF;
-  RAISE NOTICE 'PASS 19 the decision columns come from the actor, never from the statement';
+  IF v_decision IS NOT NULL OR v_status <> 'pending' THEN
+    RAISE EXCEPTION 'FAIL: a business edit touched the decision (decision_by=%, status=%)', v_decision, v_status;
+  END IF;
+  RAISE NOTICE 'PASS 19 a business edit leaves the decision columns alone';
 END $$;
 
 -- 20. The movement is matched on the attempt id, and the drawer agrees with it.
@@ -487,30 +486,32 @@ BEGIN
   RAISE NOTICE 'PASS 20 the movement carries the decision attempt id, and the drawer agrees with its movements';
 END $$;
 
--- 21. A legacy row keeps its unknown original decider instead of inventing one.
+-- 21. A legacy row keeps NULL as its original decider, and a direct write cannot re-decide it.
 ALTER TABLE public.expenses DISABLE TRIGGER trg_expense_decision_guard;
 INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,status,approved_by,created_by) VALUES
  ('eeeeeeee-0000-0000-0000-000000000032','11111111-1111-1111-1111-111111111111','EXP-L1',140,'bank','approved','aaaaaaaa-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001')
   ON CONFLICT (id) DO NOTHING;
 ALTER TABLE public.expenses ENABLE TRIGGER trg_expense_decision_guard;
 DO $$
-DECLARE v_original uuid; v_decision uuid;
+DECLARE v_original uuid; v_status text;
 BEGIN
   PERFORM set_config('app.actor_id','aaaaaaaa-0000-0000-0000-000000000003',true);
-  UPDATE public.expenses SET status='rejected', approved_by='aaaaaaaa-0000-0000-0000-000000000003', rejection_reason='قديم'
-   WHERE id='eeeeeeee-0000-0000-0000-000000000032';
+  BEGIN
+    UPDATE public.expenses SET status='rejected', approved_by='aaaaaaaa-0000-0000-0000-000000000003', rejection_reason='قديم'
+     WHERE id='eeeeeeee-0000-0000-0000-000000000032';
+    RAISE EXCEPTION 'FAIL: a legacy row was re-decided by a direct write';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'DECISION_PATH_REQUIRED%' THEN RAISE; END IF;
+  END;
   PERFORM set_config('app.actor_id','',true);
-  SELECT decision_by, original_decision_by INTO v_decision, v_original
+  SELECT original_decision_by, status INTO v_original, v_status
     FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000032';
-  IF v_decision IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000003'::uuid THEN
-    RAISE EXCEPTION 'FAIL: the new decider was not recorded (%)', v_decision;
-  END IF;
   IF v_original IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL: an original decider was invented for a legacy row (%)', v_original;
   END IF;
-  RAISE NOTICE 'PASS 21 a legacy row keeps NULL as its original decider, not a guess';
+  IF v_status <> 'approved' THEN RAISE EXCEPTION 'FAIL: the legacy row changed status to %', v_status; END IF;
+  RAISE NOTICE 'PASS 21 a legacy row keeps NULL as its original decider, and cannot be re-decided directly';
 END $$;
-
 
 -- 22. An actor with no role is refused on the decision path itself (not only on repair).
 DO $$
@@ -525,17 +526,19 @@ BEGIN
   RAISE NOTICE 'PASS 22 an actor with no role is refused by the decision path';
 END $$;
 
--- 23. The decision columns are read-only outside a decision, and it says so.
+-- 23. A business edit that tries to carry a decision column is refused, and says why.
 DO $$
+DECLARE v_amount numeric;
 BEGIN
   BEGIN
-    UPDATE public.expenses SET decision_by='aaaaaaaa-0000-0000-0000-000000000003',
-                               amount=150
+    UPDATE public.expenses SET decision_by='aaaaaaaa-0000-0000-0000-000000000003', amount=150
      WHERE id='eeeeeeee-0000-0000-0000-000000000031';
     RAISE EXCEPTION 'FAIL: a business edit changed a decision column silently';
   EXCEPTION WHEN others THEN
     IF SQLERRM NOT LIKE 'DECISION_FIELDS_READ_ONLY%' THEN RAISE; END IF;
   END;
+  SELECT amount INTO v_amount FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000031';
+  IF v_amount <> 130 THEN RAISE EXCEPTION 'FAIL: the refused statement still changed the amount (%)', v_amount; END IF;
   RAISE NOTICE 'PASS 23 a business edit cannot carry a decision column, and is refused loudly';
 END $$;
 
@@ -583,6 +586,45 @@ BEGIN
   -- a pending one can be deleted (EXP-S2, still pending after test 4)
   DELETE FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000014';
   RAISE NOTICE 'PASS 25 a decided expense cannot be deleted; a pending one can';
+END $$;
+
+-- 26. Both audit rows carry the attempt id of the decision that wrote them.
+DO $$
+DECLARE v_res jsonb; v_attempt uuid;
+BEGIN
+  INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,register_id,created_by) VALUES
+   ('eeeeeeee-0000-0000-0000-000000000041','11111111-1111-1111-1111-111111111111','EXP-AT',95,'cash','cccccccc-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000001')
+   ON CONFLICT (id) DO NOTHING;
+  v_res := public.decide_expense('eeeeeeee-0000-0000-0000-000000000041','approve',
+    'aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111');
+  v_attempt := (v_res->>'attempt_id')::uuid;
+  IF NOT EXISTS (SELECT 1 FROM public.activity_logs
+                  WHERE entity_id='eeeeeeee-0000-0000-0000-000000000041' AND correlation_id = v_attempt) THEN
+    RAISE EXCEPTION 'FAIL: the activity row carries no attempt id';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.audit_trail
+                  WHERE record_id='eeeeeeee-0000-0000-0000-000000000041' AND attempt_id = v_attempt) THEN
+    RAISE EXCEPTION 'FAIL: the audit_trail row carries no attempt id';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.cash_transactions
+                  WHERE reference_id='eeeeeeee-0000-0000-0000-000000000041' AND attempt_id = v_attempt) THEN
+    RAISE EXCEPTION 'FAIL: the movement carries no attempt id';
+  END IF;
+  RAISE NOTICE 'PASS 26 the attempt id links the decision, both audit rows and the movement';
+END $$;
+
+-- 27. The repair path's journal rows are attributed: the actor it records covers the rows
+--     written inside its own transaction, the journal included.
+DO $$
+DECLARE v_actor uuid := 'aaaaaaaa-0000-0000-0000-000000000003';
+BEGIN
+  PERFORM public.repair_expense_posting('eeeeeeee-0000-0000-0000-000000000015',
+    v_actor,'11111111-1111-1111-1111-111111111111');
+  IF NOT EXISTS (SELECT 1 FROM public.audit_trail
+                  WHERE table_name = 'journals' AND user_id = v_actor) THEN
+    RAISE EXCEPTION 'FAIL: the journal row written by the repair path carries no actor';
+  END IF;
+  RAISE NOTICE 'PASS 27 the journal written by the repair path is attributed to the acting user';
 END $$;
 
 SELECT 'ALL TESTS PASSED' AS result;
