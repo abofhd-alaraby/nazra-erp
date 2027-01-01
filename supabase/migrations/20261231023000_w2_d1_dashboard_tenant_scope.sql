@@ -104,6 +104,8 @@ DECLARE
   -- (مراجعة ١٠١، البند ٢) بنود الشهر اللي فواتيرها لسه مش معتمدة: وجودها بيفرّق
   -- «مفيش بنود» عن «فيه بنود بس مش داخلة الحساب لسه».
   v_month_items_unapproved int := 0;
+  -- (مراجعة الشريك، البند ٤) الفواتير **الملغية** حالة تالتة، مش «غير معتمدة».
+  v_month_items_cancelled int := 0;
   -- (مراجعة ١٠١، البند ٤) بنود موجودة وإيرادها صفر ⇒ النسبة مش محسوبة، مش ٠٪.
   v_zero_revenue boolean := false;
   v_thirty timestamptz := now() - interval '30 days';
@@ -223,13 +225,24 @@ BEGIN
   -- (مراجعة ١٠١، البند ٢) بنود الشهر اللي فاتورتها **لسه مش معتمدة** (مسودة/معلقة).
   -- من غير العدّاد ده، شهر فيه بنود معلقة بيقول «مفيش بنود» — وده كلام غلط: فيه بنود،
   -- بس مش داخلة الحساب. الحقل ده هو اللي بيخلي العرض يفرّق الحالتين.
+  -- (مراجعة الشريك، البند ٤) «غير معتمدة» = مسودة/معلقة. **الملغية مش غير معتمدة**:
+  -- فاتورة ملغية خرجت من الحساب بقرار، وحسابها ضمن «مش معتمد» بيوهم ببند معلق مش موجود.
   SELECT count(*) INTO v_month_items_unapproved
   FROM invoice_items ii
   JOIN invoices inv ON inv.id = ii.invoice_id
   WHERE ii.tenant_id = v_tenant
     AND inv.tenant_id = v_tenant
     AND inv.created_at >= v_month_start
+    AND inv.status <> 'cancelled'
     AND coalesce(public.is_approved_invoice(inv.status, inv.approval_status), false) = false;
+
+  SELECT count(*) INTO v_month_items_cancelled
+  FROM invoice_items ii
+  JOIN invoices inv ON inv.id = ii.invoice_id
+  WHERE ii.tenant_id = v_tenant
+    AND inv.tenant_id = v_tenant
+    AND inv.created_at >= v_month_start
+    AND inv.status = 'cancelled';
 
   -- (مراجعة ١٠١، البند ٤) التكلفة المجهولة بتتقاس **دايمًا**، قبل فرع الحجب.
   -- قبل كده كانت بتتصفّر جوه فرع الحجب (تصفير صريح للعدّاد)، فالعدّاد بيقول صفر
@@ -316,6 +329,13 @@ BEGIN
       'margin_rows', v_margin_rows,
       -- (مراجعة ١٠١، البند ٢) بنود الشهر اللي فواتيرها لسه مش معتمدة.
       'month_items_unapproved', v_month_items_unapproved,
+      'month_items_cancelled', v_month_items_cancelled,
+      -- (مراجعة الشريك، البند ٤) تغطية الاعتماد على محورها: عشان «الإيراد الصفري»
+      -- ما يغطّيش «الموافقة الجزئية» لما الحالتين يجتمعوا.
+      'approval_state', CASE
+        WHEN v_margin_rows = 0 AND v_month_items_unapproved > 0 THEN 'pending_only'
+        WHEN v_month_items_unapproved > 0 THEN 'partial'
+        ELSE 'all_approved' END,
       'margin_basis', 'line_items',
       -- (مراجعة ١٠١، البند ٢) حالة واحدة صريحة بدل ما العرض يستنتج السبب من عدّادات.
       -- كل سبب ليه حالة: حجب · بنود مش معتمدة · مفيش بنود · إيراد صفري · تقديري · كامل.
@@ -441,6 +461,8 @@ begin
   -- (مراجعة ١٠١، البند ٢) الحالة الصريحة وعدّاد البنود غير المعتمدة في الرد.
   if _d !~ '''margin_state''' then raise exception 'W2-D1: حالة الهامش الصريحة مش في الرد'; end if;
   if _d !~ '''month_items_unapproved''' then raise exception 'W2-D1: عدّاد البنود غير المعتمدة مش في الرد'; end if;
+  if _d !~ '''month_items_cancelled''' then raise exception 'W2-D1: البنود الملغية مش مفصولة عن غير المعتمدة'; end if;
+  if _d !~ '''approval_state''' then raise exception 'W2-D1: تغطية الاعتماد مش معلنة على محورها'; end if;
   -- (مراجعة ١٠١، البند ٤) العدّاد ما بيتصفّرش في فرع الحجب: ممنوع أي تصفير صريح ليه.
   if _d ~ 'v_unknown_cost\s*:=\s*0' then
     raise exception 'W2-D1: عدّاد التكلفة المجهولة بيتصفّر في فرع الحجب';

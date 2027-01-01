@@ -6,6 +6,7 @@
   "gross_margin_pct": null,
   "gross_margin_value": null,
   "integrity": {
+    "approval_state": "partial",
     "basis_rows": 0,
     "code": "DASHBOARD_DATA_INCOMPLETE",
     "estimated_fields": [
@@ -14,6 +15,7 @@
     "margin_basis": "line_items",
     "margin_rows": 2,
     "margin_state": "suspect_rows",
+    "month_items_cancelled": 0,
     "month_items_unapproved": 1,
     "partial_fields": [
       "gross_margin_value",

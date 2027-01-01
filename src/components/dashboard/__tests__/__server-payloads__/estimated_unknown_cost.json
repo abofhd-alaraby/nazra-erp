@@ -6,6 +6,7 @@
   "gross_margin_pct": 100,
   "gross_margin_value": 10,
   "integrity": {
+    "approval_state": "all_approved",
     "basis_rows": 0,
     "code": null,
     "estimated_fields": [
@@ -14,6 +15,7 @@
     "margin_basis": "line_items",
     "margin_rows": 1,
     "margin_state": "estimated",
+    "month_items_cancelled": 0,
     "month_items_unapproved": 0,
     "partial_fields": [],
     "suspect_rows": 0,

@@ -39,12 +39,15 @@ begin
   -- (مراجعة الشريك، بند إضافي) «مفيش ملف شخصي» مش «حساب موقوف»: `is_active_member`
   -- بترجّع false في الحالتين، وكانت الدالة بتقول inactive ⇒ المستخدم النشط اللي ملفه
   -- ناقص بيقرا «الحساب موقوف» وهو مش موقوف. بنفرّق الحالتين صريح.
+  -- (مراجعة الشريك، البند ٢) **صف غايب ≠ صف موجود وقيمته NULL**. الاعتماد على
+  -- «القيمة null» لوحده كان بيخلط الحالتين: ملف موجود و`is_active` بتاعته NULL كان
+  -- بيتقري «مفيش ملف». بنستخدم FOUND للغياب، والقيمة للحالة.
   select p.is_active into _profile_active from public.profiles p where p.id = _uid;
-  if _profile_active is null then
+  if not found then
     return jsonb_build_object('status', 'no_profile');
   end if;
-  if _profile_active is not true then
-    return jsonb_build_object('status', 'inactive');
+  if _profile_active is distinct from true then
+    return jsonb_build_object('status', 'inactive', 'profile_active_null', _profile_active is null);
   end if;
 
   -- (مراجعة الشريك، البند ٧) **تفشل مقفولة** لو فيه أكتر من عضوية: سيناريو الدالة

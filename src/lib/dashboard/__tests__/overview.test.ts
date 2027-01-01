@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DASHBOARD_ERROR_MESSAGES,
   describeDashboardError,
+  describeRepairFailure,
   describeTenantRepair,
   mapOverviewToFinancialKPIs,
 } from "../overview";
@@ -35,6 +36,23 @@ describe("أخطاء اللوحة بتوصل بمعناها", () => {
     expect(describeDashboardError({ message: "network down" }).message).toBe(
       "network down",
     );
+  });
+});
+
+describe("فشل نداء الإصلاح مش «مفيش شركة»", () => {
+  // (مراجعة الشريك، البند ٣) فشل الدالة نفسها ليه مسارين مختلفين.
+  it("الدالة مش موجودة (ترتيب طرح) ⇒ رسالة «مفيش شركة»", () => {
+    const err = describeRepairFailure({
+      code: "PGRST202",
+      message: "Could not find the function public.ensure_default_tenant",
+    });
+    expect(err.message).toBe(DASHBOARD_ERROR_MESSAGES.noTenant);
+  });
+
+  it("فشل شبكة/صلاحية ⇒ رسالة عطل، مش «مفيش شركة»", () => {
+    const err = describeRepairFailure({ message: "Failed to fetch" });
+    expect(err.message).toBe(DASHBOARD_ERROR_MESSAGES.repairUnavailable);
+    expect(err.message).not.toBe(DASHBOARD_ERROR_MESSAGES.noTenant);
   });
 });
 

@@ -109,6 +109,12 @@ export const DASHBOARD_ERROR_MESSAGES = {
     "حسابك متسجل على أكتر من شركة، والتطبيق مش هيختار شركة بدالك. اطلب من مدير النظام يحدد شركتك.",
   /** (مراجعة الشريك) ملف شخصي ناقص مش «حساب موقوف». */
   noProfile: "ملفك الشخصي مش موجود. راجع مدير النظام — حسابك نفسه مش موقوف.",
+  /**
+   * (مراجعة الشريك، البند ٣) فشل نداء الإصلاح مش «مفيش شركة»: ده فشل شبكة أو صلاحية
+   * أو خطأ مؤقت، وليه رسالته. «مفيش شركة» حالة عمل، مش عطل.
+   */
+  repairUnavailable:
+    "مقدرناش نتأكد من شركتك دلوقتي (مشكلة اتصال أو صلاحية). جرّب تحديث الصفحة، ولو استمرت راجع مدير النظام.",
   unauthenticated: "مش مسجل دخول. سجّل الدخول تاني.",
   generic: "اللوحة مش قادرة تحمّل بياناتها دلوقتي. جرّب تحديث الصفحة.",
 } as const;
@@ -142,6 +148,25 @@ export function describeDashboardError(error: unknown): Error {
   }
   const fallback = raw.trim() || DASHBOARD_ERROR_MESSAGES.generic;
   return new Error(fallback, { cause: error });
+}
+
+/**
+ * (مراجعة الشريك، البند ٣) فشل نداء `ensure_default_tenant` نفسه — مش نتيجته.
+ *   • الدالة مش موجودة (الترحيل لسه ما اتطبقش) ⇒ رسالة «مفيش شركة» المفهومة.
+ *   • أي فشل تاني (شبكة/صلاحية/خدمة) ⇒ رسالة عطل، **مش** «مفيش شركة».
+ */
+export function describeRepairFailure(error: unknown): Error {
+  const raw = rawMessage(error);
+  const missingFunction =
+    /PGRST202|Could not find the function|function .* does not exist|404/i.test(
+      raw,
+    );
+  if (missingFunction) {
+    return new Error(DASHBOARD_ERROR_MESSAGES.noTenant, { cause: error });
+  }
+  return new Error(DASHBOARD_ERROR_MESSAGES.repairUnavailable, {
+    cause: error,
+  });
 }
 
 /**

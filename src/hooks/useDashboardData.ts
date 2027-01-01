@@ -10,6 +10,7 @@ import { DSO_PERIOD_DAYS } from "@/lib/dashboard/dso";
 import {
   DASHBOARD_ERROR_MESSAGES,
   describeDashboardError,
+  describeRepairFailure,
   describeTenantRepair,
   mapOverviewToFinancialKPIs,
   type DashboardOverviewPayload,
@@ -72,6 +73,10 @@ export interface DashboardIntegrity {
    * Without it, a month full of draft invoices looks exactly like an empty month.
    */
   month_items_unapproved?: number;
+  /** (مراجعة الشريك، البند ٤) فواتير ملغية: حالة تالتة، مش «غير معتمدة». */
+  month_items_cancelled?: number;
+  /** (مراجعة الشريك، البند ٤) تغطية الاعتماد على محور مستقل: pending_only · partial · all_approved */
+  approval_state?: string | null;
   /**
    * (مراجعة ١٠١، البند ٢) the server's single explicit margin state:
    * `suspect_rows` · `pending_approval` · `no_rows` · `zero_revenue` · `estimated` ·
@@ -128,7 +133,27 @@ export function useDashboardData() {
       const { data, error } = await supabase.rpc("get_dashboard_overview");
       // (مراجعة ١٠١، البند ٤) الأخطاء بتوصل للمستخدم بمعناها: `ACCOUNT_INACTIVE`
       // كان بيطلع كنص تقني خام. التحويل في `describeDashboardError` ومقيس في اختباره.
-      if (error) throw describeDashboardError(error);
+      if (error) {
+        // (مراجعة الشريك، البند ١) «الحساب غير نشط» بتيجي من `get_current_tenant()`
+        // **قبل** أي وصول لدالة الإصلاح، فحالة «مفيش ملف شخصي» ما كانتش قابلة للوصول
+        // من مسار اللوحة. بننده دالة الإصلاح هنا **للتشخيص بس** (هي مابتكتبش حاجة في
+        // الحالة دي) عشان نفرّق «موقوف» عن «ملف ناقص» قبل ما نعرض رسالة.
+        if (
+          /ACCOUNT_INACTIVE/i.test(
+            String((error as { message?: string })?.message ?? ""),
+          )
+        ) {
+          const probe = await supabase.rpc("ensure_default_tenant");
+          const status = (probe.data as { status?: string } | null)?.status;
+          if (status === "no_profile") {
+            throw new Error(DASHBOARD_ERROR_MESSAGES.noProfile, {
+              cause: error,
+            });
+          }
+          throw describeDashboardError(error);
+        }
+        throw describeDashboardError(error);
+      }
       let overview = data as DashboardOverviewPayload | null;
       // The server answers `no_tenant` when the caller's membership is not marked
       // as default. That is a state the person can act on, not a broken dashboard:
@@ -140,7 +165,9 @@ export function useDashboardData() {
         // (مراجعة الشريك، بند الترتيب) لو الترحيل لسه ما اتطبقش، الدالة مش موجودة.
         // ده ترتيب طرح مش خطأ المستخدم: بنقع على رسالة «مفيش شركة» المفهومة، ومبنرميش
         // خطأ الدالة الخام على الشاشة.
-        if (repair.error) throw new Error(DASHBOARD_ERROR_MESSAGES.noTenant);
+        // (مراجعة الشريك، البند ٣) الفشل هنا مش بالضرورة «مفيش شركة»: بنفرّق
+        // «الدالة مش موجودة» (ترتيب طرح) عن فشل شبكة/صلاحية، ولكل واحد رسالته.
+        if (repair.error) throw describeRepairFailure(repair.error);
         const outcome = describeTenantRepair(
           (repair.data as { status?: string } | null)?.status,
         );

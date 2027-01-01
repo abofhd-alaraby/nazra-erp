@@ -6,12 +6,14 @@
   "gross_margin_pct": null,
   "gross_margin_value": null,
   "integrity": {
+    "approval_state": "all_approved",
     "basis_rows": 0,
     "code": "DASHBOARD_MARGIN_NO_ROWS",
     "estimated_fields": [],
     "margin_basis": "line_items",
     "margin_rows": 0,
     "margin_state": "no_rows",
+    "month_items_cancelled": 0,
     "month_items_unapproved": 0,
     "partial_fields": [
       "gross_margin_value",

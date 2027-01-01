@@ -339,6 +339,8 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
   const marginRows = data.integrity?.margin_rows;
   const invalidRows = data.integrity?.suspect_rows ?? 0;
   const unapprovedRows = data.integrity?.month_items_unapproved ?? 0;
+  const cancelledRows = data.integrity?.month_items_cancelled ?? 0;
+  const approvalState = data.integrity?.approval_state ?? null;
   // (مراجعة ١٠١، البنود ١ و٢) الحالة **من الخادم بس**. مفيش استنتاج من العدّادات:
   //   • `integrity` موجودة وحالتها غايبة أو مش في القايمة ⇒ «سبب غير متاح».
   //     (قبل كده كانت بتستنتج «صفوف مشتبهة» — سبب محدّد مُختلق مع عدّاد صفر.)
@@ -380,10 +382,25 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
     if (marginState === "partial_approval" && unapprovedRows > 0) {
       return `${unapprovedRows} بند فواتيره مش معتمدة — مش داخل الحساب`;
     }
+    // (مراجعة الشريك، البند ٤) تغطية الاعتماد محور مستقل: لو الحالة الأساسية حاجة
+    // تانية (إيراد صفري مثلًا)، بنضيف سطر الاعتماد بدل ما يتغطى.
+    if (
+      approvalState === "partial" &&
+      unapprovedRows > 0 &&
+      marginState !== "partial_approval" &&
+      marginState !== "pending_approval"
+    ) {
+      return `${marginView.note ?? ""} وفيه ${unapprovedRows} بند مش معتمد`;
+    }
     return marginView.note;
   })();
   // (مراجعة 101) النسبة محسوبة على إيراد البنود، ورقم الإيراد المعروض على الشاشة
   // إجمالي فواتير. الفرق بيتقال مكتوب بدل ما الرقمين يبانوا من غير تفسير.
+  // (مراجعة الشريك، البند ٤) الملغية معلنة كحالة مستقلة، مش مدموجة في «غير معتمدة».
+  const cancelledNote =
+    cancelledRows > 0
+      ? `${cancelledRows} بند على فواتير ملغية — مستبعد من الحساب، ومش بند معلّق.`
+      : null;
   const marginBasisNote =
     data.integrity?.margin_basis === "line_items"
       ? `نسبة الهامش على إيراد البنود (سعر البند × الكمية)، مش على إجمالي الفواتير${
@@ -582,6 +599,14 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
           <KpiCardView key={c.label} card={c} />
         ))}
       </div>
+      {cancelledNote && (
+        <p
+          data-cancelled-rows={cancelledRows}
+          className="mt-1 text-2xs text-muted-foreground"
+        >
+          {cancelledNote}
+        </p>
+      )}
       {marginBasisNote && (
         <p
           data-margin-basis={data.integrity?.margin_basis ?? undefined}

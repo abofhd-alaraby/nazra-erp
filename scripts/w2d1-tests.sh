@@ -298,6 +298,24 @@ OUT_MIXED=$(probe "$CLEAN")
 expect_eq "T26 شهر مختلط ⇒ partial_approval" '"margin_state": "partial_approval"' "$(printf '%s' "$OUT_MIXED" | grep -o '\"margin_state\": \"[a-z_]*\"')"
 expect_eq "T26b الكود بيعلن البنود اللي مش داخلة الحساب" '"code": "DASHBOARD_MARGIN_PARTIAL_APPROVAL"' "$(printf '%s' "$OUT_MIXED" | grep -o '\"code\": \"[A-Z_]*\"')"
 
+# T29 (مراجعة الشريك، البند ٤) الفاتورة الملغية **مش غير معتمدة**: بندها بيتعدّ في
+# محوره (cancelled) ومابيزودش عدّاد «غير معتمدة» — اللي فيه فاتورة التجهيز المعلقة بس.
+CANCELLED_SQL="$(mk_invoice '33333333-0000-0000-0000-0000000000b1' 'W2-D1-CAN' '99999999-0000-0000-0000-000000000003' 10 'now()' 0)
+update public.invoices set status='cancelled', approval_status='cancelled' where id='33333333-0000-0000-0000-0000000000b1';"
+OUT_CANC=$(probe "$CANCELLED_SQL")
+expect_eq "T29 الملغية مش محسوبة «غير معتمدة»" '"month_items_unapproved": 1' "$(printf '%s' "$OUT_CANC" | grep -o '\"month_items_unapproved\": [0-9]*')"
+expect_eq "T29b الملغية ليها محورها" '"month_items_cancelled": 1' "$(printf '%s' "$OUT_CANC" | grep -o '\"month_items_cancelled\": [0-9]*')"
+
+# T30 (مراجعة الشريك، البند ٤) الحالتين مع بعض: إيراد صفري **و** موافقة جزئية.
+# الحالة الأساسية بتفضل zero_revenue، وتغطية الاعتماد بتتقال على محورها (partial).
+ZERO_MIX="delete from public.invoice_items where tenant_id = '$TA';
+delete from public.invoices where tenant_id = '$TA';
+$(mk_invoice '33333333-0000-0000-0000-0000000000b2' 'W2-D1-ZM' '99999999-0000-0000-0000-000000000001' 0 'now()')
+$(mk_invoice '33333333-0000-0000-0000-0000000000b3' 'W2-D1-ZP' '99999999-0000-0000-0000-000000000003' 10 'now()' 0)"
+OUT_ZM=$(probe "$ZERO_MIX")
+expect_eq "T30 إيراد صفري + جزئي ⇒ الحالة الأساسية zero_revenue" '"margin_state": "zero_revenue"' "$(printf '%s' "$OUT_ZM" | grep -o '\"margin_state\": \"[a-z_]*\"')"
+expect_eq "T30b تغطية الاعتماد بتتقال على محورها" '"approval_state": "partial"' "$(printf '%s' "$OUT_ZM" | grep -o '\"approval_state\": \"[a-z_]*\"')"
+
 # T27 (مراجعة الشريك، البند ٧) التعدد **يفشل مقفولًا**: بنشيل الفهرس الفريد جوه المعاملة
 # (وبيرجع بالـrollback)، فنقدر نكوّن الحالة اللي ممكن تحصل باسترجاع نسخة قديمة.
 TWO_OUT=$(printf "begin;
