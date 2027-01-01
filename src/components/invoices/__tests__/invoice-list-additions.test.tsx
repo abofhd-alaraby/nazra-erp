@@ -8,13 +8,13 @@ describe("InvoiceDeleteUndoBar", () => {
   it("names the invoice and counts the seconds left", () => {
     render(
       <InvoiceDeleteUndoBar
-        label="INV-2026-00007"
+        label="INV-0000-00000"
         secondsLeft={4}
         windowSeconds={5}
         onUndo={() => {}}
       />,
     );
-    expect(screen.getByRole("status")).toHaveTextContent("INV-2026-00007");
+    expect(screen.getByRole("status")).toHaveTextContent("INV-0000-00000");
     expect(screen.getByRole("status")).toHaveTextContent("4");
   });
 

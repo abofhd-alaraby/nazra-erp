@@ -1,0 +1,13 @@
+# <count>	<path>	<rule> — counts only, never values. docs/REDACTION.md is the rule.
+3	supabase/migrations/20260331182507_ed3ab2a7-6f1b-45c7-89e3-45c87f89f5e4.sql	uuid-not-fake
+1	supabase/migrations/20260424184236_23c3b17a-382a-4cb9-a9db-b16e70bd6e81.sql	uuid-not-fake
+1	supabase/migrations/20260424185140_5689e2ed-df7b-4bdd-adb8-8528d02876af.sql	uuid-not-fake
+1	supabase/migrations/20260424185500_dc890546-8a62-497d-ac1c-3ab7c8c3cba2.sql	uuid-not-fake
+1	supabase/migrations/20260424190033_e0f05a5b-5b96-46dc-b8e8-1255d8300612.sql	uuid-not-fake
+1	supabase/migrations/20260424193242_e2468e37-8be1-4a8e-9197-cbe2d524a4c7.sql	uuid-not-fake
+1	supabase/migrations/20260424193338_677ed91a-7487-4bbe-9eea-600f5c525284.sql	uuid-not-fake
+1	supabase/migrations/20261204078000_seed_role_sections_test_tenant.sql	uuid-not-fake
+1	supabase/migrations/20261228210000_h01_single_company_provisioning.sql	uuid-not-fake
+1	supabase/repairs/fix_seed.sql	uuid-not-fake
+7	supabase/repairs/test_tenant_isolation.sql	uuid-not-fake
+2	supabase/tests/test_new_user_role.sql	uuid-not-fake
