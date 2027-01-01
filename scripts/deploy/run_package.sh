@@ -38,13 +38,29 @@
 #  10  the log row's destination does not match the approved one: refused inside the
 #      executing transaction, before commit, and the whole transaction rolled back
 #  11  backup gate (D-422) refused: no run without a recent successful backup
+#  12  signature gate refused: a required function pattern matched nothing, or the
+#      signature came back malformed — the package was rolled back
+#  13  log integrity refused inside the transaction: more than one log row in this
+#      transaction (a row without an execution), or our row is not the one we wrote
 set -uo pipefail
 FILE="${1:?usage: run_package.sh <file.sql> <expected_sha256> [fn_regex]}"
 EXPECT="${2:?expected sha256 is required - no hash, no execution}"
 PAT="${3:-^(__none__)$}"
 
 [ -f "$FILE" ] || { echo "FAIL: $FILE not found"; exit 2; }
-ACTUAL=$(sha256sum "$FILE" | cut -d' ' -f1)
+
+# المحتوى المفحوص هو المحتوى اللي بيتنفذ — بالحرف.
+# نسخة خاصة واحدة بتتاخد مرة واحدة (0700، والملف 0400)، البصمة بتتحسب على النسخة دي،
+# واللفافة بتتبني من النسخة دي هي — مفيش قراءة تانية للملف الأصلي بعد النسخ. يعني مفيش
+# نافذة يتبدّل فيها الملف بين «اتفحص» و«اتنفذ»، والفحص (تحكم المعاملة، النطاق، الاسم)
+# بيقع على نفس البايتات اللي هتتنفذ. وقبل التشغيل البصمة بتتعاد على النسخة: أي تغيير
+# بعد الفحص = رفض، مش تنفيذ.
+WORK=$(mktemp -d); chmod 700 "$WORK"
+trap 'rm -rf "$WORK"' EXIT
+PKG="$WORK/package.sql"
+cp -- "$FILE" "$PKG" || { echo "FAIL: مش قادر أعمل نسخة خاصة من الحزمة — مفيش تنفيذ."; exit 2; }
+chmod 400 "$PKG"
+ACTUAL=$(sha256sum "$PKG" | cut -d' ' -f1)
 if [ "$ACTUAL" != "$EXPECT" ]; then
   echo "FAIL: sha256 mismatch — not connecting."
   echo "  expected: $EXPECT"
@@ -54,9 +70,9 @@ fi
 
 # A package must be plain SQL: the runner owns the transaction. -i: case-insensitive.
 # END هو مرادف COMMIT في SQL: لو عدّى، الحزمة بتقفل معاملة الرانر قبل سطر السجل.
-if grep -Eqi '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback|end)[[:space:]]*;' "$FILE"; then
+if grep -Eqi '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback|end)[[:space:]]*;' "$PKG"; then
   echo "FAIL: package contains transaction control (begin/commit/rollback). Remove it — the runner owns the transaction."
-  grep -Eni '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback|end)[[:space:]]*;' "$FILE" | head -5
+  grep -Eni '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback|end)[[:space:]]*;' "$PKG" | head -5
   exit 2
 fi
 
@@ -135,7 +151,7 @@ WRAP=$(mktemp)
   printf "  if exists (select 1 from public.migration_log where filename = '%s' and file_sha256 = '%s') then\n" "$NAME" "$ACTUAL"
   printf "    raise exception 'ALREADY_APPLIED: الحزمة %%s ببصمة %%s ليها صف في migration_log — مفيش إعادة تنفيذ.', '%s', '%s';\n" "$NAME" "$ACTUAL"
   printf '  end if;\nend $dup$;\n'
-  cat "$FILE"
+  cat "$PKG"
   # التوقيع الكامل: اسم الدالة + توقيع الوسائط. الاسم لوحده بيخلط دالتين بنفس
   # الاسم وتوقيعين مختلفين (ترتيب غير حتمي وتجميع غلط) — والتوقيع هو اللي بيفرّقهم.
   # البصمة شرط قبل السطر، مش زينة بعده: نمط مطلوب ومفيش دالة طابقت = رجوع كامل.
@@ -149,18 +165,21 @@ WRAP=$(mktemp)
   # السطر جوه نفس المعاملة: تنفيذ بلا تدقيق مستحيل.
   cat <<SQL
 insert into public.migration_log (filename, file_sha256, file_lines, touched_objects, attempt_id, note)
-values ('$NAME', '$ACTUAL', $(wc -l < "$FILE"), '{}', '$ATTEMPT',
+values ('$NAME', '$ACTUAL', $(wc -l < "$PKG"), '{}', '$ATTEMPT',
   'run_package.sh v5: attempt=$ATTEMPT expected_target=$TG_EXPECTED expected=$EXPECT computed=$ACTUAL before_catalog=$BEFORE signature=[' ||
   coalesce((select string_agg('SIG_'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')='||md5(p.prosrc), ' ' order by p.proname, pg_get_function_identity_arguments(p.oid))
               from pg_proc p join pg_namespace n on n.oid=p.pronamespace
              where n.nspname='public' and p.proname ~ '$PAT'), '') || ']');
 SQL
-  # الشرط الأول: المقارنة في أول المعاملة بتمنع التنفيذ على وجهة غلط، لكن سطر السجل
-  # نفسه بيتولد في الآخر — فمقارنته بعد التثبيت بتكتشف ومش بتمنع. السطر بيتقارن هنا،
-  # جوه نفس المعاملة وقبل التثبيت: اختلاف = استثناء = رجوع كامل، ومفيش تثبيت.
-  printf '\ndo $dest_check$ declare _ref text; begin\n'
-  printf "  select target_ref into _ref from public.migration_log where attempt_id = '%s';\n" "$ATTEMPT"
-  printf '  if not found then raise exception %s; end if;\n' "'TARGET_LOG_MISSING: سطر السجل مش موجود جوه المعاملة — مفيش تثبيت بلا سطر.'"
+  # الشرط الأول + سلامة السجل، الاتنين جوه المعاملة وقبل التثبيت:
+  #   - السطر اللي كتبناه لازم يكون هو سطرنا (attempt + بصمة الملف).
+  #   - ومفيش سطر تاني اتكتب في المعاملة دي: «سطر بلا تنفيذ» كان ممكن لأن الجدول
+  #     قابل للكتابة من نفس الاتصال — الفحص ده بيرفضه قبل التثبيت، مش بعده.
+  printf '\ndo $dest_check$ declare _ref text; _n int; begin\n'
+  printf "  select count(*) into _n from public.migration_log where applied_at = current_setting('nazra.tx_started_at')::timestamptz;\n"
+  printf "  if _n <> 1 then raise exception 'TARGET_LOG_INTEGRITY: عدد سطور السجل المكتوبة في المعاملة دي %% بدل 1 — سطر بلا تنفيذ، أو تنفيذ بسطرين.', _n; end if;\n"
+  printf "  select target_ref into _ref from public.migration_log where attempt_id = '%s' and file_sha256 = '%s';\n" "$ATTEMPT" "$ACTUAL"
+  printf '  if not found then raise exception %s; end if;\n' "'TARGET_LOG_INTEGRITY: سطر السجل اللي كتبناه مش موجود بالـattempt والبصمة — مفيش تثبيت.'"
   printf "  if _ref is distinct from '%s' then\n" "${TG_EXPECTED#ref:}"
   printf "    raise exception 'TARGET_LOG_MISMATCH: الوجهة المعتمدة %% واللي في سطر السجل %% — رجوع كامل قبل التثبيت.', '%s', _ref;\n" "${TG_EXPECTED#ref:}"
   printf '  end if;\nend $dest_check$;\n'
@@ -175,6 +194,16 @@ SQL
     printf 'do $$ begin raise exception %s; end $$;\n' "'DRYRUN_ROLLBACK:$ATTEMPT'"
   fi
 } > "$WRAP"
+
+# الختم قبل التشغيل: النسخة اللي اللفافة اتبنت منها لازم تكون لسه بنفس البصمة.
+SEALED=$(sha256sum "$PKG" | cut -d' ' -f1)
+if [ "$SEALED" != "$EXPECT" ]; then
+  echo "REFUSED (content): المحتوى اللي هيتنفذ مش المحتوى اللي اتفحص — البصمة اتغيّرت بعد الفحص."
+  echo "  expected: $EXPECT"
+  echo "  sealed  : $SEALED"
+  rm -f "$WRAP"
+  exit 2
+fi
 
 OUT=$($PSQL -X -At --single-transaction -v ON_ERROR_STOP=1 -f "$WRAP" 2>&1); RC=$?
 rm -f "$WRAP"
@@ -204,6 +233,17 @@ if [ "${APPLY:-0}" != "1" ]; then
     exit 9
   fi
   # الوجهة المرفوضة حالة ليها كودها، مش «الحزمة كانت هتفشل» (3).
+  if printf '%s' "$OUT" | grep -q 'TARGET_LOG_INTEGRITY'; then
+    echo "DRY RUN: REFUSED (log integrity) — سطر السجل مش سطرنا أو فيه سطر زيادة، واللفافة اترجعت."
+    echo "  attempt         : $ATTEMPT"
+    echo "$OUT" | grep 'TARGET_LOG_INTEGRITY' | head -3
+    exit 13
+  fi
+  if printf '%s' "$OUT" | grep -qE 'SIGNATURE_(UNMEASURED|INVALID)'; then
+    echo "DRY RUN: REFUSED (signature) — البصمة مش مقاسة أو مش صالحة، واللفافة اترجعت."
+    echo "$OUT" | grep -E 'SIGNATURE_(UNMEASURED|INVALID)' | head -3
+    exit 12
+  fi
   if printf '%s' "$OUT" | grep -q 'TARGET_LOG_MISMATCH'; then
     echo "DRY RUN: REFUSED (destination) — سطر السجل مش مطابق للوجهة المعتمدة، واللفافة اترجعت."
     echo "  attempt         : $ATTEMPT"
@@ -253,6 +293,33 @@ if [ $RC -ne 0 ]; then
     echo "  مفيش إعادة تنفيذ: إعادة تطبيق DDL متطبق مش no-op، والسطر لازم يقابل تنفيذ واحد."
     echo "  لو الحزمة اتغيّرت، بصمتها بتتغيّر وبتبقى حزمة تانية (سطر تاني)."
     exit 5
+  fi
+  # كل حالة ليها رقمها في المسار الحقيقي كمان، مش في التجريبي بس: القارئ مايفتكرش
+  # إن المشكلة في الحزمة وهي في الوجهة أو في البصمة.
+  if printf '%s' "$OUT" | grep -q 'TARGET_LOG_INTEGRITY'; then
+    echo "RESULT: REFUSED (log integrity) — سطر السجل مش سطرنا أو فيه سطر زيادة؛ المعاملة اترجعت قبل التثبيت."
+    echo "  attempt         : $ATTEMPT"
+    echo "  target          : $TG_EXPECTED"
+    echo "$OUT" | grep 'TARGET_LOG_INTEGRITY' | head -3
+    exit 13
+  fi
+  if printf '%s' "$OUT" | grep -qE 'SIGNATURE_(UNMEASURED|INVALID)'; then
+    echo "RESULT: REFUSED (signature) — البصمة مش مقاسة أو مش صالحة؛ الحزمة اترجعت بالكامل."
+    echo "  attempt         : $ATTEMPT"
+    echo "$OUT" | grep -E 'SIGNATURE_(UNMEASURED|INVALID)' | head -3
+    exit 12
+  fi
+  if printf '%s' "$OUT" | grep -q 'TARGET_UNVERIFIABLE'; then
+    echo "RESULT: REFUSED (identity unverifiable) — الهوية مش قابلة للتحقق؛ مفيش تنفيذ."
+    echo "$OUT" | grep 'TARGET_UNVERIFIABLE' | head -3
+    exit 6
+  fi
+  if printf '%s' "$OUT" | grep -qE 'TARGET_(MISMATCH|UNREGISTERED|UNDECLARED|MARKER_MISSING|MOVED)'; then
+    echo "RESULT: REFUSED (destination) — الحزمة اترجعت لأن الوجهة مرفوضة، مش لأن الحزمة غلط."
+    echo "  attempt         : $ATTEMPT"
+    echo "  target          : $TG_EXPECTED"
+    echo "$OUT" | grep -E 'TARGET_(MISMATCH|UNREGISTERED|UNDECLARED|MARKER_MISSING|MOVED)' | head -3
+    exit 4
   fi
   if printf '%s' "$OUT" | grep -q 'TARGET_LOG_MISMATCH'; then
     echo "RESULT: REFUSED (destination) — سطر السجل مش مطابق للوجهة المعتمدة."

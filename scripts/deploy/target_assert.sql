@@ -65,6 +65,7 @@ begin
 
   -- الوجهة المعتمدة بتتثبت في المعاملة نفسها: أي سطر سجل بيتكتب بعد كده لازم يطابقها،
   -- والقاعدة بترفض غيره (migration_log_stamp). تثبيت is_local = بيموت مع المعاملة.
+  perform set_config('nazra.tx_started_at', now()::text, true);
   perform set_config('nazra.asserted_target_ref', _ref, true);
   perform set_config('nazra.asserted_target_host', _addr || ':' || _port, true);
 

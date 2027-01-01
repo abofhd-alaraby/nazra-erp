@@ -140,11 +140,11 @@ check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
 check "مفيش صف للحزمة الفاشلة" "$(q -c "select count(*) from public.migration_log where file_sha256='$SHA_BAD'")" "0"
 check "التسلسل زاد (محاولة وصلت واترجرعت)" "$([ "$(seqval)" -gt "$BEFORE_SEQ" ] && echo yes || echo no)" "yes"
 
-echo "== G. نمط دوال مطلوب ومفيش دالة مطابقة — رجوع كامل، مش 'اتنفذ ومش مقاس'"
+echo "== G. نمط دوال مطلوب ومفيش دالة مطابقة — رفض البصمة (12)، رجوع كامل"
 refresh_backup
 BEFORE_ROWS=$(rows)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgB.sql" "$SHA_B" '^no_such_function$' 2>&1); RC=$?
-check "exit code" "$RC" "3"
+check "exit code" "$RC" "12"
 check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
 
 echo "== O2. تشغيل جاف سليم على قاعدة حقيقية — نجاح، وصفر صف، وإثبات المحاولة"
@@ -202,22 +202,22 @@ q -c "insert into public.migration_log (filename,file_sha256,file_lines,environm
 check "target_ref اتغيّر" "$(q -c "select target_ref from public.migration_log where filename='__lie__'")" "testref0000000000000"
 check "target_host اتغيّر" "$(q -c "select target_host from public.migration_log where filename='__lie__'")" "127.0.0.1:$PORT"
 
-echo "== J. الهوية اتحركت (host_marker مختلف) — رفض، العلامة مؤثرة"
+echo "== J. الهوية اتحركت (host_marker مختلف) — رفض وجهة (4)، العلامة مؤثرة"
 refresh_backup
 q -c "update public.deployment_identity set host_marker='10.9.9.9:5432'" >/dev/null
 BEFORE_ROWS=$(rows)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgB.sql" "$SHA_B" 2>&1); RC=$?
-check "exit code" "$RC" "3"
+check "exit code" "$RC" "4"
 echo "$OUT" | grep -q 'TARGET_MOVED' && echo "  PASS TARGET_MOVED من جوه المعاملة" || { echo "  FAIL مفيش TARGET_MOVED"; echo "$OUT" | head -4; fail=1; }
 check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
 q -c "update public.deployment_identity set host_marker='127.0.0.1:$PORT'" >/dev/null
 
-echo "== R. علامة العنوان ناقصة — رفض (مش تخطي)"
+echo "== R. علامة العنوان ناقصة — رفض وجهة (4)، مش تخطي"
 refresh_backup
 q -c "update public.deployment_identity set host_marker = null" >/dev/null
 BEFORE_ROWS=$(rows)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgB.sql" "$SHA_B" 2>&1); RC=$?
-check "exit code" "$RC" "3"
+check "exit code" "$RC" "4"
 echo "$OUT" | grep -q 'TARGET_MARKER_MISSING' && echo "  PASS TARGET_MARKER_MISSING" || { echo "  FAIL مفيش رفض"; echo "$OUT" | head -4; fail=1; }
 check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
 check "بصمة الكتالوج (واسعة)" "$(sig)" "$BEFORE_SIG"
@@ -279,6 +279,19 @@ check "بصمة الكتالوج (واسعة)" "$(sig)" "$BEFORE_SIG"
 check "محاولة الكتابة وصلت (تسلسل)" "$([ "$(seqval)" -gt "$BEFORE_SEQ" ] && echo yes || echo no)" "yes"
 
 refresh_backup
+echo "== AA4. سطر سجل مزوّر من جوه الحزمة — رفض قبل التثبيت (13)، ومفيش أثر"
+printf 'insert into public.canary default values;\ninsert into public.migration_log (filename, file_sha256, file_lines, touched_objects, attempt_id, note) values (%s, repeat(%s,64), 1, %s, %s, %s);\n' \
+  "'forged'" "'b'" "'{}'" "'forged-attempt'" "'forged row, no execution'" > "$TMP/pkgForged.sql"
+SHA_FG=$(sha256sum "$TMP/pkgForged.sql" | cut -d' ' -f1)
+BEFORE_ROWS=$(rows); BEFORE_SEQ=$(seqval); BEFORE_SIG=$(sig)
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgForged.sql" "$SHA_FG" 2>&1); RC=$?
+check "exit code" "$RC" "13"
+echo "$OUT" | grep -q 'TARGET_LOG_INTEGRITY' && echo "  PASS الرسالة بتقول سلامة السجل" || { echo "  FAIL رسالة غلط"; echo "$OUT" | head -5; fail=1; }
+check "صفر صف (canary|migration_log)" "$(rows)" "$BEFORE_ROWS"
+check "بصمة الكتالوج (واسعة)" "$(sig)" "$BEFORE_SIG"
+check "محاولة الكتابة وصلت (تسلسل)" "$([ "$(seqval)" -gt "$BEFORE_SEQ" ] && echo yes || echo no)" "yes"
+
+refresh_backup
 echo "== AA3. توقيع الدالة الكامل في البصمة: دالتين بنفس الاسم وتوقيعين مختلفين"
 q -c "create or replace function public.overload_probe(a integer) returns integer language sql as 'select a';" >/dev/null
 q -c "create or replace function public.overload_probe(a text) returns text language sql as 'select a';" >/dev/null
@@ -296,5 +309,5 @@ check "exit code (وجهة غلط)" "$RC" "4"
 check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
 
 echo
-if [ "$fail" -eq 0 ]; then echo "RESULT: PASS — الرفض قبل الأثر مُثبت على قاعدة حقيقية"; else echo "RESULT: FAIL"; fi
+if [ "$fail" -eq 0 ]; then echo "RESULT: PASS — الرفض قبل التنفيذ مُثبت على قاعدة حقيقية"; else echo "RESULT: FAIL"; fi
 exit $fail

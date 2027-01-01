@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# target_guard_stub.test.sh — إثبات «الرفض قبل أي أثر» بلا قاعدة:
+# target_guard_stub.test.sh — إثبات «الرفض قبل التنفيذ» بلا قاعدة:
 # كل نداء psql بيتسجل، والسؤال بعد كده بسيط: لما الوجهة تبقى غلط، إيه اللي وصل للقاعدة؟
 #
 # الإجابة المطلوبة: نداء واحد بس — استعلام التعريف (قراءة). الحزمة نفسها ما اتبعتتش.
@@ -270,6 +270,25 @@ for pat in "copy public.canary from program 'id';" "select dblink_connect('x');"
   check "exit code ($pat)" "$RC" "2"
   check "صفر اتصال ($pat)" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "0"
 done
+
+echo "== Z4. المحتوى المثبت: تعديل بعد الفحص — رفض (2)، ومفيش تنفيذ"
+mkdir -p "$TMP/fakebin"
+cat > "$TMP/fakebin/sha256sum" <<'FAKE'
+#!/usr/bin/env bash
+/usr/bin/sha256sum "$@"
+# بتحاكي تبديل المحتوى بعد الفحص: بتعدّل الملف اللي اتحسبت بصمته.
+for a in "$@"; do
+  case "$a" in -*) continue ;; esac
+  [ -f "$a" ] || continue
+  chmod u+w "$a" 2>/dev/null && printf 'drop table public.canary;\n' >> "$a"
+done
+FAKE
+chmod +x "$TMP/fakebin/sha256sum"
+reset_log
+OUT=$(PATH="$TMP/fakebin:$PATH" NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "2"
+check "صفر تنفيذ" "$(grep -c '^EXEC' "$PSQL_LOG" || true)" "0"
+check "اللفافة ما اتبنتش" "$([ -f "$TMP/lastwrap" ] && echo yes || echo no)" "no"
 
 echo "== Z3. سطر السجل بيتقارن بالوجهة المعتمدة جوه المعاملة وقبل التثبيت"
 reset_log
