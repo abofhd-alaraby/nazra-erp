@@ -113,6 +113,22 @@ jobs:
             exit 1
           fi
 
+      # The tests above ran on the database Supabase built. This builds the same migrations a
+      # second time with the local runner - the one a developer runs - and compares the two
+      # databases function by function, table by table, policy by policy. Without this step,
+      # "green locally" and "green here" are two different claims that happen to share a word.
+      - id: fingerprint
+        name: The local build matches the CI build
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "::error title=Schema fingerprint::could not read DB_URL — the comparison did not run."
+            exit 2
+          fi
+          node scripts/db/build-local-db.mjs --url "$DB_URL" --database nazra_local_ci
+          LOCAL_URL=$(printf '%s' "$DB_URL" | sed -E 's#/[^/?]*(\?|$)#/nazra_local_ci\1#')
+          node scripts/audits/check-schema-fingerprint.mjs --a "$DB_URL" --b "$LOCAL_URL"
+
       - id: stop
         name: Stop local Supabase
         if: always()
@@ -129,6 +145,7 @@ jobs:
           O_RESET: ${{ steps.reset.outcome }}
           O_GUARD: ${{ steps.guard.outcome }}
           O_EXPENSE: ${{ steps.expense.outcome }}
+          O_FINGERPRINT: ${{ steps.fingerprint.outcome }}
         run: |
           fail=0
           for pair in \
@@ -137,7 +154,8 @@ jobs:
             "start:$O_START" \
             "build-from-scratch:$O_RESET" \
             "tenant-write-guard:$O_GUARD" \
-            "expense-decision:$O_EXPENSE"; do
+            "expense-decision:$O_EXPENSE" \
+            "schema-fingerprint:$O_FINGERPRINT"; do
             name=${pair%%:*}; outcome=${pair#*:}
             if [ "$outcome" != "success" ]; then
               echo "::error title=Gate $name: $outcome::A gate that did not run is not a gate."
