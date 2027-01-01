@@ -23,8 +23,18 @@ SET request.headers = '{}';
 -- Fixtures. Fixed ids so the assertions can name them; everything is rolled back at the end.
 -- tenants.slug is NOT NULL in the real schema (the local harness did not have it, and CI caught
 -- the difference before this line existed).
-INSERT INTO public.tenants(id,name,slug) VALUES ('11111111-1111-1111-1111-111111111111','اختبار قرار المصروف','expense-decision-test')
+-- tenants.slug AND tenants.domain are NOT NULL in the real schema, and slug is UNIQUE. Both are
+-- supplied here: the local harness did not have these columns, so only CI could show it.
+INSERT INTO public.tenants(id,name,slug,domain) VALUES ('11111111-1111-1111-1111-111111111111','اختبار قرار المصروف','expense-decision-test','expense-decision-test.example.test')
   ON CONFLICT (id) DO NOTHING;
+-- The real schema has user_tenants.user_id -> auth.users(id) (CI caught the missing rows).
+INSERT INTO auth.users(id,email,aud,role) VALUES
+ ('aaaaaaaa-0000-0000-0000-000000000001','decision-test-1@example.test','authenticated','authenticated'),
+ ('aaaaaaaa-0000-0000-0000-000000000002','decision-test-2@example.test','authenticated','authenticated'),
+ ('aaaaaaaa-0000-0000-0000-000000000003','decision-test-3@example.test','authenticated','authenticated'),
+ ('aaaaaaaa-0000-0000-0000-000000000005','decision-test-5@example.test','authenticated','authenticated')
+  ON CONFLICT (id) DO NOTHING;
+
 INSERT INTO public.user_tenants(user_id,tenant_id,is_default) VALUES
  ('aaaaaaaa-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',true),
  ('aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111',true),
@@ -200,7 +210,7 @@ END $$;
 
 -- 10. An admin of ANOTHER company is not an admin here: the exception is bound to the
 --     expense's company, not to the word "admin".
-INSERT INTO public.tenants(id,name) VALUES ('22222222-2222-2222-2222-222222222222','شركة تانية')
+INSERT INTO public.tenants(id,name,slug,domain) VALUES ('22222222-2222-2222-2222-222222222222','شركة تانية','expense-decision-other','expense-decision-other.example.test')
   ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.user_roles(user_id,role,tenant_id) VALUES
  ('aaaaaaaa-0000-0000-0000-000000000004','admin','22222222-2222-2222-2222-222222222222')
@@ -1016,7 +1026,10 @@ BEGIN
   RAISE NOTICE 'PASS 47 default privileges are reported with their own source';
 END $$;
 
--- 48. The two writers of the journal meet on one row: one journal, one movement, whichever runs first.
+-- 48. The two writers of the journal meet on one row, in sequence in one session: one journal,
+--     one movement. This is a SEQUENTIAL test, not a concurrency test: it does not run two
+--     sessions at once, so it does not prove what happens under a real race. What it does prove
+--     is that the second writer returns the first one's journal instead of writing another.
 DO $$
 DECLARE v_id uuid := 'eeeeeeee-0000-0000-0000-000000000012';
         v_journals int; v_moves int;
@@ -1033,7 +1046,7 @@ BEGIN
   SELECT count(*) INTO v_moves FROM public.cash_transactions WHERE reference_type='expense' AND reference_id=v_id;
   IF v_journals <> 1 THEN RAISE EXCEPTION 'FAIL: % journals for one decision', v_journals; END IF;
   IF v_moves <> 1 THEN RAISE EXCEPTION 'FAIL: % cash movements for one decision', v_moves; END IF;
-  RAISE NOTICE 'PASS 48 the repair step and the effect function on one row leave one journal and one movement';
+  RAISE NOTICE 'PASS 48 sequential: the repair step and the effect function on one row leave one journal and one movement (no concurrency)';
 END $$;
 
 SELECT 'ALL TESTS PASSED' AS result;

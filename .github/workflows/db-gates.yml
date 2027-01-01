@@ -82,7 +82,7 @@ jobs:
       - id: expense
         name: Expense decision gate
         run: |
-          echo "STAGE build: database built by the 'Build the database from this commit's migrations' step"
+          echo "STAGE build: ${{ steps.reset.outcome }}"
           if ! command -v psql >/dev/null 2>&1; then
             echo "STAGE privileges: NOT RUN (psql missing on this runner)"
             echo "::error title=Expense decision gate::psql is missing on this runner — the gate did not run."

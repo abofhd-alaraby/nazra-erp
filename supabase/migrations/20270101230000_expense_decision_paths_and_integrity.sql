@@ -322,6 +322,95 @@ REVOKE ALL ON FUNCTION public.repair_expense_posting(uuid, uuid, uuid) FROM anon
 REVOKE ALL ON FUNCTION public.repair_expense_posting(uuid, uuid, uuid) FROM authenticated;
 GRANT EXECUTE ON FUNCTION public.repair_expense_posting(uuid, uuid, uuid) TO service_role;
 
+-- ---------------------------------------------------------------------------
+-- 1d. The effect function verifies a journal it did not write
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.expense_effect_sync(p_expense_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+DECLARE
+  v_exp    public.expenses%ROWTYPE;
+  v_moved  integer := 0;
+  v_journal jsonb := NULL;
+  v_journal_total numeric;
+BEGIN
+  SELECT * INTO v_exp FROM public.expenses WHERE id = p_expense_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'NOT_FOUND: المصروف غير موجود' USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_exp.status = 'approved' THEN
+    IF v_exp.payment_method = 'cash' AND v_exp.register_id IS NULL THEN
+      RAISE EXCEPTION 'CASH_MOVEMENT_REQUIRED: اعتماد مصروف نقدي لازم يكون له صندوق — اختار الصندوق الأول'
+        USING ERRCODE = '23514';
+    END IF;
+
+    IF v_exp.register_id IS NOT NULL THEN
+      UPDATE public.cash_transactions t
+         SET amount = v_exp.amount,
+             tenant_id = v_exp.tenant_id,
+             register_id = v_exp.register_id
+       WHERE t.reference_type = 'expense' AND t.reference_id = v_exp.id;
+      GET DIAGNOSTICS v_moved = ROW_COUNT;
+
+      IF v_moved = 0 THEN
+        INSERT INTO public.cash_transactions (
+          tenant_id, register_id, transaction_type, amount, balance_after,
+          reference_type, reference_id, description, created_by, transaction_number
+        ) VALUES (
+          v_exp.tenant_id, v_exp.register_id, 'expense', v_exp.amount, 0,
+          'expense', v_exp.id,
+          'مصروف: ' || COALESCE(v_exp.description, v_exp.expense_number), v_exp.approved_by,
+          'TXN-' || to_char(clock_timestamp(),'YYYYMMDDHH24MISSMS') || '-' || substr(replace(gen_random_uuid()::text,'-',''),1,6)
+        );
+        v_moved := 1;
+      END IF;
+    END IF;
+
+    v_journal := public.create_journal_for_expense(v_exp.id);
+
+    -- A journal that already exists is verified, not trusted. The two writers pick accounts
+    -- differently — create_journal_for_expense goes through posting_account_map, the repair path
+    -- posts account codes through post_document_atomic — so "a journal exists" is not "the
+    -- journal is right". If its total disagrees with the row, this fails instead of returning a
+    -- journal that describes a different amount. The column is read through to_jsonb because
+    -- the total column is named differently across schemas.
+    IF v_journal IS NOT NULL AND (v_journal->>'journal_id') IS NOT NULL THEN
+      SELECT coalesce((to_jsonb(j)->>'total_debit')::numeric, (to_jsonb(j)->>'total_amount')::numeric)
+        INTO v_journal_total
+        FROM public.journals j
+       WHERE j.id = (v_journal->>'journal_id')::uuid;
+
+      IF v_journal_total IS NOT NULL AND v_journal_total IS DISTINCT FROM v_exp.amount THEN
+        RAISE EXCEPTION 'JOURNAL_MISMATCH: القيد الموجود لمصروف % إجماليه % والمبلغ % — مش هيتقبل كأثر صحيح',
+          v_exp.expense_number, v_journal_total, v_exp.amount
+          USING ERRCODE = '23514';
+      END IF;
+    END IF;
+  ELSE
+    DELETE FROM public.cash_transactions t
+     WHERE t.reference_type = 'expense' AND t.reference_id = v_exp.id;
+    GET DIAGNOSTICS v_moved = ROW_COUNT;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'expense_id', v_exp.id,
+    'status', v_exp.status,
+    'cash_rows', v_moved,
+    'journal', v_journal
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.expense_effect_sync(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.expense_effect_sync(uuid) FROM anon;
+REVOKE ALL ON FUNCTION public.expense_effect_sync(uuid) FROM authenticated;
+GRANT EXECUTE ON FUNCTION public.expense_effect_sync(uuid) TO service_role;
+
 BEGIN;
 
 -- ---------------------------------------------------------------------------
@@ -460,10 +549,13 @@ SELECT f.*,
          -- Something contradicts the row: the effect exists and disagrees, or an approved cash
          -- expense has no movement at all.
          WHEN f.cash_amount_mismatch OR f.cash_register_mismatch OR f.cash_missing THEN 'violation'
-         -- Nothing contradicts the row, but the source is incomplete: no journal, no recorded
-         -- decider, no attempt id. That is UNKNOWN, not healthy. A decision whose row is
-         -- complete can still have no effect, and this view cannot tell you it is fine.
-         WHEN f.journal_rows = 0 OR f.decided_without_actor OR f.decided_without_attempt THEN 'unknown'
+         -- Missing evidence about the decision itself: UNKNOWN, not healthy.
+         WHEN f.decided_without_actor OR f.decided_without_attempt THEN 'unknown'
+         -- Legitimate non-applicability, kept apart from missing evidence: a rejection is not
+         -- expected to have a journal or a movement.
+         WHEN f.status = 'rejected' THEN 'not_applicable'
+         -- Approved with no journal: evidence missing.
+         WHEN f.journal_rows = 0 THEN 'unknown'
          ELSE 'ok'
        END AS integrity_status
 FROM (
@@ -506,7 +598,7 @@ FROM (
 ) f;
 
 COMMENT ON VIEW public.expense_decision_integrity_audit IS
-  'Per decided expense: integrity_status is violation (an effect exists and disagrees, or an approved cash expense has none), unknown (nothing disagrees, but the source is incomplete: no journal, no recorded decider, no attempt id), or ok. Unknown is not healthy: a complete decision row does not prove the effect exists, and touched_after_decision is a hint, not proof of what changed.';
+  'Per decided expense: violation (an effect exists and disagrees, or an approved cash expense has none), unknown (evidence is missing: no recorded decider, no attempt id, or an approved row with no journal), not_applicable (a rejection, not expected to have a journal or movement), or ok. ok means nothing contradicts the row; it does NOT prove the journal content, its lines or the drawer balance. touched_after_decision is a hint, not proof of what changed.';
 
 -- ---------------------------------------------------------------------------
 -- 3. The gate
