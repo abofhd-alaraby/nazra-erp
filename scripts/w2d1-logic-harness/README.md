@@ -10,32 +10,27 @@
 **اللي مش بيثبته:** الترحيلات نفسها، والمنح، وRLS، وبوابة المال، والتراجع، وأي شيء يعتمد
 على الشيمة الحقيقية. أي فرق بين الشيمة دي والحقيقية بيبان في CI مش هنا.
 
-## التشغيل
+## التشغيل (أمر واحد)
 ```bash
-# 1) Postgres محمول (بلا root): حزمة zonky من Maven Central
-curl -sL -o pg.jar https://repo1.maven.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-linux-amd64/14.11.0/embedded-postgres-binaries-linux-amd64-14.11.0.jar
-unzip -oq pg.jar postgres-linux-x86_64.txz -d pgjar && mkdir -p pg && tar -xJf pgjar/postgres-linux-x86_64.txz -C pg
-./pg/bin/initdb -D pgdata -U postgres --auth=trust
-./pg/bin/pg_ctl -D pgdata -o "-p 55432 -k /tmp -c listen_addresses=''" -l pg.log start
-
-# 2) الشيمة + جسم الحزمة + البيانات
-psql -h /tmp -p 55432 -U postgres -f scripts/w2d1-logic-harness/schema.sql
-psql -h /tmp -p 55432 -U postgres -f <الجسم المستخرج من الحزمة>
-psql -h /tmp -p 55432 -U postgres -f scripts/w2d1-logic-harness/seed.sql
-
-# 3) الحالات
-python3 scripts/w2d1-logic-harness/run.py
+bash scripts/w2d1-logic-harness/run.sh
 ```
+بينزّل Postgres محمول (١٧.x، لو مش موجود)، بيشغّله، وبيشغّل `local-gate.sh`: بناء كل الترحيلات ما عدا الحزمة → تجهيز البيانات → تطبيق الحزمة → **التعريف النافذ** مقابل نص الحزمة (`scripts/w2d1-effective-definition.sh`) → الاختبارات → تراجع → مقارنة البصمة.
+مفيش استخراج يدوي لجسم الدالة ومفيش شيمة مكتوبة بالإيد في الأمر: الجسم بيتقرا من ملف الترحيل نفسه، والتجهيز بيسلّم هدفه المعلن وعلامته تلقائيًا.
+**لو Postgres المحمول مش متاح (بلا شبكة):** شغّل `local-gate.sh` على أي Postgres ١٧ عندك: `PGDIR=/path/to/pg PORT=55433 bash scripts/w2d1-logic-harness/local-gate.sh`.
 
-## نتيجة آخر تشغيل (١ يناير ٢٠٢٧)
-| الحالة | margin | pct | suspect | code | partial_fields |
-|---|---|---|---|---|---|
-| T3 نظيف معتمد | 10.00 | 100.0 | 0 | null | [] |
-| T2 مشتبه معتمد هذا الشهر | null | null | 1 | DASHBOARD_DATA_INCOMPLETE | margin_value + margin_pct |
-| T7a مشتبه معتمد قبل شهرين | 10.00 | 100.0 | 0 | null | [] |
-| T7b مشتبه غير معتمد | 10.00 | 100.0 | 0 | null | [] |
-| T8 بند شركة تانية (مقام) | 10.00 | **null** | 0 | DASHBOARD_DATA_INCOMPLETE | **margin_pct بس** |
-| T9 تكلفة معروفة (٤) | 6.00 | 60.0 | 0 | null | [] |
-| T11a أول الشهر | null | null | 1 | DASHBOARD_DATA_INCOMPLETE | margin_value + margin_pct |
-| T11b معتمد + غير معتمد | null | null | 1 | DASHBOARD_DATA_INCOMPLETE | margin_value + margin_pct |
-| T11c صف شركة ب | 10.00 | 100.0 | 0 | null | [] |
+## اللي بتقيسه الحالات (نفس أرقام `scripts/w2d1-tests.sh` اللي البوابة بتشترطها)
+| الحالة | المتوقع |
+|---|---|
+| T3 نظيف معتمد | الهامش 10.00 · النسبة 100.0 · suspect 0 · تكلفة مجهولة ١ ⇒ الهامش **تقديري** |
+| T2 مشتبه معتمد هذا الشهر | margin وpct = null · suspect 1 · الكود `DASHBOARD_DATA_INCOMPLETE` · partial_fields الاتنين |
+| T7a مشتبه معتمد قبل شهرين | الهامش 10.00 زي الأساس · suspect 0 |
+| T7b مشتبه غير معتمد | الهامش 10.00 · suspect 0 |
+| T8 بند شركة تانية على فاتورتنا | الهامش 10.00 · **النسبة 100.0 على إيراد البنود** · `basis_rows` 1 · مفيش حجب |
+| T9 تكلفة معروفة (٤) | الهامش 6.00 · النسبة 60.0 · تكلفة مجهولة ٠ ⇒ مفيش تقديري |
+| T11a أول الشهر | suspect 1 (داخل النافذة) |
+| T11b معتمد + غير معتمد | suspect 1 (المعتمد بس) |
+| T11c صف شركة ب | suspect 0 على لوحة شركة أ |
+| T13/T13b العضوية | كل العضويات افتراضية · الحالة القصوى ⇒ `no_tenant` |
+| T14/T14b الحساب الموقوف | `ACCOUNT_INACTIVE` · وبعد الرجوع اللوحة ترجع |
+
+**نتيجة آخر تشغيل (١ يناير ٢٠٢٧، PostgreSQL ١٧.٢ + شيمة Supabase):** ٣٣٢ ترحيل بصفر فشل · الاختبارات **٣٧ نجح · ٠ فشل · ٣ متخطي** · التعريف النافذ = نص الحزمة · التراجع رجّع البصمة (١٤٠٢٨ سطرًا) بالحرف.
