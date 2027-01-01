@@ -329,6 +329,25 @@ OUT=$(NAZRA_EXPECTED_TARGET=ref:otherref000000000000 bash "$APPLY" "$TMP/pkgB.sq
 check "exit code (وجهة غلط)" "$RC" "4"
 check "رجعت الصفوف" "$(rows)" "$BEFORE_ROWS"
 
+echo "== AA7. السلسلة الكاملة: ترحيل → رانر → تراجع → رانر تاني (آخر الاختبار: بيهدّ السكيما)"
+BEFORE_ROW=$(q -c "select target_ref||'|'||target_host||'|'||environment||'|'||attempt_id from public.migration_log order by applied_at, filename limit 1")
+BEFORE_N=$(q -c "select count(*) from public.migration_log")
+q -f "$ROOT/supabase/rollbacks/20261231123000_deployment_identity_rollback.sql" >/dev/null 2>&1; RB=$?
+check "التراجع اشتغل" "$RB" "0"
+check "عدد الصفوف ما اتغيّرش" "$(q -c "select count(*) from public.migration_log")" "$BEFORE_N"
+LEG=$(q -c "select string_agg(column_name||':'||data_type, ' ' order by column_name) from information_schema.columns where table_name='migration_log' and column_name like 'legacy_%'")
+echo "  أعمدة legacy: $LEG"
+check "عدد أعمدة legacy" "$(q -c "select count(*) from information_schema.columns where table_name='migration_log' and column_name like 'legacy_%'")" "3"
+AFTER_ROW=$(q -c "select legacy_target_ref||'|'||legacy_target_host||'|'||environment||'|'||legacy_attempt_id from public.migration_log order by applied_at, filename limit 1")
+check "قيم الهوية فضلت زي ما هي" "$AFTER_ROW" "$BEFORE_ROW"
+refresh_backup   # نعدّي بوابة النسخة عشان نوصل للسبب الحقيقي
+printf 'insert into public.canary default values;\n-- بعد التراجع\n' > "$TMP/pkgAfter.sql"
+SHA_AF=$(sha256sum "$TMP/pkgAfter.sql" | cut -d' ' -f1)
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgAfter.sql" "$SHA_AF" 2>&1); RC=$?
+echo "  الرانر بعد التراجع: exit=$RC"
+echo "$OUT" | grep -Ei 'error|column|RESULT' | head -3 | sed 's/^/    /'
+check "الرانر بعد التراجع مابينجحش بصمت" "$([ "$RC" -ne 0 ] && echo yes || echo no)" "yes"
+
 echo
 if [ "$fail" -eq 0 ]; then echo "RESULT: PASS — الرفض قبل التنفيذ مُثبت على قاعدة حقيقية"; else echo "RESULT: FAIL"; fi
 exit $fail
