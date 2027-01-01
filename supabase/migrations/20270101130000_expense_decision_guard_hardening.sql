@@ -394,7 +394,9 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  -- The journal rows this path writes are audited too: name the actor for them.
+  -- Only this transaction. set_config(..., true) ends with the transaction, and the journal
+  -- is written in a later request, so this does NOT carry the actor into the posting. That
+  -- is why 20270101140000 moves the check and the posting into one function.
   PERFORM set_config('app.actor_id', p_actor::text, true);
 
   RETURN jsonb_build_object(

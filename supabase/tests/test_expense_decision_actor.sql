@@ -507,6 +507,80 @@ BEGIN
   RAISE NOTICE 'PASS 21 a legacy row keeps NULL as its original decider, not a guess';
 END $$;
 
+
+-- 22. An actor with no role is refused on the decision path itself (not only on repair).
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.decide_expense('eeeeeeee-0000-0000-0000-000000000031','reject',
+      'aaaaaaaa-0000-0000-0000-000000000005','11111111-1111-1111-1111-111111111111','سبب');
+    RAISE EXCEPTION 'FAIL: an actor with no role decided an expense';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'PERMISSION_DENIED%' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS 22 an actor with no role is refused by the decision path';
+END $$;
+
+-- 23. The decision columns are read-only outside a decision, and it says so.
+DO $$
+BEGIN
+  BEGIN
+    UPDATE public.expenses SET decision_by='aaaaaaaa-0000-0000-0000-000000000003',
+                               amount=150
+     WHERE id='eeeeeeee-0000-0000-0000-000000000031';
+    RAISE EXCEPTION 'FAIL: a business edit changed a decision column silently';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'DECISION_FIELDS_READ_ONLY%' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS 23 a business edit cannot carry a decision column, and is refused loudly';
+END $$;
+
+-- 24. Loading existing data: allowed only through app.import, and the decider is the actor.
+DO $$
+DECLARE v_decision uuid; v_original uuid;
+BEGIN
+  BEGIN
+    INSERT INTO public.expenses(tenant_id,expense_number,amount,payment_method,status,approved_by,created_by)
+    VALUES ('11111111-1111-1111-1111-111111111111','EXP-I0',60,'bank','approved',
+            'aaaaaaaa-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001');
+    RAISE EXCEPTION 'FAIL: an approved expense was inserted outside an import';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'INVALID_STATUS%' THEN RAISE; END IF;
+  END;
+
+  PERFORM set_config('app.import','true',true);
+  PERFORM set_config('app.actor_id','aaaaaaaa-0000-0000-0000-000000000003',true);
+  INSERT INTO public.expenses(tenant_id,expense_number,amount,payment_method,status,approved_by,created_by)
+  VALUES ('11111111-1111-1111-1111-111111111111','EXP-I1',60,'bank','approved',
+          'aaaaaaaa-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001');
+  PERFORM set_config('app.import','',true);
+  PERFORM set_config('app.actor_id','',true);
+
+  SELECT decision_by, original_decision_by INTO v_decision, v_original
+    FROM public.expenses WHERE expense_number='EXP-I1';
+  IF v_decision IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000003'::uuid THEN
+    RAISE EXCEPTION 'FAIL: the imported decider came from the statement (%)', v_decision;
+  END IF;
+  IF v_original IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL: an original decider was invented for an imported row (%)', v_original;
+  END IF;
+  RAISE NOTICE 'PASS 24 import can carry a decision, and takes the decider from the actor';
+END $$;
+
+-- 25. A decided expense cannot be deleted.
+DO $$
+BEGIN
+  BEGIN
+    DELETE FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000012';  -- approved in test 2
+    RAISE EXCEPTION 'FAIL: a decided expense was deleted';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'INVALID_STATUS%' THEN RAISE; END IF;
+  END;
+  -- a pending one can be deleted (EXP-S2, still pending after test 4)
+  DELETE FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000014';
+  RAISE NOTICE 'PASS 25 a decided expense cannot be deleted; a pending one can';
+END $$;
+
 SELECT 'ALL TESTS PASSED' AS result;
 
 ROLLBACK;
