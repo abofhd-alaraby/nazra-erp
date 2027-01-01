@@ -88,6 +88,16 @@ jobs:
           export DB="$DB_URL"
           export W2D1_BETWEEN='set -euo pipefail
             bash scripts/w2d1-effective-definition.sh
+            # (مراجعة الشريك على #101، البند ٣) حمولات الواجهة بتتفَرّغ من **رد الخادم
+            # الحقيقي** في التشغيل ده، وبتتقارن بالملفات المثبتة اللي اختبار الواجهة
+            # بيقراها. أي فرق = اختبار الواجهة شغّال على حمولة مش من الخادم ⇒ فشل.
+            rm -rf /tmp/d1-payloads
+            DB="$DB" bash scripts/w2d1-payload-dump.sh /tmp/d1-payloads
+            if ! diff -r /tmp/d1-payloads src/components/dashboard/__tests__/__server-payloads__; then
+              echo "::error::W2-D1: حمولات الواجهة المثبتة مش مطابقة لرد الخادم في التشغيل ده"
+              exit 1
+            fi
+            echo "::notice::W2-D1: حمولات الواجهة = رد الخادم بالحرف (٦ حالات)"
             DB="$DB" bash scripts/w2d1-tests.sh > /tmp/d1-tests.txt 2>&1 || true
             cat /tmp/d1-tests.txt
             GATE=$(grep -m1 "^GATE=" /tmp/d1-tests.txt | cut -d= -f2)

@@ -219,6 +219,89 @@ expect_out "T14 حساب موقوف ⇒ ACCOUNT_INACTIVE" 'ACCOUNT_INACTIVE' "$O
 OUT_BACK=$(payload "$U_ADMIN")
 expect_eq "T14b الحساب رجع نشط ⇒ اللوحة رجعت" "$TA" "$(printf '%s' "$OUT_BACK" | grep -o '"tenant": {[^}]*}' | grep -o '[0-9a-f]\{8\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{12\}' | head -1)"
 
+# ---------------------------------------------------------------------------
+# (مراجعة الشريك على #101) البنود ٢ و٤ و٧ على رد الخادم نفسه.
+# ---------------------------------------------------------------------------
+
+# T20 (البند ٢) بنود الشهر اللي فواتيرها **لسه مش معتمدة**: مش «مفيش بنود» ومش صفر.
+# بيانات التجهيز فيها فاتورة معلقة ببند ⇒ margin_rows = 0 وmonth_items_unapproved = 1،
+# والحالة الصريحة `pending_approval` — وهي الحالة اللي العرض كان بيحكيها «مفيش بنود».
+OUT_PENDINGSTATE=$(probe "")
+expect_eq "T20 بنود غير معتمدة ⇒ الحالة pending_approval" '"margin_state": "pending_approval"' "$(printf '%s' "$OUT_PENDINGSTATE" | grep -o '\"margin_state\": \"[a-z_]*\"')"
+expect_eq "T20b عدّاد البنود غير المعتمدة في الرد = ١" '"month_items_unapproved": 1' "$(printf '%s' "$OUT_PENDINGSTATE" | grep -o '\"month_items_unapproved\": [0-9]*')"
+expect_eq "T20c الكود بيفرّق الحالة عن الشهر الفاضي" '"code": "DASHBOARD_MARGIN_PENDING_APPROVAL"' "$(printf '%s' "$OUT_PENDINGSTATE" | grep -o '\"code\": \"[A-Z_]*\"')"
+
+# T21 (البند ٤) إيراد صفري: النسبة مش محسوبة، مش ٠٪. بند معتمد سعره صفر ⇒ إيراد بنود = ٠.
+OUT_ZERO=$(probe "$(mk_invoice '33333333-0000-0000-0000-0000000000f1' 'W2-D1-ZR' '99999999-0000-0000-0000-000000000001' 0 'now()')")
+expect_eq "T21 إيراد صفري ⇒ الحالة zero_revenue" '"margin_state": "zero_revenue"' "$(printf '%s' "$OUT_ZERO" | grep -o '\"margin_state\": \"[a-z_]*\"')"
+expect_eq "T21b النسبة محجوبة (مش ٠٪)" '"gross_margin_pct": null' "$(printf '%s' "$OUT_ZERO" | grep -o '\"gross_margin_pct\": [^,}]*')"
+expect_eq "T21c الحقل المتخطّي هو النسبة بس" '"partial_fields": ["gross_margin_pct"]' "$(printf '%s' "$OUT_ZERO" | grep -o '\"partial_fields\": \[[^]]*\]')"
+expect_eq "T21d الكود بيفرّقها عن الحجب وعن الشهر الفاضي" '"code": "DASHBOARD_MARGIN_ZERO_REVENUE"' "$(printf '%s' "$OUT_ZERO" | grep -o '\"code\": \"[A-Z_]*\"')"
+
+# T22 (البند ٤) عدّاد التكلفة المجهولة **ما بيتصفّرش** لما الهامش يتحجب: القيمة محجوبة
+# والعدّاد بيفضل بيقيس الواقع. قبل التصحيح كان بيرجع صفر مع الحجب.
+# الصف المشتبه نفسه تكلفته مجهولة (منتجه من شركة تانية ⇒ LEFT JOIN بيرجّع NULL)،
+# فالصفين الاتنين بيتعدّوا. المهم إن العدّاد **بيقيس** بدل ما يتصفّر مع الحجب.
+expect_eq "T22 عدّاد التكلفة المجهولة بيفضل صح في حالة الحجب" '"unknown_cost_rows": 2' "$(printf '%s' "$OUT_B" | grep -o '\"unknown_cost_rows\": [0-9]*')"
+expect_eq "T22b القيمة نفسها محجوبة في نفس الرد" '"gross_margin_value": null' "$(printf '%s' "$OUT_B" | grep -o '\"gross_margin_value\": [^,}]*')"
+
+# T23 (البند ٢) الحالة السليمة: مفيش سبب ولا حقل متخطّي ولا كود — والعلامة بتظهر
+# في الحالات اللي ليها سبب بس.
+# الحالة السليمة = بند معتمد وتكلفته **معروفة** (الصنف ...0003): مفيش تقدير ولا حجب.
+# (OUT_C تكلفته مجهولة فحالته `estimated` — والحالتين مختلفتين بالقصد.)
+expect_eq "T23 الحالة السليمة = complete" '"margin_state": "complete"' "$(printf '%s' "$OUT_COST" | grep -o '\"margin_state\": \"[a-z_]*\"')"
+expect_eq "T23b مفيش كود في الحالة السليمة" 'no-code' "$(printf '%s' "$OUT_COST" | grep -q '\"code\": \"[A-Z_]*\"' && echo has-code || echo no-code)"
+expect_eq "T23c مفيش حقول متخطّية في الحالة السليمة" '"partial_fields": []' "$(printf '%s' "$OUT_COST" | grep -o '\"partial_fields\": \[[^]]*\]')"
+
+# T24 (البند ١) مالك الدالة **داخل** بصمة المخطط: آخر خانة في سطر `fn` هي المالك،
+# ومطابقة للمالك الفعلي. الفحص ده هو اللي بيمنع رجوع العمود للغياب بصمت.
+# ملاحظة: `regprocedure` بيسيب اسم المخطط برّه لما يكون في search_path، فالمطابقة على
+# اسم الدالة مش على `public.` — وإلا الفحص بيدوّر على سطر مش موجود ويقارن فاضي بفاضي.
+FN_OWNER=$(psql "$DB" -X -At -f scripts/w2-schema-fingerprint.sql 2>/dev/null | grep -m1 '^fn|[^|]*get_dashboard_overview()|' | awk -F'|' '{print $NF}')
+REAL_OWNER=$(psql "$DB" -X -At -c "select pg_get_userbyid(proowner) from pg_proc where oid = 'public.get_dashboard_overview()'::regprocedure" 2>/dev/null)
+expect_eq "T24 بصمة المخطط شايلة مالك الدالة" "$REAL_OWNER" "$FN_OWNER"
+
+# T25 (البند ٧) دالة إصلاح العضوية: anon ممنوع، والمنح للمسجّلين بس.
+expect_eq "T25 anon ممنوع من دالة الإصلاح" 'f' "$(psql "$DB" -X -At -c "select has_function_privilege('anon','public.ensure_default_tenant()','EXECUTE')" 2>/dev/null)"
+
+# T18 (البند ٧) مسار الإصلاح: عضوية بلا افتراضية (بتخطي المشغّل، زي استرجاع نسخة)
+# ⇒ دالة الإصلاح بترجّع `repaired`، والصف بيتصلّح، واللوحة بترجع بنفس المعاملة.
+REPAIR_OUT=$(printf "begin;
+set local session_replication_role = replica;
+insert into auth.users(id,instance_id,aud,role,email,email_confirmed_at,created_at,updated_at) values ('ffffffff-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','w2-repair@w2.test',now(),now(),now()) on conflict (id) do nothing;
+insert into public.profiles(id,full_name,is_active) values ('ffffffff-0000-0000-0000-000000000001','W2 Repair',true) on conflict (id) do nothing;
+insert into public.user_tenants(user_id,tenant_id,role,is_default) values ('ffffffff-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','admin',false);
+set local session_replication_role = origin;
+select 'BEFORE=' || count(*) from public.user_tenants where user_id='ffffffff-0000-0000-0000-000000000001' and is_default is not true;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','ffffffff-0000-0000-0000-000000000001',true);
+select 'REPAIR=' || public.ensure_default_tenant()::text;
+reset role;
+select 'AFTER=' || count(*) from public.user_tenants where user_id='ffffffff-0000-0000-0000-000000000001' and is_default is true;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','ffffffff-0000-0000-0000-000000000001',true);
+select 'DASH=' || public.get_dashboard_overview()::text;
+rollback;" | "${PSQL[@]}" -f - 2>&1)
+expect_out "T18 العضوية كانت بلا افتراضية فعلًا (نفس المعاملة)" 'BEFORE=1' "$REPAIR_OUT"
+expect_out "T18b الإصلاح رجّع repaired" '"status": "repaired"' "$REPAIR_OUT"
+expect_out "T18c الصف بقى افتراضي" 'AFTER=1' "$REPAIR_OUT"
+expect_out "T18d اللوحة رجعت بعد الإصلاح (مش no_tenant)" '"tenant": \{"id": "11111111' "$REPAIR_OUT"
+
+# T19 (البند ٧) مستخدم بلا أي عضوية: الإصلاح **مابيخلقش** عضوية، وبيقول الحقيقة.
+NO_MEMBER_REPAIR=$(printf "begin;
+set local session_replication_role = replica;
+insert into auth.users(id,instance_id,aud,role,email,email_confirmed_at,created_at,updated_at) values ('ffffffff-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000000','authenticated','authenticated','w2-repair-none@w2.test',now(),now(),now()) on conflict (id) do nothing;
+insert into public.profiles(id,full_name,is_active) values ('ffffffff-0000-0000-0000-000000000002','W2 Repair None',true) on conflict (id) do nothing;
+set local session_replication_role = origin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','ffffffff-0000-0000-0000-000000000002',true);
+select 'REPAIR=' || public.ensure_default_tenant()::text;
+reset role;
+select 'ROWS=' || count(*) from public.user_tenants where user_id='ffffffff-0000-0000-0000-000000000002';
+rollback;" | "${PSQL[@]}" -f - 2>&1)
+expect_out "T19 مفيش عضوية ⇒ no_membership" '"status": "no_membership"' "$NO_MEMBER_REPAIR"
+expect_out "T19b الإصلاح مابيخلقش عضوية" 'ROWS=0' "$NO_MEMBER_REPAIR"
+
 # (مراجعة #96) وضع القاعدة: هل الدالة العامة غلاف بوابة مال؟
 # على أساس بلا غلاف (main) قايمة السماح مش في المسار خالص، فأي اختبار بيتحقق من
 # مفاتيح الرد لمستخدم بلا صلاحية مال بيمر **بلا ما يقيس حاجة** — نجاح فاضي.

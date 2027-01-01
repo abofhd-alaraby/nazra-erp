@@ -29,8 +29,8 @@ const base = {
 };
 
 const marginCard = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll("p")).find((p) =>
-    p.hasAttribute("data-integrity") || p.hasAttribute("data-estimated"),
+  Array.from(container.querySelectorAll("p")).find(
+    (p) => p.hasAttribute("data-integrity") || p.hasAttribute("data-estimated"),
   ) ?? null;
 
 const cardText = (container: HTMLElement) =>
@@ -46,7 +46,9 @@ describe("FinancialKPIRow — الهامش المحجوب جزئيًا", () => {
     );
     expect(cardText(container)).toContain("25%");
     expect(cardText(container)).not.toContain("غير متاح");
-    expect(marginCard(container)?.getAttribute("data-estimated") ?? null).toBeNull();
+    expect(
+      marginCard(container)?.getAttribute("data-estimated") ?? null,
+    ).toBeNull();
   });
 
   it("النسبة بس محجوبة: القيمة السليمة بتظهر، والنص بيقول إن الناقص هو النسبة", () => {
@@ -120,7 +122,9 @@ describe("FinancialKPIRow — الهامش المحجوب جزئيًا", () => {
 });
 
 describe("FinancialKPIRow — الموبايل والأساس", () => {
-  it("الشريحة المحمولة بتحمل علامة «ناقص» والسبب في title", () => {
+  // (مراجعة ١٠١، البند ٢) العلامة بقت بتسمّي **الحالة** («محجوب») بدل «ناقص» العام اللي
+  // كان بيغطي تلات أسباب مختلفة بنفس الكلمة.
+  it("الشريحة المحمولة بتحمل علامة «محجوب» والسبب في title", () => {
     const { container } = render(
       <FinancialKPIRow
         isLoading={false}
@@ -139,9 +143,10 @@ describe("FinancialKPIRow — الموبايل والأساس", () => {
     const chip = Array.from(container.querySelectorAll("button")).find((b) =>
       (b.textContent ?? "").includes("الهامش"),
     );
-    expect(chip?.textContent).toContain("ناقص");
+    expect(chip?.textContent).toContain("محجوب");
+    expect(chip?.textContent).not.toContain("مفيش بنود");
     expect(chip?.getAttribute("title")).toBeTruthy();
-    expect(chip?.getAttribute("aria-label")).toContain("ناقص");
+    expect(chip?.getAttribute("aria-label")).toContain("محجوب");
   });
 
   it("الشريحة المحمولة بتحمل علامة «تقديري» لما التكلفة مجهولة", () => {

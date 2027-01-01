@@ -32,6 +32,27 @@ if [ ! -s /tmp/w2d1-rm-before.txt ]; then
   exit 1
 fi
 
+# (مراجعة ١٠١، البند ١) **مالك الدوال**: كان برّه البصمة وبرّه أي فحص بعد التراجع،
+# فدالة تقدر ترجع لمالك مختلف ومحدش يمسكها. دلوقتي:
+#   ١) المالك جوّه سطر `fn|` في البصمة (سبع خانات) — والمقارنة قبل/بعد بتمسكه؛
+#   ٢) ولقطة مالكين مستقلة بتتقارن **بعد التراجع** بالاسم، عشان الفشل يقول مين اتغيّر
+#      بدل ما يقول «السطور مختلفة».
+# فحص إن البصمة فعلًا شايلة المالك: لو حد شال العمود، الفحص ده بيفشل بدل ما يعدّي بصمت.
+FN_FIELDS=$(awk -F'|' '/^fn\|/{print NF; exit}' /tmp/w2d1-rm-before.txt)
+if [ "${FN_FIELDS:-0}" != "7" ]; then
+  echo "::error::W2-D1 rollback: سطر fn في البصمة فيه ${FN_FIELDS:-0} خانة مش ٧ — مالك الدالة مش مقيس"
+  exit 1
+fi
+psql "$DB" -X -At -F'|' -c "
+  select p.oid::regprocedure::text || '|' || pg_get_userbyid(p.proowner)
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname in ('public','private') order by 1" > /tmp/w2d1-fn-owner-before.txt 2>/dev/null
+if [ ! -s /tmp/w2d1-fn-owner-before.txt ]; then
+  echo "::error::W2-D1 rollback: لقطة مالك الدوال فاضية — مش هقارن صفر بصفر"
+  exit 1
+fi
+echo "/tmp/w2d1-fn-owner-before.txt lines=$(wc -l < /tmp/w2d1-fn-owner-before.txt)"
+
 # (مراجعة 101) مالك ومنح الدوال قبل الحزمة: فحص التعريف النافذ بيقارن منح الهدف باللي كان
 # قبله — مش بيطبعها بس. الحزمة بتستخدم CREATE OR REPLACE، والمنح لازم تفضل زي ما هي.
 psql "$DB" -X -At -F'|' -c "
@@ -69,6 +90,21 @@ if ! cmp -s /tmp/w2d1-rm-before.txt /tmp/w2d1-rm-rolledback.txt; then
   diff /tmp/w2d1-rm-before.txt /tmp/w2d1-rm-rolledback.txt | head -40
   exit 1
 fi
+
+# (مراجعة ١٠١، البند ١) فحص المالك **بعد التراجع** بالاسم: البصمة بتمسك الفرق، والفحص
+# ده بيقول مين اللي مالكه اتغيّر — ولو التراجع رجّع دالة بملاك تاني، الفحص بيفشل هنا
+# حتى لو حد شال سطر المالك من البصمة في تعديل جاي.
+psql "$DB" -X -At -F'|' -c "
+  select p.oid::regprocedure::text || '|' || pg_get_userbyid(p.proowner)
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname in ('public','private') order by 1" > /tmp/w2d1-fn-owner-after.txt 2>/dev/null
+if ! cmp -s /tmp/w2d1-fn-owner-before.txt /tmp/w2d1-fn-owner-after.txt; then
+  echo "::error::W2-D1 rollback: مالك دالة اتغيّر بعد التراجع"
+  diff /tmp/w2d1-fn-owner-before.txt /tmp/w2d1-fn-owner-after.txt | head -20
+  exit 1
+fi
+TARGET_OWNER=$(psql "$DB" -X -At -c "select pg_get_userbyid(proowner) from pg_proc where oid = to_regprocedure('public.get_dashboard_overview()')")
+echo "::notice::W2-D1 rollback: مالك الدوال بعد التراجع = قبل الحزمة بالحرف ($(wc -l < /tmp/w2d1-fn-owner-after.txt) دالة) · مالك دالة اللوحة = $TARGET_OWNER"
 SNAP=$(psql "$DB" -X -At -c "select coalesce(to_regclass('private.w2d1_definition_snapshot')::text,'NULL')")
 if [ "$SNAP" != "NULL" ]; then echo "::error::W2-D1 rollback: جدول اللقطة لسه موجود ($SNAP)"; exit 1; fi
 echo "::notice::W2-D1 rollback: قبل = بعد التراجع بالحرف · الأثر الإيجابي مقيس · اللقطة اتشالت"

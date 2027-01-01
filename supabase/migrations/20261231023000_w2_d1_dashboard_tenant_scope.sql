@@ -96,6 +96,11 @@ DECLARE
   v_basis_rows int := 0;
   v_unknown_cost int := 0;
   v_margin_rows int := 0;
+  -- (مراجعة ١٠١، البند ٢) بنود الشهر اللي فواتيرها لسه مش معتمدة: وجودها بيفرّق
+  -- «مفيش بنود» عن «فيه بنود بس مش داخلة الحساب لسه».
+  v_month_items_unapproved int := 0;
+  -- (مراجعة ١٠١، البند ٤) بنود موجودة وإيرادها صفر ⇒ النسبة مش محسوبة، مش ٠٪.
+  v_zero_revenue boolean := false;
   v_thirty timestamptz := now() - interval '30 days';
   v_sixty timestamptz := now() - interval '60 days';
   v_ninety timestamptz := now() - interval '90 days';
@@ -210,15 +215,37 @@ BEGIN
     AND inv.created_at >= v_month_start
     AND public.is_approved_invoice(inv.status, inv.approval_status);
 
+  -- (مراجعة ١٠١، البند ٢) بنود الشهر اللي فاتورتها **لسه مش معتمدة** (مسودة/معلقة).
+  -- من غير العدّاد ده، شهر فيه بنود معلقة بيقول «مفيش بنود» — وده كلام غلط: فيه بنود،
+  -- بس مش داخلة الحساب. الحقل ده هو اللي بيخلي العرض يفرّق الحالتين.
+  SELECT count(*) INTO v_month_items_unapproved
+  FROM invoice_items ii
+  JOIN invoices inv ON inv.id = ii.invoice_id
+  WHERE ii.tenant_id = v_tenant
+    AND inv.tenant_id = v_tenant
+    AND inv.created_at >= v_month_start
+    AND coalesce(public.is_approved_invoice(inv.status, inv.approval_status), false) = false;
+
+  -- (مراجعة ١٠١، البند ٤) التكلفة المجهولة بتتقاس **دايمًا**، قبل فرع الحجب.
+  -- قبل كده كانت بتتصفّر جوه فرع الحجب (تصفير صريح للعدّاد)، فالعدّاد بيقول صفر
+  -- وهو فيه صفوف تكلفتها مجهولة. العدّاد بيقيس الواقع، والحجب بيحجب القيمة مش العدّاد.
+  SELECT count(*) FILTER (WHERE p.cost_price IS NULL) INTO v_unknown_cost
+  FROM invoice_items ii
+  JOIN invoices inv ON inv.id = ii.invoice_id
+  LEFT JOIN products p ON p.id = ii.product_id AND p.tenant_id = v_tenant
+  WHERE ii.tenant_id = v_tenant
+    AND inv.tenant_id = v_tenant
+    AND inv.created_at >= v_month_start
+    AND public.is_approved_invoice(inv.status, inv.approval_status);
+
   IF v_suspect = 0 THEN
     -- البسط والمقام من نفس الاستعلام ونفس الصفوف: هامش البنود وإيراد البنود.
     -- (مراجعة #101) `p.cost_price IS NULL` بيغطي حالتين: صنف تكلفته مش مسجلة، وبند
     -- **بلا منتج** (p.id فاضي ⇒ تكلفته فاضية). الاتنين بيدخلوا الهامش بصفر، فالاتنين
     -- بيتعدّوا في `unknown_cost_rows` — مش الأولى بس.
     SELECT COALESCE(SUM((ii.unit_price - COALESCE(p.cost_price, 0)) * ii.quantity), 0),
-           COALESCE(SUM(ii.unit_price * ii.quantity), 0),
-           count(*) FILTER (WHERE p.cost_price IS NULL)
-      INTO v_gross_margin_value, v_line_revenue, v_unknown_cost
+           COALESCE(SUM(ii.unit_price * ii.quantity), 0)
+      INTO v_gross_margin_value, v_line_revenue
     FROM invoice_items ii
     JOIN invoices inv ON inv.id = ii.invoice_id
     LEFT JOIN products p ON p.id = ii.product_id AND p.tenant_id = v_tenant
@@ -235,23 +262,29 @@ BEGIN
       v_line_revenue := NULL;
     ELSE
       -- نسبة على نفس الأساس: نفس صفوف البسط في المقام.
-      v_gross_margin_pct := CASE WHEN v_line_revenue > 0
-        THEN ROUND((v_gross_margin_value / v_line_revenue * 100)::numeric, 1)
-        ELSE 0 END;
+      -- (مراجعة ١٠١، البند ٤) إيراد صفري مش «٠٪»: النسبة مش محسوبة أصلًا. قبل كده
+      -- كان بيرجّع 0 بلا علامة، فالصفر كان بيتقري كنسبة حقيقية.
+      IF v_line_revenue > 0 THEN
+        v_gross_margin_pct := ROUND((v_gross_margin_value / v_line_revenue * 100)::numeric, 1);
+      ELSE
+        v_gross_margin_pct := NULL;
+        v_zero_revenue := true;
+      END IF;
     END IF;
   ELSE
     v_gross_margin_value := NULL;
     v_gross_margin_pct := NULL;
     v_line_revenue := NULL;
-    v_unknown_cost := 0;
+    -- (مراجعة ١٠١، البند ٤) `v_unknown_cost` ما بيتصفّرش هنا: الحجب بيحجب القيمة،
+    -- مش بيغيّر عدد الصفوف اللي تكلفتها مجهولة.
   END IF;
 
 
   -- (مراجعة #101) السطر بيتكتب **بعد** الحساب: العدّادات كانت بتتقرا قبله، فالسطر
   -- كان بيقول صفر تكلفة مجهولة وهو لسه ما حسبهاش.
-  IF v_suspect > 0 OR v_basis_rows > 0 OR v_unknown_cost > 0 OR v_margin_rows = 0 THEN
+  IF v_suspect > 0 OR v_basis_rows > 0 OR v_unknown_cost > 0 OR v_margin_rows = 0 OR v_month_items_unapproved > 0 OR v_zero_revenue THEN
     IF coalesce(current_setting('w2d1.integrity_logged', true), '') IS DISTINCT FROM v_tenant::text THEN
-      RAISE LOG 'DASHBOARD_INTEGRITY: شركة % — بنود مشتبهة % · فواتير إجماليها مش أساس بنودها % · بنود تكلفتها مجهولة % · بنود الشهر %', v_tenant, v_suspect, v_basis_rows, v_unknown_cost, v_margin_rows;
+      RAISE LOG 'DASHBOARD_INTEGRITY: شركة % — بنود مشتبهة % · فواتير إجماليها مش أساس بنودها % · بنود تكلفتها مجهولة % · بنود الشهر % · بنود فواتيرها مش معتمدة % · إيراد بنود صفري %', v_tenant, v_suspect, v_basis_rows, v_unknown_cost, v_margin_rows, v_month_items_unapproved, v_zero_revenue;
       PERFORM set_config('w2d1.integrity_logged', v_tenant::text, true);
     END IF;
   END IF;
@@ -276,15 +309,32 @@ BEGIN
       'basis_rows', v_basis_rows,
       'unknown_cost_rows', v_unknown_cost,
       'margin_rows', v_margin_rows,
+      -- (مراجعة ١٠١، البند ٢) بنود الشهر اللي فواتيرها لسه مش معتمدة.
+      'month_items_unapproved', v_month_items_unapproved,
       'margin_basis', 'line_items',
+      -- (مراجعة ١٠١، البند ٢) حالة واحدة صريحة بدل ما العرض يستنتج السبب من عدّادات.
+      -- كل سبب ليه حالة: حجب · بنود مش معتمدة · مفيش بنود · إيراد صفري · تقديري · كامل.
+      'margin_state', CASE
+        WHEN v_suspect > 0 THEN 'suspect_rows'
+        WHEN v_margin_rows = 0 AND v_month_items_unapproved > 0 THEN 'pending_approval'
+        WHEN v_margin_rows = 0 THEN 'no_rows'
+        WHEN v_zero_revenue THEN 'zero_revenue'
+        WHEN v_unknown_cost > 0 THEN 'estimated'
+        ELSE 'complete' END,
       'partial_fields', CASE
         WHEN v_suspect > 0 THEN jsonb_build_array('gross_margin_value', 'gross_margin_pct')
         WHEN v_margin_rows = 0 THEN jsonb_build_array('gross_margin_value', 'gross_margin_pct')
+        WHEN v_zero_revenue THEN jsonb_build_array('gross_margin_pct')
         ELSE '[]'::jsonb END,
       'estimated_fields', CASE
         WHEN v_unknown_cost > 0 THEN jsonb_build_array('gross_margin_value')
         ELSE '[]'::jsonb END,
-      'code', CASE WHEN v_suspect > 0 THEN 'DASHBOARD_DATA_INCOMPLETE' ELSE NULL END),
+      'code', CASE
+        WHEN v_suspect > 0 THEN 'DASHBOARD_DATA_INCOMPLETE'
+        WHEN v_margin_rows = 0 AND v_month_items_unapproved > 0 THEN 'DASHBOARD_MARGIN_PENDING_APPROVAL'
+        WHEN v_margin_rows = 0 THEN 'DASHBOARD_MARGIN_NO_ROWS'
+        WHEN v_zero_revenue THEN 'DASHBOARD_MARGIN_ZERO_REVENUE'
+        ELSE NULL END),
     -- البند ١: الشركة اللي اتقرأت أرقامها ظاهرة في النتيجة — قابلة للفحص.
     'tenant', jsonb_build_object('id', v_tenant,
                                  'name', (SELECT t.name FROM public.tenants t WHERE t.id = v_tenant))
@@ -379,6 +429,15 @@ begin
   if _d !~ '''unknown_cost_rows''' or _d !~ '''estimated_fields''' then
     raise exception 'W2-D1: التكلفة المجهولة مش معلَّمة في الرد';
   end if;
+  -- (مراجعة ١٠١، البند ٢) الحالة الصريحة وعدّاد البنود غير المعتمدة في الرد.
+  if _d !~ '''margin_state''' then raise exception 'W2-D1: حالة الهامش الصريحة مش في الرد'; end if;
+  if _d !~ '''month_items_unapproved''' then raise exception 'W2-D1: عدّاد البنود غير المعتمدة مش في الرد'; end if;
+  -- (مراجعة ١٠١، البند ٤) العدّاد ما بيتصفّرش في فرع الحجب: ممنوع أي تصفير صريح ليه.
+  if _d ~ 'v_unknown_cost\s*:=\s*0' then
+    raise exception 'W2-D1: عدّاد التكلفة المجهولة بيتصفّر في فرع الحجب';
+  end if;
+  -- (مراجعة ١٠١، البند ٤) الإيراد الصفري بيمنع النسبة بدل ما يطبع ٠٪.
+  if _d !~ 'v_zero_revenue' then raise exception 'W2-D1: حالة الإيراد الصفري مش متعلَّمة'; end if;
   -- (البند ٣/٣) بصمة ما بعد الحزمة مسجلة — بيها التراجع بيرفض الكتابة فوق تعريف أحدث
   if _post is null then raise exception 'W2-D1: بصمة ما بعد الحزمة مش مسجلة'; end if;
   if _post <> md5(_d) then raise exception 'W2-D1: بصمة التعريف المركّب مش مطابقة للمسجل'; end if;

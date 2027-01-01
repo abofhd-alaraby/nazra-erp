@@ -6,7 +6,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { markPhase } from "@/lib/bootMarks";
-import { computeDso, DSO_PERIOD_DAYS } from "@/lib/dashboard/dso";
+import { DSO_PERIOD_DAYS } from "@/lib/dashboard/dso";
+import {
+  describeDashboardError,
+  describeTenantRepair,
+  mapOverviewToFinancialKPIs,
+  type DashboardOverviewPayload,
+} from "@/lib/dashboard/overview";
 import {
   isMoneyDeniedError,
   markMoneyDenied,
@@ -60,6 +66,18 @@ export interface DashboardIntegrity {
   unknown_cost_rows?: number;
   /** how many line items the month's margin is computed from (0 = no lines at all) */
   margin_rows?: number;
+  /**
+   * (مراجعة ١٠١، البند ٢) line items in the month whose invoice is not approved yet.
+   * Without it, a month full of draft invoices looks exactly like an empty month.
+   */
+  month_items_unapproved?: number;
+  /**
+   * (مراجعة ١٠١، البند ٢) the server's single explicit margin state:
+   * `suspect_rows` · `pending_approval` · `no_rows` · `zero_revenue` · `estimated` ·
+   * `complete`. The card reads this instead of inferring a reason from counters, and
+   * an absent state is rendered as "reason not available", never as a specific claim.
+   */
+  margin_state?: string | null;
   /** which revenue figure the margin percentage is divided by */
   margin_basis?: string | null;
   /** fields the server withheld — these are absent, not zero */
@@ -107,19 +125,34 @@ export function useDashboardData() {
     queryFn: async () => {
       markPhase("first_rpc_start");
       const { data, error } = await supabase.rpc("get_dashboard_overview");
-      if (error) throw error;
+      // (مراجعة ١٠١، البند ٤) الأخطاء بتوصل للمستخدم بمعناها: `ACCOUNT_INACTIVE`
+      // كان بيطلع كنص تقني خام. التحويل في `describeDashboardError` ومقيس في اختباره.
+      if (error) throw describeDashboardError(error);
+      let overview = data as DashboardOverviewPayload | null;
       // The server answers `no_tenant` when the caller's membership is not marked
       // as default. That is a state the person can act on, not a broken dashboard:
       // say so instead of drawing zeroed cards that look like real figures.
-      if ((data as { error?: string } | null)?.error === "no_tenant") {
-        throw new Error(
-          "مفيش شركة محددة كافتراضية لحسابك. اطلب من مدير النظام يحدد شركتك الافتراضية، ولو حسابك موقوف راجع مدير النظام.",
+      // (مراجعة ١٠١، البند ٧) ولو كان فيه عضوية بلا افتراضية، التطبيق بيصلّحها بنفسه
+      // بدل ما يبعت المستخدم لمدير النظام في حالة التطبيق يقدر يحلها.
+      if (overview?.error === "no_tenant") {
+        const repair = await supabase.rpc("ensure_default_tenant");
+        if (repair.error) throw describeDashboardError(repair.error);
+        const outcome = describeTenantRepair(
+          (repair.data as { status?: string } | null)?.status,
         );
+        if (!outcome.retry) throw new Error(outcome.message ?? "");
+        const retried = await supabase.rpc("get_dashboard_overview");
+        if (retried.error) throw describeDashboardError(retried.error);
+        overview = retried.data as DashboardOverviewPayload | null;
+        if (overview?.error === "no_tenant") {
+          throw new Error(
+            "فيه عضوية ليك بس مش محددة كافتراضية، والإصلاح التلقائي ما نجحش. راجع مدير النظام.",
+          );
+        }
       }
       markPhase("first_rpc_done");
-      const restricted =
-        (data as { money_restricted?: boolean } | null)?.money_restricted ===
-        true;
+      const payload = overview;
+      const restricted = payload?.money_restricted === true;
       // A restricted caller gets counts only. Asking for invoice money would be
       // refused, and the refusal would turn the whole dashboard into an error page.
       let periodSales = 0;
@@ -142,7 +175,7 @@ export function useDashboardData() {
           ) / 100;
       }
       return {
-        ...(data as object),
+        ...(payload as object),
         period_sales_90: periodSales,
         money_restricted: restricted,
       } as {
@@ -192,32 +225,10 @@ export function useDashboardData() {
       }
     : undefined;
 
+  // (مراجعة ١٠١، البند ٣) الخريطة دالة نقية في `lib/dashboard/overview` — الاختبار
+  // بيمشي من **حمولة الخادم الفعلية** عبرها للكارت، فالوصلة نفسها مقاسة.
   const financialKPIs: FinancialKPIs | undefined = overview
-    ? {
-        todayRevenue: Number(overview.today_revenue ?? 0),
-        mtdRevenue: Number(overview.mtd_revenue ?? 0),
-        outstandingAR: Number(overview.outstanding_ar ?? 0),
-        overdueAR: Number(overview.overdue_ar ?? 0),
-        cashBalance: Number(overview.cash_balance ?? 0),
-        pendingApprovals: Number(overview.pending_approvals ?? 0),
-        dsoDays: computeDso({
-          openReceivables: Number(overview.outstanding_ar ?? 0),
-          periodSales: overview.period_sales_90,
-          periodDays: DSO_PERIOD_DAYS,
-        }),
-        // A withheld margin stays null all the way to the card. `?? 0` here is
-        // what made "not available" look like a real 0% margin.
-        grossMarginValue:
-          overview.gross_margin_value == null
-            ? null
-            : Number(overview.gross_margin_value),
-        grossMarginPct:
-          overview.gross_margin_pct == null
-            ? null
-            : Number(overview.gross_margin_pct),
-        moneyRestricted: overview.money_restricted === true,
-        integrity: overview.integrity ?? null,
-      }
+    ? mapOverviewToFinancialKPIs(overview, overview.period_sales_90)
     : undefined;
 
   const monthlyNames = [

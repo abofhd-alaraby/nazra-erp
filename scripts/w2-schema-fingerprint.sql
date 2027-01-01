@@ -2,7 +2,7 @@
 -- W2 · بصمة مخطط (public + private) — أساس محفوظ ومقارنة تفشل تلقائيًا
 -- الاستخدام: psql "$DB" -X -At -f scripts/w2-schema-fingerprint.sql | sort
 -- كل سطر: نوع|مفتاح|قيمة. التغطية:
---   fn    الدوال: توقيع + md5(الجسم) + prosecdef + proconfig + القيم الافتراضية للوسائط
+--   fn    الدوال: توقيع + md5(الجسم) + prosecdef + proconfig + القيم الافتراضية للوسائط + المالك
 --   acl   منح الدوال بالتوقيع الكامل (grantee + privilege)
 --   pol   السياسات: cmd/qual/with_check/roles
 --   rel   الجداول والتسلسلات: علَم RLS + المالك + نوع الكائن
@@ -18,9 +18,13 @@
 --   cmt    التعليقات: الجداول والعروض والتسلسلات والدوال
 --   view  العروض: الاسم + التعريف
 -- مش مغطّى (مقصود، وبيتقال في التقرير): محتوى الجداول · الإحصاءات · الأدوار نفسها ·
---   سياسات RLS على مستوى الأعمدة (مفيش في القاعدة) · إعدادات الخادم.
+--   سياسات RLS على مستوى الأعمدة (مفيش في القاعدة) · إعدادات الخادم · الكائنات برّه
+--   النطاقين (public/private) ما عدا منح المخططات.
 -- ============================================================================
-select 'fn|'||p.oid::regprocedure::text||'|'||md5(coalesce(p.prosrc,''))||'|'||p.prosecdef||'|'||coalesce(array_to_string(p.proconfig,','),'')||'|'||md5(coalesce(pg_get_function_arguments(p.oid),''))
+-- (مراجعة ١٠١، البند ١) **مالك الدالة** بقى في السطر: كان غايب، فدالة ممكن ترجع
+-- لمالك مختلف (وبالتالي تتغلّب على RLS أو تشتغل بصلاحيات تانية) والبصمة ما تلاحظش.
+-- الترتيب: نوع|توقيع|md5(الجسم)|prosecdef|proconfig|md5(الوسائط)|المالك
+select 'fn|'||p.oid::regprocedure::text||'|'||md5(coalesce(p.prosrc,''))||'|'||p.prosecdef||'|'||coalesce(array_to_string(p.proconfig,','),'')||'|'||md5(coalesce(pg_get_function_arguments(p.oid),''))||'|'||pg_get_userbyid(p.proowner)
 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private')
 union all
 select 'acl|'||p.oid::regprocedure::text||'|'||case when a.grantee=0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end||'|'||a.privilege_type

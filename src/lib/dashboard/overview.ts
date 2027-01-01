@@ -1,0 +1,169 @@
+/**
+ * (مراجعة ١٠١، البند ٣) الوصلة بين رد الخادم واللي الشاشة بتقراه.
+ *
+ * المشكلة اللي الملف ده بيقفلها: الاختبارات كانت بتقيس شكل رد الخادم لوحده،
+ * والكارت لوحده بحمولة مكتوبة بالإيد — والخطأ اللي بيقع بينهم (اسم حقل، أو
+ * حالة مش مترجَمة) ما كانش بيتقاس. الخريطة دي دالة نقية: بتاخد **رد الخادم
+ * الفعلي** (snake_case) وبترجّعه للي الكارت بيقراه، فالاختبار بيقدر يمشي من
+ * الحمولة الحقيقية للنص المعروض على الشاشة.
+ */
+
+import { computeDso, DSO_PERIOD_DAYS } from "@/lib/dashboard/dso";
+
+/** الحقول اللي بترسلها `get_dashboard_overview` واللي اللوحة بتقراها. */
+export interface DashboardOverviewPayload {
+  customers_count?: number;
+  products_count?: number;
+  invoices_count?: number;
+  quotations_count?: number;
+  current_period_invoices?: number;
+  previous_period_invoices?: number;
+  monthly_sales?: { month: string; sales: number }[];
+  today_revenue?: number;
+  mtd_revenue?: number;
+  outstanding_ar?: number;
+  overdue_ar?: number;
+  cash_balance?: number;
+  pending_approvals?: number;
+  dso_days?: number;
+  gross_margin_value?: number | null;
+  gross_margin_pct?: number | null;
+  money_restricted?: boolean;
+  integrity?: DashboardIntegrityPayload | null;
+  error?: string;
+}
+
+export interface DashboardIntegrityPayload {
+  suspect_rows?: number;
+  basis_rows?: number;
+  unknown_cost_rows?: number;
+  margin_rows?: number;
+  /** بنود الشهر اللي فواتيرها لسه مش معتمدة (مسودة/معلقة) */
+  month_items_unapproved?: number;
+  /**
+   * حالة الهامش الصريحة من الخادم:
+   * suspect_rows · pending_approval · no_rows · zero_revenue · estimated · complete
+   */
+  margin_state?: string | null;
+  margin_basis?: string | null;
+  partial_fields?: string[];
+  estimated_fields?: string[];
+  code?: string | null;
+}
+
+export interface FinancialKPIsMapped {
+  todayRevenue: number;
+  mtdRevenue: number;
+  outstandingAR: number;
+  overdueAR: number;
+  cashBalance: number;
+  pendingApprovals: number;
+  dsoDays: number | null;
+  grossMarginValue: number | null;
+  grossMarginPct: number | null;
+  moneyRestricted?: boolean;
+  integrity?: DashboardIntegrityPayload | null;
+}
+
+/**
+ * رد الخادم ⇒ أرقام الكارت. `?? 0` مسموح على العدادات بس: حقل الهامش المحجوب
+ * لازم يفضل `null` لحد الكارت، لأن الصفر بيرسم هامشًا حقيقيًا.
+ */
+export function mapOverviewToFinancialKPIs(
+  overview: DashboardOverviewPayload,
+  periodSales90: number,
+): FinancialKPIsMapped {
+  return {
+    todayRevenue: Number(overview.today_revenue ?? 0),
+    mtdRevenue: Number(overview.mtd_revenue ?? 0),
+    outstandingAR: Number(overview.outstanding_ar ?? 0),
+    overdueAR: Number(overview.overdue_ar ?? 0),
+    cashBalance: Number(overview.cash_balance ?? 0),
+    pendingApprovals: Number(overview.pending_approvals ?? 0),
+    dsoDays: computeDso({
+      openReceivables: Number(overview.outstanding_ar ?? 0),
+      periodSales: periodSales90,
+      periodDays: DSO_PERIOD_DAYS,
+    }),
+    grossMarginValue:
+      overview.gross_margin_value == null
+        ? null
+        : Number(overview.gross_margin_value),
+    grossMarginPct:
+      overview.gross_margin_pct == null
+        ? null
+        : Number(overview.gross_margin_pct),
+    moneyRestricted: overview.money_restricted === true,
+    integrity: overview.integrity ?? null,
+  };
+}
+
+/** رسائل الحالات اللي المستخدم بيفهمها بدل الخطأ التقني الخام. */
+export const DASHBOARD_ERROR_MESSAGES = {
+  inactive: "حسابك موقوف. اللوحة مش هتفتح لحد ما مدير النظام يرجّع الحساب نشط.",
+  noTenant: "مفيش شركة مربوطة بحسابك. اطلب من مدير النظام يضيفك لشركة.",
+  noDefaultTenant:
+    "فيه عضوية ليك بس مش محددة كافتراضية، ومحاولة الإصلاح ما نجحتش. راجع مدير النظام.",
+  unauthenticated: "مش مسجل دخول. سجّل الدخول تاني.",
+  generic: "اللوحة مش قادرة تحمّل بياناتها دلوقتي. جرّب تحديث الصفحة.",
+} as const;
+
+const rawMessage = (error: unknown): string => {
+  if (!error) return "";
+  if (typeof error === "string") return error;
+  const e = error as {
+    message?: string;
+    details?: string;
+    hint?: string;
+    code?: string;
+  };
+  return [e.message, e.details, e.hint, e.code].filter(Boolean).join(" ");
+};
+
+/**
+ * (مراجعة ١٠١، البند ٤) الحساب الموقوف: القاعدة بترمي `ACCOUNT_INACTIVE`، والرسالة
+ * كانت بتوصل للمستخدم كنص تقني. هنا بتتحوّل لتفسير عربي مفهوم — والرسالة الأصلية
+ * بتتحفظ في `cause` للتصحيح، مش على الشاشة.
+ */
+export function describeDashboardError(error: unknown): Error {
+  const raw = rawMessage(error);
+  if (/ACCOUNT_INACTIVE/i.test(raw)) {
+    return new Error(DASHBOARD_ERROR_MESSAGES.inactive, { cause: error });
+  }
+  if (/NOT_AUTHENTICATED|JWT|invalid claim|missing sub/i.test(raw)) {
+    return new Error(DASHBOARD_ERROR_MESSAGES.unauthenticated, {
+      cause: error,
+    });
+  }
+  const fallback = raw.trim() || DASHBOARD_ERROR_MESSAGES.generic;
+  return new Error(fallback, { cause: error });
+}
+
+/**
+ * نتيجة إصلاح العضوية الافتراضية ⇒ هل نعيد المحاولة؟ (مراجعة ١٠١، البند ٧)
+ * `repaired` و`ok` معناهم إن فيه شركة افتراضية دلوقتي. الباقي ليه رسالته.
+ */
+export function describeTenantRepair(status: string | null | undefined): {
+  retry: boolean;
+  message: string | null;
+} {
+  switch (status) {
+    case "repaired":
+    case "ok":
+      return { retry: true, message: null };
+    case "inactive":
+      return { retry: false, message: DASHBOARD_ERROR_MESSAGES.inactive };
+    case "no_membership":
+      return { retry: false, message: DASHBOARD_ERROR_MESSAGES.noTenant };
+    case "unauthenticated":
+      return {
+        retry: false,
+        message: DASHBOARD_ERROR_MESSAGES.unauthenticated,
+      };
+    default:
+      return {
+        retry: false,
+        message: DASHBOARD_ERROR_MESSAGES.noDefaultTenant,
+      };
+  }
+}

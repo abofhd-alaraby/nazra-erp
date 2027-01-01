@@ -64,6 +64,14 @@ interface KpiCard {
   estimated?: boolean;
   /** short reason shown as a visible second line on the mobile chip (no hover there) */
   mobileNote?: string;
+  /**
+   * (مراجعة ١٠١، البند ٢) the chip's short badge. It names **the state**, so a phone
+   * user sees which of the three reasons applies without hovering — «محجوب»,
+   * «مش معتمد», «مفيش بنود», «تقديري» — instead of one generic «ناقص» for all of them.
+   */
+  marker?: string;
+  /** the server's explicit margin state, carried for inspection in the DOM */
+  marginState?: string;
 }
 
 const fmtCurrency = (n: number) => formatCompactEGP(n);
@@ -115,6 +123,86 @@ const MARGIN_NO_ROWS_REASON =
 /** (مراجعة 101) فيه بنود، بس مش صالحة للحساب — مش «مفيش بنود»، ومش صفر. */
 const MARGIN_INVALID_ROWS_REASON =
   "فيه بنود في الشهر غير صالحة للحساب (منتجاتها مش من صفوف شركتنا)، فالهامش محجوب. العدّاد بيقول عددها، والرقم مش صفر.";
+/** (مراجعة 101، البند ٢) بنود موجودة، بس فواتيرها لسه مش معتمدة — الحالة التالتة. */
+const MARGIN_PENDING_REASON =
+  "فيه بنود في الشهر، بس فواتيرها لسه مش معتمدة (مسودة أو معلقة)، فمش داخلة حساب الهامش. ده مش «مفيش بنود»، ومش صفر.";
+/** (مراجعة 101، البند ٤) بنود موجودة وإيرادها صفر: النسبة مش محسوبة أصلًا. */
+const MARGIN_ZERO_REVENUE_REASON =
+  "إيراد بنود الشهر صفر، فالنسبة مش محسوبة. النسبة مش ٠٪ — الصفر نسبة حقيقية لبنود ليها إيراد.";
+/** (مراجعة ١٠١، البند ٢) الخادم ما قالش السبب. السبب الغائب مش سبب: ممنوع نألّفه. */
+const MARGIN_UNKNOWN_REASON =
+  "الهامش محجوب، بس الرد مش حامل سبب الحجب. الرقم مش صفر، والسبب لازم ييجي من الخادم قبل ما نقول حاجة محددة.";
+
+/**
+ * (مراجعة ١٠١، البند ٢) حالة الهامش **واحدة**، والسبب والعلامة والسطر بيتولدوا منها
+ * مرة واحدة. الشريحة المحمولة والكارت على المكتب بيقروا نفس الوصف، فمستحيل يقولوا
+ * سببين مختلفين لنفس الحالة — وده اللي كان بيحصل قبل كده.
+ */
+type MarginState =
+  | "complete"
+  | "estimated"
+  | "suspect_rows"
+  | "pending_approval"
+  | "no_rows"
+  | "zero_revenue"
+  | "pct_withheld"
+  | "unknown";
+
+interface MarginView {
+  marker?: string;
+  /** short reason: visible second line on the phone chip **and** the desktop line */
+  note?: string;
+  /** full reason: tooltip + aria-label */
+  title?: string;
+}
+
+const MARGIN_VIEWS: Record<MarginState, MarginView> = {
+  complete: {},
+  estimated: {
+    marker: "تقديري",
+    note: `الرقم تقديري — ${MARGIN_ESTIMATED_HINT}`,
+    title: MARGIN_ESTIMATED_HINT,
+  },
+  suspect_rows: {
+    marker: "محجوب",
+    note: "بنود غير صالحة للحساب — مش صفر",
+    title: MARGIN_INVALID_ROWS_REASON,
+  },
+  pending_approval: {
+    marker: "مش معتمد",
+    note: "فواتير الشهر لسه مش معتمدة — مش صفر",
+    title: MARGIN_PENDING_REASON,
+  },
+  no_rows: {
+    marker: "مفيش بنود",
+    note: "مفيش بنود الشهر — مش صفر",
+    title: MARGIN_NO_ROWS_REASON,
+  },
+  zero_revenue: {
+    marker: "مش محسوبة",
+    note: "إيراد البنود صفر — النسبة مش محسوبة",
+    title: MARGIN_ZERO_REVENUE_REASON,
+  },
+  pct_withheld: {
+    marker: "النسبة غير متاحة",
+    note: "النسبة غير متاحة — الرقم ده الهامش",
+    title: MARGIN_PCT_WITHHELD_REASON,
+  },
+  unknown: {
+    marker: "ناقص",
+    note: "سبب الحجب مش متاح — مش صفر",
+    title: MARGIN_UNKNOWN_REASON,
+  },
+};
+
+const KNOWN_MARGIN_STATES: MarginState[] = [
+  "complete",
+  "estimated",
+  "suspect_rows",
+  "pending_approval",
+  "no_rows",
+  "zero_revenue",
+];
 
 const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
   const tone = toneClasses[card.tone];
@@ -153,6 +241,7 @@ const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
           <p
             data-amount={card.exact !== undefined ? "" : undefined}
             data-integrity={card.integrityCode}
+            data-margin-state={card.marginState}
             data-estimated={card.estimated ? "" : undefined}
             title={card.title ?? card.exact}
             dir={card.exact && card.value !== "—" ? "ltr" : undefined}
@@ -222,16 +311,47 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
   // السليمة ولا لقول إن الرقم ناقص وهو كامل.
   const partialFields = data.integrity?.partial_fields ?? [];
   const estimatedFields = data.integrity?.estimated_fields ?? [];
-  const pctWithheld = data.grossMarginPct == null || partialFields.includes("gross_margin_pct");
-  const valueWithheld = data.grossMarginValue == null || partialFields.includes("gross_margin_value");
+  const pctWithheld =
+    data.grossMarginPct == null || partialFields.includes("gross_margin_pct");
+  const valueWithheld =
+    data.grossMarginValue == null ||
+    partialFields.includes("gross_margin_value");
   const marginEstimated = estimatedFields.includes("gross_margin_value");
   const basisRows = data.integrity?.basis_rows ?? 0;
   const marginRows = data.integrity?.margin_rows;
   const invalidRows = data.integrity?.suspect_rows ?? 0;
-  // (مراجعة 101) «مفيش بنود» تقال بس لما يكون فيه صفر بنود فعلًا. وجود بنود مش صالحة
-  // للحساب حالة تانية: العدّاد بيفضل صح، والسبب بيقول إنها غير صالحة.
-  const noMarginRows = marginRows === 0 && invalidRows === 0;
-  const marginRowsInvalid = invalidRows > 0;
+  const unapprovedRows = data.integrity?.month_items_unapproved ?? 0;
+  // (مراجعة ١٠١، البند ٢) الحالة من الخادم. لو الخادم بعت حالة معروفة، هي الحاكم.
+  // ولو `integrity` موجودة بلا حالة (رد أقدم)، بنستنتج من العدّادات زي الأول.
+  // ولو `integrity` غايبة خالص، السبب **مش معروف** — وممنوع نطبع سببًا محددًا.
+  const explicitState = data.integrity?.margin_state;
+  const marginState: MarginState = (() => {
+    if (
+      explicitState &&
+      KNOWN_MARGIN_STATES.includes(explicitState as MarginState)
+    ) {
+      return explicitState as MarginState;
+    }
+    if (!data.integrity) {
+      return pctWithheld || valueWithheld ? "unknown" : "complete";
+    }
+    if (invalidRows > 0) return "suspect_rows";
+    if (marginRows === 0 && unapprovedRows > 0) return "pending_approval";
+    if (marginRows === 0) return "no_rows";
+    if (marginEstimated) return "estimated";
+    if (pctWithheld && !valueWithheld) return "pct_withheld";
+    return pctWithheld ? "suspect_rows" : "complete";
+  })();
+  const marginView = MARGIN_VIEWS[marginState];
+  const marginNote = (() => {
+    if (marginState === "suspect_rows" && invalidRows > 0) {
+      return `بنود غير صالحة للحساب (${invalidRows}) — مش صفر`;
+    }
+    if (marginState === "pending_approval" && unapprovedRows > 0) {
+      return `${unapprovedRows} بند فواتيره لسه مش معتمدة — مش صفر`;
+    }
+    return marginView.note;
+  })();
   // (مراجعة 101) النسبة محسوبة على إيراد البنود، ورقم الإيراد المعروض على الشاشة
   // إجمالي فواتير. الفرق بيتقال مكتوب بدل ما الرقمين يبانوا من غير تفسير.
   const marginBasisNote =
@@ -268,6 +388,8 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
       //  • both withheld → "غير متاح" with the reason. Never 0, never "destructive"
       //    from a null falling through the comparisons.
       label: "هامش الربح (شهري)",
+      // (مراجعة ١٠١، البند ٢) كل الحالات بتقرا من وصف واحد: العلامة والسبب المختصر
+      // والسبب الكامل. الشريحة على الموبايل والكارت على المكتب ما بيقدروش يختلفوا.
       ...(!pctWithheld
         ? {
             value: `${data.grossMarginPct}%`,
@@ -282,34 +404,33 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
                   : "destructive",
             estimated: marginEstimated,
             integrityCode: data.integrity?.code ?? undefined,
+            marker: marginView.marker,
+            mobileNote: marginState === "estimated" ? marginNote : undefined,
+            marginState,
           }
         : !valueWithheld
           ? {
               value: fmtCurrency(data.grossMarginValue as number),
-              title: MARGIN_PCT_WITHHELD_REASON,
-              mobileNote: "النسبة غير متاحة — الرقم ده الهامش",
-              hint: marginEstimated
-                ? `النسبة غير متاحة — ده الهامش · ${MARGIN_ESTIMATED_HINT}`
-                : "النسبة غير متاحة — ده الهامش",
+              title: marginView.title,
+              mobileNote: marginNote,
+              hint: marginNote,
               tone: "info",
               estimated: marginEstimated,
-              integrityCode: data.integrity?.code ?? "DASHBOARD_DATA_INCOMPLETE",
+              integrityCode:
+                data.integrity?.code ?? "DASHBOARD_DATA_INCOMPLETE",
+              marker: marginView.marker,
+              marginState,
             }
           : {
               value: "غير متاح",
-              title: noMarginRows
-                ? MARGIN_NO_ROWS_REASON
-                : marginRowsInvalid
-                  ? MARGIN_INVALID_ROWS_REASON
-                  : MARGIN_BOTH_WITHHELD_REASON,
-              mobileNote: noMarginRows
-                ? "مفيش بنود الشهر — مش صفر"
-                : marginRowsInvalid
-                  ? `بنود غير صالحة للحساب (${invalidRows}) — مش صفر`
-                  : "بنود مش من شركتنا — الرقم مش كامل",
-              hint: "بيانات ناقصة — مش صفر",
+              title: marginView.title ?? MARGIN_BOTH_WITHHELD_REASON,
+              mobileNote: marginNote,
+              hint: marginNote ?? "بيانات ناقصة — مش صفر",
               tone: "info",
-              integrityCode: data.integrity?.code ?? "DASHBOARD_DATA_INCOMPLETE",
+              integrityCode:
+                data.integrity?.code ?? "DASHBOARD_DATA_INCOMPLETE",
+              marker: marginView.marker,
+              marginState,
             }),
       icon: Percent,
       href: "/reports",
@@ -412,11 +533,8 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
             // (مراجعة 101) تلميح النقص/التقدير لازم يبان على الموبايل كمان:
             // علامة قصيرة في الشريحة + السبب الكامل في title/aria-label.
             marker={
-              c.estimated
-                ? "تقديري"
-                : c.integrityCode
-                  ? "ناقص"
-                  : undefined
+              c.marker ??
+              (c.estimated ? "تقديري" : c.integrityCode ? "ناقص" : undefined)
             }
             hint={c.title ?? c.hint}
             note={c.mobileNote}

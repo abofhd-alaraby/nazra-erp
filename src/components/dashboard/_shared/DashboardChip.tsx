@@ -88,43 +88,45 @@ export const DashboardChip = memo(function DashboardChip({
       className={cn(
         "shrink-0 inline-flex px-3 rounded-lg text-xs font-medium border",
         "text-foreground transition-all duration-200 active:scale-95",
-        note ? "flex-col items-start justify-center gap-0.5 py-1" : "items-center gap-1.5 h-9",
+        note
+          ? "flex-col items-start justify-center gap-0.5 py-1"
+          : "items-center gap-1.5 h-9",
         t.bg,
       )}
       title={hint}
       aria-label={`${label}: ${value}${marker ? ` (${marker})` : ""}${hint ? ` — ${hint}` : ""}`}
     >
       <span className="inline-flex items-center gap-1.5">
-      <Icon className={cn("h-3.5 w-3.5 shrink-0", t.icon)} />
-      <span className="truncate max-w-[110px]">{label}</span>
-      <span
-        className={cn(
-          "text-3xs font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1.5 tabular-nums",
-          t.count,
-        )}
-      >
-        {value}
-      </span>
-      {marker && (
-        <span className="text-3xs font-bold text-muted-foreground shrink-0">
-          {marker}
-        </span>
-      )}
-      {trend !== null && trend !== undefined && (
+        <Icon className={cn("h-3.5 w-3.5 shrink-0", t.icon)} />
+        <span className="truncate max-w-[110px]">{label}</span>
         <span
           className={cn(
-            "inline-flex items-center gap-0.5 text-3xs tabular-nums",
-            trend >= 0 ? "text-success" : "text-destructive",
+            "text-3xs font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1.5 tabular-nums",
+            t.count,
           )}
         >
-          {trend >= 0 ? (
-            <TrendingUp className="h-2.5 w-2.5" />
-          ) : (
-            <TrendingDown className="h-2.5 w-2.5" />
-          )}
-          {formatPercent(Math.abs(trend) / 100, 0)}
+          {value}
         </span>
-      )}
+        {marker && (
+          <span className="text-3xs font-bold text-muted-foreground shrink-0">
+            {marker}
+          </span>
+        )}
+        {trend !== null && trend !== undefined && (
+          <span
+            className={cn(
+              "inline-flex items-center gap-0.5 text-3xs tabular-nums",
+              trend >= 0 ? "text-success" : "text-destructive",
+            )}
+          >
+            {trend >= 0 ? (
+              <TrendingUp className="h-2.5 w-2.5" />
+            ) : (
+              <TrendingDown className="h-2.5 w-2.5" />
+            )}
+            {formatPercent(Math.abs(trend) / 100, 0)}
+          </span>
+        )}
       </span>
       {note && (
         <span className="text-3xs text-muted-foreground leading-tight text-start">

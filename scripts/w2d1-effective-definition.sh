@@ -95,7 +95,12 @@ if [ -n "${W2D1_ACL_BEFORE:-}" ] && [ -f "${W2D1_ACL_BEFORE}" ]; then
   fi
   echo "EFFECTIVE-DEFINITION: مالك الهدف ($OWNER_NOW) ومنحه زي ما كانوا قبل الحزمة"
 else
-  echo "EFFECTIVE-DEFINITION: تحذير — مفيش لقطة منح قبل الحزمة (W2D1_ACL_BEFORE)، فالمنح اتطبعوا وما اتقارنوش"
+  # (مراجعة ١٠١، البند ١) التحذير كان **تحذير**: السكربت المنفرد كان بيطبع المنح
+  # ويعدّي. يعني فحص «المنح والمالك ما اتغيّروش» كان ممكن يتخطى بلا ما حد يعرف.
+  # الغياب بقى فشل صريح: الفحص مالوش معنى من غير الحالة اللي قبلها.
+  echo "::error::W2-D1 effective: مفيش لقطة مالك/منح قبل الحزمة (W2D1_ACL_BEFORE) — الفحص مش هيقدر يقارن، ومش هيعدّي بالتحذير"
+  echo "::error::W2-D1 effective: شغّله من scripts/w2d1-rollback-measure.sh (هو اللي بيسجل اللقطة قبل التطبيق) أو مرّر W2D1_ACL_BEFORE=<ملف اللقطة>"
+  exit 1
 fi
 
 check_prop language plpgsql

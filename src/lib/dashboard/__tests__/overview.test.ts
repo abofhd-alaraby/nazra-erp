@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import {
+  DASHBOARD_ERROR_MESSAGES,
+  describeDashboardError,
+  describeTenantRepair,
+  mapOverviewToFinancialKPIs,
+} from "../overview";
+
+/**
+ * (مراجعة الشريك على #101، البندان ٤ و٧) الحساب الموقوف ومسار إصلاح العضوية:
+ * الاتنين كانوا بيرجّعوا للمستخدم نصًا تقنيًا أو رسالة بتطلب منه حاجة التطبيق
+ * نفسه يقدر يعملها. الاختبار بيقيس التحويل نفسه.
+ */
+describe("أخطاء اللوحة بتوصل بمعناها", () => {
+  it("ACCOUNT_INACTIVE ⇒ تفسير عربي مفهوم، والرسالة الخام بتتحفظ في cause", () => {
+    const raw = {
+      message: "ACCOUNT_INACTIVE",
+      details: "الحساب موقوف",
+      code: "42501",
+    };
+    const err = describeDashboardError(raw);
+    expect(err.message).toBe(DASHBOARD_ERROR_MESSAGES.inactive);
+    expect(err.message).not.toContain("ACCOUNT_INACTIVE");
+    expect((err.cause as { code?: string }).code).toBe("42501");
+  });
+
+  it("رسالة فيها ACCOUNT_INACTIVE جوّه نص أطول بتتحوّل كمان", () => {
+    expect(
+      describeDashboardError({ message: "error: ACCOUNT_INACTIVE raised" })
+        .message,
+    ).toBe(DASHBOARD_ERROR_MESSAGES.inactive);
+  });
+
+  it("خطأ مش معروف بيوصل بنصه بدل ما يتخبى", () => {
+    expect(describeDashboardError({ message: "network down" }).message).toBe(
+      "network down",
+    );
+  });
+});
+
+describe("مسار إصلاح العضوية الافتراضية", () => {
+  it("repaired/ok ⇒ إعادة المحاولة", () => {
+    expect(describeTenantRepair("repaired").retry).toBe(true);
+    expect(describeTenantRepair("ok").retry).toBe(true);
+  });
+
+  it("no_membership ⇒ رسالة «مفيش شركة»، مش إعادة محاولة", () => {
+    const out = describeTenantRepair("no_membership");
+    expect(out.retry).toBe(false);
+    expect(out.message).toBe(DASHBOARD_ERROR_MESSAGES.noTenant);
+  });
+
+  it("inactive ⇒ رسالة الحساب الموقوف", () => {
+    expect(describeTenantRepair("inactive").message).toBe(
+      DASHBOARD_ERROR_MESSAGES.inactive,
+    );
+  });
+
+  it("حالة غريبة/غايبة ⇒ رسالة الإصلاح الفاشل، مش إعادة محاولة صامتة", () => {
+    expect(describeTenantRepair(undefined).retry).toBe(false);
+    expect(describeTenantRepair(undefined).message).toBe(
+      DASHBOARD_ERROR_MESSAGES.noDefaultTenant,
+    );
+  });
+});
+
+describe("خريطة رد الخادم", () => {
+  it("الهامش المحجوب بيفضل null لحد الكارت (مش صفر)", () => {
+    const mapped = mapOverviewToFinancialKPIs(
+      {
+        gross_margin_value: null,
+        gross_margin_pct: null,
+        integrity: { margin_state: "suspect_rows", suspect_rows: 1 },
+      },
+      0,
+    );
+    expect(mapped.grossMarginValue).toBeNull();
+    expect(mapped.grossMarginPct).toBeNull();
+    expect(mapped.integrity?.margin_state).toBe("suspect_rows");
+  });
+
+  it("العدادات الفاضية بتتحوّل صفر، وحقل الهامش لأ", () => {
+    const mapped = mapOverviewToFinancialKPIs({}, 0);
+    expect(mapped.pendingApprovals).toBe(0);
+    expect(mapped.grossMarginValue).toBeNull();
+  });
+});

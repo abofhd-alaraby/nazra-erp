@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# ============================================================================
+# W2-D1 · تفريغ **رد الخادم الفعلي** لحمولات الواجهة (مراجعة الشريك على #101، البند ٣)
+# ----------------------------------------------------------------------------
+# المشكلة: اختبارات الخادم كانت بتقيس شكل الرد، واختبارات الكارت كانت بتقيس الكارت
+# على حمولة مكتوبة بالإيد — والوصلة بينهم ما كانتش مقاسة. السكربت ده بياخد الرد
+# الحقيقي من `public.get_dashboard_overview()` لكل حالة، ويكتبه ملفات JSON في
+# `src/components/dashboard/__tests__/__server-payloads__/`، واختبار الواجهة بيقرا
+# **نفس الملفات** ويمشي منها للنص المعروض.
+#
+# البوابة بتعيد التفريغ في كل تشغيل وبتقارنه بالملفات المثبتة (`diff`)، فأي فرق بين
+# رد الخادم والحمولة اللي الاختبار شغّال عليها = فشل صريح. يعني الملفات دي مش
+# «عيّنة مكتوبة بالإيد»، هي مخرجات الخادم من نفس الشجرة.
+#
+# الاستخدام: DB="postgres://..." bash scripts/w2d1-payload-dump.sh [OUTDIR]
+# شرط: `scripts/w2d1-fixture.sql` اشتغل على نفس القاعدة، والحزمة مطبَّقة.
+# ============================================================================
+set -uo pipefail
+DB="${DB:?لازم DB}"
+OUT="${1:-src/components/dashboard/__tests__/__server-payloads__}"
+PSQL=(psql "$DB" -X -q -tA -v ON_ERROR_STOP=1)
+TA=11111111-1111-1111-1111-111111111111
+U_ADMIN=aaaaaaaa-0000-0000-0000-000000000001
+mkdir -p "$OUT" || exit 2
+
+# الرد كما بيرجع للمستخدم (authenticated + claim)، والحمولة بتتطبَّع في معاملة بترجع:
+# كل حالة بتبدأ من نفس بيانات التجهيز، فالأرقام قابلة للتكرار.
+payload() { # setup_sql
+  printf "begin;\nselect set_config('request.jwt.claim.sub','%s',true);\n%s\nset local role authenticated;\nselect public.get_dashboard_overview()::text; rollback;" "$U_ADMIN" "$1" \
+    | "${PSQL[@]}" -f - 2>&1 | tail -1
+}
+
+# مفتاح الشهر هو الحقل الوحيد اللي بيتغيّر مع الوقت. بيتطبَّع لـ`YYYY-MM` عشان الملف
+# المثبت يفضل صالح في أي شهر، وده معلن في الوثيقة (مفيش تطبيع لحقل تاني).
+normalize() { jq -S '(.monthly_sales[]?.month) |= "YYYY-MM"'; }
+
+emit() { # name setup_sql
+  local name="$1" out
+  out=$(payload "$2")
+  if ! printf '%s' "$out" | jq -e . >/dev/null 2>&1; then
+    echo "::error::W2-D1 payload: الحالة $name ما رجّعتش JSON صالح: $(printf '%s' "$out" | head -c 300)"
+    exit 1
+  fi
+  if printf '%s' "$out" | jq -e 'has("error")' >/dev/null 2>&1; then
+    echo "::error::W2-D1 payload: الحالة $name رجّعت خطأ: $(printf '%s' "$out" | head -c 200)"
+    exit 1
+  fi
+  printf '%s' "$out" | normalize > "$OUT/$name.json"
+  echo "PAYLOAD $name → $OUT/$name.json ($(wc -c < "$OUT/$name.json") بايت)"
+}
+
+# إدخال فاتورة زي التطبيق: pending ← البنود ← الاعتماد.
+mk_invoice() { # id number product price [approve]
+  printf "insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id,created_at) values ('%s','%s','pending','pending','%s',%s,%s,'88888888-0000-0000-0000-000000000001',now());\n" "$1" "$2" "$TA" "$4" "$4"
+  printf "insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'%s','%s',1,%s,%s,'%s');\n" "$1" "$3" "$4" "$4" "$TA"
+  if [ "${5:-1}" = "1" ]; then
+    printf "update public.invoices set approval_status='approved', status='approved' where id='%s';\n" "$1"
+  fi
+}
+
+CLEAN=$(mk_invoice '33333333-0000-0000-0000-0000000000f1' 'W2-D1-P-C' '99999999-0000-0000-0000-000000000003' 10)
+UNKNOWN=$(mk_invoice '33333333-0000-0000-0000-0000000000f2' 'W2-D1-P-U' '99999999-0000-0000-0000-000000000001' 10)
+SUSPECT=$(mk_invoice '33333333-0000-0000-0000-0000000000f3' 'W2-D1-P-S' '99999999-0000-0000-0000-000000000002' 10)
+ZERO=$(mk_invoice '33333333-0000-0000-0000-0000000000f4' 'W2-D1-P-Z' '99999999-0000-0000-0000-000000000001' 0)
+
+# ١) شهر سليم: بند معتمد وتكلفته معروفة ⇒ الهامش رقم كامل، ومفيش علامة ولا سبب.
+emit healthy "$CLEAN"
+# ٢) تكلفة غير معروفة ⇒ الهامش تقديري (علامة، مش صفر).
+emit estimated_unknown_cost "$UNKNOWN"
+# ٣) بند منتجه من شركة تانية ⇒ حجب كامل مع سبب.
+emit suspect_blocked "$CLEAN
+$SUSPECT"
+# ٤) بنود الشهر فواتيرها لسه مش معتمدة (فاتورة التجهيز المعلقة) ⇒ مش «مفيش بنود».
+emit pending_approval ""
+# ٥) شهر فاضي فعلًا: مفيش بنود ولا فواتير ⇒ «مفيش بنود».
+emit no_rows "delete from public.invoice_items where tenant_id = '$TA';
+delete from public.invoices where tenant_id = '$TA';"
+# ٦) بنود موجودة وإيرادها صفر ⇒ النسبة مش محسوبة (مش ٠٪).
+emit zero_revenue "delete from public.invoice_items where tenant_id = '$TA';
+delete from public.invoices where tenant_id = '$TA';
+$ZERO"
+echo "::notice::W2-D1 payload: ٦ حالات اتفَرّغت من رد الخادم نفسه"
