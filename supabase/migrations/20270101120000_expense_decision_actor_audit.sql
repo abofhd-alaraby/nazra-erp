@@ -56,6 +56,11 @@
 
 BEGIN;
 
+-- The `private` schema is not created anywhere in this repository's migrations (the
+-- functions that live in it are only ever referenced from other function bodies), so the
+-- build from scratch failed here with "schema private does not exist". Create it.
+CREATE SCHEMA IF NOT EXISTS private;
+
 -- ---------------------------------------------------------------------------
 -- 1. One actor resolver for both audit triggers
 -- ---------------------------------------------------------------------------
