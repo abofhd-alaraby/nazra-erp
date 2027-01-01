@@ -32,6 +32,24 @@
 --  الميجريشنز اللي بيحكم بالبصمة؛ ومفيش نسخة احتياطية بتتعمل تلقائيًا. النسخة
 --  الاحتياطية مسؤولية المشغّل قبل التنفيذ.
 --
+--  **الشرط المسبق (إثبات، مش استنتاج):** سجل التراجع `private.posting_package_rollback`
+--  لازم يكون فيه صف `step = 1` هو آخر صف للحزمة، **وحامل بصمة الكائنات اللي
+--  الخطوة ١ سلّمتها** (تعريف القيد + كتالوج المفاتيح + دالة الزر) + **محاولة
+--  التعبئة** (`backfill_run`) + **إصداري الملفين**. الملف ده بيعيد حساب البصمة
+--  ويقارنها قبل أي حاجة: اختلاف ⇒ رفض. يعني الأثر الأقدم من المحاولة الحالية
+--  مايكملش.
+--
+--  **حدود مكتوبة، مش محلولة:**
+--   · صفوف الربط المحذوفة بتتسجل (شركة · مفتاح · حساب)، لكن **الحسابات والأرصدة
+--     مابترجعش**، ومفيش جرد بيفرّق بين الحسابات اللي الحزمة أنشأتها والحسابات
+--     اللي كانت موجودة.
+--   · **الرجوع الكامل بيرجّع حالة أساس مش قابلة لاستخدام زر التجهيز**: القيد ١٤
+--     بيرفض PURCHASE_DISCOUNT اللي الدالة المستعادة بتكتبه. الحارس بيرفض الحالة
+--     الوسيطة غير المتسقة لكن **مايمنعهاش** من الحدوث، و**إعادة تطبيق الحزمة
+--     مش تراجع قابل للاستخدام** — دي إعادة تطبيق، بتغيّر الحالة تاني.
+--   · **مفيش اختبار تزامن ولا قفل صريح** في ملفَي التراجع: التراجع بيفترض إن
+--     مفيش كتابة متزامنة وقت تنفيذه.
+--
 --  الرفض — شرطان، وكل واحد بيرفض بالاسم:
 --   (أ) **تراجع التعبئة (الخطوة ١) ما اكتملش**: أي أثر من الحزمة لسه موجود —
 --       الدالتين الداخلية، جدول سجل التعبئة، جدول سجل الفشل، أو دالة الزر لسه
@@ -66,6 +84,9 @@ declare
   _body   text;
   _last_step int;
   _detail text;
+  _stored_fp text;
+  _stored_run text;
+  _now_fp text;
 begin
   if to_regclass('public.posting_account_map') is null then
     raise exception 'ROLLBACK_FAILED: public.posting_account_map مش موجود';
@@ -87,6 +108,32 @@ begin
   if _last_step is distinct from 1 then
     raise exception 'ROLLBACK_REFUSED: آخر صف مسجّل للحزمة هو % (المطلوب 1). الخطوة ١ من ٢ مش منفّذة، أو اتعملت بعدها خطوة ٢. نفّذ تراجع 20270101100100 الأول.',
       coalesce(_last_step::text, 'مفيش صف');
+  end if;
+
+  -- (أ٢) الأثر ده بتاع **المحاولة الحالية**؟ بنقارن بصمة الكائنات اللي الخطوة ١
+  --      سجّلتها بالحالة الحالية: تعريف القيد + كتالوج المفاتيح + دالة الزر.
+  --      أي اختلاف يعني إن الكائنات اتغيّرت بعد الخطوة ١ (إعادة تطبيق الحزمة،
+  --      محاولة تانية، تعديل يدوي) ⇒ الأثر أقدم من الحالة الحالية ⇒ رفض، مش متابعة.
+  select r.detail->>'fingerprint', r.detail->>'backfill_run'
+    into _stored_fp, _stored_run
+    from private.posting_package_rollback r
+   where r.package = '20270101_posting_map' and r.step = 1
+   order by r.id desc
+   limit 1;
+
+  if _stored_fp is null then
+    raise exception 'ROLLBACK_REFUSED: صف الخطوة ١ مش حامل بصمة الكائنات — مفيش طريقة أتأكد إنه لسه بيوصف الحالة الحالية. أعد تنفيذ الخطوة ١.';
+  end if;
+
+  select md5(
+           coalesce((select pg_get_constraintdef(oid) from pg_constraint where conname = 'posting_account_map_key_chk'), '') || '|' ||
+           coalesce((select pg_get_functiondef('private.posting_keys()'::regprocedure)), '') || '|' ||
+           coalesce((select pg_get_functiondef('public.ensure_logistics_posting_accounts()'::regprocedure)), '')
+         ) into _now_fp;
+
+  if _now_fp is distinct from _stored_fp then
+    raise exception 'ROLLBACK_REFUSED: بصمة الكائنات اتغيّرت بعد الخطوة ١ (المسجّل % · الحالي %). الأثر أقدم من الحالة الحالية — أعد تنفيذ الخطوة ١ على الحالة دي، مش تكمّل.',
+      _stored_fp, _now_fp;
   end if;
 
   -- (أ٢) تأكيد ثانوي: مفيش أثر من دوال/جداول الحزمة

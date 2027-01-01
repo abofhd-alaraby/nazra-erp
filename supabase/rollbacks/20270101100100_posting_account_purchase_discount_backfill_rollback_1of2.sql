@@ -54,11 +54,18 @@
 --   (أ) أي صف سجّلته الحزمة واتغيّر بعدها (الخريطة عند نفس الشركة/المفتاح بقت
 --       على حساب تاني) ⇒ الصف بقى كتابة مصدر تاني ⇒ رفض بالاسم.
 --   (ب) أي صف PURCHASE_DISCOUNT مش مسجّل في السجل ⇒ رفض بالاسم.
---   (ج) أي صف من صفوف الحزمة **اتعمل عليه ترحيل بعد ما الحزمة كتبته** (قيد مرحّل
---       أو سطر في document_posting_log على نفس الحساب بعد `created_at` للسجل) ⇒
---       رفض بالاسم. السبب: الرجوع بيشيل الربط، والمستند بيفضل قائم ومعتمد على
---       الربط اللي اترحّل عليه — زي إشعار دائن اتعمل على SALES_RETURNS بعد
---       الحزمة. الرجوع مابيكسرش سلسلة مستند؛ بيرفض ويقول المستند إيه.
+--   (ج) **أي نشاط محاسبي على الحساب بعد ما الحزمة كتبت الربط** ⇒ رفض بالاسم.
+--       القاعدة بالظبط (نفس اللي الكود بيعمله، ومفيش أضيق منها):
+--         **أي سطر في journal_entries على الحساب اللي الربط بيشاور عليه، لقيد
+--         `created_at` بتاعه ≥ وقت كتابة الربط، لنفس الشركة** — مرحّل أو مسودة،
+--         أي `source_type`، ومن غير أي شرط على document_posting_log.
+--       يعني الرفض على مستوى **(الشركة · الحساب · الزمن)**، **مش** على مستوى
+--       «مستند بيعتمد على المفتاح». نشاط شراء عادي على نفس الحساب بعد الحزمة
+--       بيفرّض الرفض كمان — وده مقصود: الربط بيتشال والحساب اللي القيود بتشاور
+--       عليه بيفضل بلا الربط اللي اترحّل عليه.
+--       ملاحظة أمانة: الوصف القديم هنا كان بيقول «قيد مرحّل أو سطر في
+--       document_posting_log» — أضيق من الكود. اتوحّد على القاعدة اللي فوق،
+--       والسلوك مااتضيّقش.
 --  وده نتيجة عملية مقصودة: **وجود رابط بالمفتاح غير مسجّل وقت تشغيل التراجع
 --  بيمنع الرجوع** لحد ما يتراجع عن الصف ده أو يتسجل مصدره — مش افتراض مهلة.
 --
@@ -166,7 +173,7 @@ begin
      and coalesce(j.created_at, j.journal_date::timestamptz) >= l.created_at;
 
   if _used > 0 then
-    raise exception 'ROLLBACK_REFUSED: % ربط من الحزمة اتعمل عليه ترحيل بعد ما الحزمة كتبته (%). الرجوع بيشيل الربط والمستند بيفضل معتمد عليه — راجع المستندات دي الأول.', _used, _detail3;
+    raise exception 'ROLLBACK_REFUSED: % ربط من الحزمة عليه نشاط محاسبي بعد ما الحزمة كتبته (%). القاعدة: أي سطر قيد على نفس الحساب، لقيد تاريخه ≥ وقت كتابة الربط، لنفس الشركة — مرحّل أو مسودة. الرجوع بيشيل الربط والحساب بيفضل بلا ربط — راجع النشاط ده الأول.', _used, _detail3;
   end if;
 
   select count(*) into _target
@@ -196,6 +203,13 @@ select '20270101_posting_map', 1, count(*),
             'tenant_id',  tenant_id,
             'posting_key', posting_key,
             'account_id', account_id)), '[]'::jsonb),
+         -- المحاولة اللي الربط اتكتب فيها (run_id من سجل التعبئة) — مش اسم حزمة
+         -- ثابت. لو السجل فاضي، بتتسجل null صريح.
+         'backfill_run', (select l.run_id::text from private.posting_map_backfill_log l
+                            order by l.created_at desc, l.id desc limit 1),
+         -- إصداري الملفين اللي التراجع ده بيخصهم
+         'package_files', jsonb_build_array('20270101100000_posting_account_key_catalog',
+                                            '20270101100100_posting_account_purchase_discount_backfill'),
          'accounts_not_restored', true)
   from gone;
 
@@ -281,6 +295,32 @@ begin
   raise notice 'ROLLBACK (خطوة ١ من ٢): التعريف المستعاد بيسقط على balance_type (مش normal_balance_type)';
 end
 $v$;
+
+-- (٢ج) بصمة الكائنات اللي الخطوة ٢ هتقارنها: تعريف القيد + كتالوج المفاتيح +
+--      دالة الزر المستعادة. بتتحسب **بعد** الاستعادة، فبتوصف الحالة اللي الخطوة ١
+--      سلّمتها بالظبط. لو أي حاجة فيهم اتغيّرت قبل الخطوة ٢ (إعادة تطبيق الحزمة،
+--      محاولة تانية، تعديل يدوي) البصمة ماب تتطابقش والخطوة ٢ بترفض.
+do $fp$
+declare
+  _fp text;
+  _run text;
+begin
+  select md5(
+           coalesce((select pg_get_constraintdef(oid) from pg_constraint where conname = 'posting_account_map_key_chk'), '') || '|' ||
+           coalesce((select pg_get_functiondef('private.posting_keys()'::regprocedure)), '') || '|' ||
+           coalesce((select pg_get_functiondef('public.ensure_logistics_posting_accounts()'::regprocedure)), '')
+         ) into _fp;
+
+  select l.run_id::text into _run from private.posting_map_backfill_log l
+   order by l.created_at desc, l.id desc limit 1;
+
+  update private.posting_package_rollback
+     set detail = detail || jsonb_build_object('fingerprint', _fp, 'backfill_run', _run)
+   where package = '20270101_posting_map' and step = 1;
+
+  raise notice 'ROLLBACK (خطوة ١ من ٢): بصمة الكائنات % · محاولة التعبئة %', _fp, coalesce(_run, '(مفيش صفوف)');
+end
+$fp$;
 
 -- (٣) الدالتان اللي الحزمة ضافتها
 DROP FUNCTION if exists private.ensure_posting_map_for_tenant(uuid);
