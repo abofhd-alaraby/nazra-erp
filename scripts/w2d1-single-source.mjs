@@ -15,7 +15,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const DIR = "supabase/migrations";
-const D1 = "20261231023000_w2_d1_dashboard_tenant_scope.sql";
+// (مراجعة #96) الحارس بيدوّر على **الحزمة** بنسختها من الاسم، مش على رقم تاريخ
+// بالحرف: رقم الملف بيتغيّر (اتغيّر مرة من 016000 لـ023000)، والاسم بيفضل.
+// الترتيب الزمني بيتحدد من الرقم اللي في أول الاسم بعد ما يتلاقى الملف.
+const ANCHOR_SUFFIX = "_w2_d1_dashboard_tenant_scope.sql";
 const TARGETS = [
   { name: "get_dashboard_overview", re: /create\s+(or\s+replace\s+)?function\s+public\.get_dashboard_overview\s*\(/gi },
   { name: "_money_impl_get_dashboard_overview", re: /create\s+(or\s+replace\s+)?function\s+public\._money_impl_get_dashboard_overview\s*\(/gi },
@@ -27,8 +30,9 @@ const MARKERS = [
 ];
 
 const files = readdirSync(DIR).filter((f) => f.endsWith(".sql")).sort();
-if (!files.includes(D1)) {
-  console.error(`W2-D1 single-source: مفيش ${D1} في ${DIR}`);
+const D1 = files.find((f) => f.endsWith(ANCHOR_SUFFIX));
+if (!D1) {
+  console.error(`W2-D1 single-source: مفيش ترحيل اسمه بينتهي بـ${ANCHOR_SUFFIX} في ${DIR} — مش هخمّن الحزمة`);
   process.exit(2);
 }
 
