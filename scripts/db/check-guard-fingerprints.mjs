@@ -40,7 +40,8 @@
 //   node scripts/db/check-guard-fingerprints.mjs --write \
 //        --object public.get_current_tenant \
 //        --migration supabase/migrations/20261209193000_repo_sync_live_functions_six.sql \
-//        [--status guard --built-from db-gates/build-from-scratch@52927797366]
+//        [--status guard --built-from db-gates/build-from-scratch@52927797366 \
+//         --head-sha <40 hex>]
 //
 // exit: 0 clean · 1 violations · 2 cannot check
 import {
@@ -461,6 +462,7 @@ if (argv.includes("--write")) {
   const migration = opt("--migration");
   const status = opt("--status") ?? "observed";
   const builtFrom = opt("--built-from") ?? "repo";
+  const headSha = opt("--head-sha") ?? "";
   if (!object || !migration) {
     console.error("FAIL: --write needs --object and --migration");
     process.exit(2);
@@ -498,9 +500,15 @@ if (argv.includes("--write")) {
     );
     process.exit(2);
   }
+  if (status === "guard" && !/^[0-9a-f]{40}$/.test(headSha)) {
+    console.error(
+      "FAIL: a guard fingerprint must record the head_sha its clean build ran on: --head-sha <40 hex>. A run id alone does not say which tree was built.",
+    );
+    process.exit(2);
+  }
   const baselinePaths = [...baseline.keys()];
   const latest = lastDefinitions([object], baselinePaths).get(
-    object.split(".").pop().toLowerCase(),
+    object.toLowerCase(),
   );
   if (latest && latest.path !== migration) {
     console.error(
@@ -541,6 +549,7 @@ if (argv.includes("--write")) {
       baseSha,
       builtFrom,
       new Date().toISOString().slice(0, 10),
+      headSha,
     ].join("\t"),
   );
   writeFileSync(REGISTRY, out.join("\n") + "\n");

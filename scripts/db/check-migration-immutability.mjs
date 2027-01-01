@@ -197,6 +197,14 @@ note(`declared new migrations: ${declared.size}`);
 note(
   `inventory: ${present.size} .sql = ${baseline.size} applied + ${declared.size} declared new`,
 );
+// The equation is a condition, not a report. If it does not hold, some file is
+// counted twice or not at all, and the inventory above is decoration.
+if (present.size !== baseline.size + declared.size) {
+  console.error(
+    `FAIL: the inventory equation does not hold: ${present.size} .sql in ${DIR} != ${baseline.size} applied + ${declared.size} declared new. Every file must be counted exactly once.`,
+  );
+  process.exit(1);
+}
 
 if (WRITE) {
   if (edited.length || missing.length) {
