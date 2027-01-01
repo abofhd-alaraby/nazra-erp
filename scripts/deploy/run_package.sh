@@ -50,6 +50,12 @@
 #      proven. Distinct from 7, which means the change WAS applied and the audit is unconfirmed.
 #  17  refused before the package body started: the body never reached the engine
 set -uo pipefail
+
+# مطابقة مخرج psql بلا أنبوب: `printf … | grep -q` مع `pipefail` بترجع 141 (SIGPIPE)
+# لما grep يلاقي بدري وprintf لسه بيكتب — فالفحص يبان كاذب مرة كل كام تشغيل. ده كان سبب
+# اهتزاز التصنيف: نفس الحزمة تطلع 14 مرة و3 مرة. case/[[ =~ ]] بيقروا المتغير مباشرة.
+out_has()     { case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }
+out_matches() { [[ "$1" =~ $2 ]]; }
 # ٢ = «مش قادر يشتغل» (مدخل ناقص)، مش ١: ١ محجوز لاصطلاح «مخالفة» في بوابات تانية
 # في الريبو، والرانر ده مش بيطلّعه.
 if [ -z "${1:-}" ]; then
@@ -309,7 +315,7 @@ if [ "${APPLY:-0}" != "1" ]; then
   # والنجاح مربوط بالمحاولة: نفس الـattempt في إثبات الوصول لآخر الحزمة وفي رفع
   # الرجوع، وكود خروج غير صفري. رمز عام ممكن يتحقق بمحاولة ما نفذتش الحزمة.
   # «متطبقة» حالة واحدة بكود واحد، في التشغيل الجاف كمان.
-  if printf '%s' "$OUT" | grep -q 'ALREADY_APPLIED'; then
+  if out_has "$OUT" 'ALREADY_APPLIED'; then
     echo "RESULT: REFUSED — الحزمة دي ليها صف في migration_log خلاص (تشغيل جاف)."
     exit 5
   fi
@@ -324,44 +330,44 @@ if [ "${APPLY:-0}" != "1" ]; then
     exit 9
   fi
   # الوجهة المرفوضة حالة ليها كودها، مش «الحزمة كانت هتفشل» (3).
-  if printf '%s' "$OUT" | grep -q 'NAZRA_PACKAGE_FAILED sqlstate=0A000'; then
+  if out_has "$OUT" 'NAZRA_PACKAGE_FAILED sqlstate=0A000'; then
     echo "DRY RUN: REFUSED (transaction command in package) — القاعدة رفضت أمر المعاملة جوه EXECUTE، واللفافة اترجعت."
     echo "$OUT" | grep 'NAZRA_PACKAGE_FAILED' | head -3
     exit 14
   fi
-  if printf '%s' "$OUT" | grep -q 'TARGET_LOG_INTEGRITY'; then
+  if out_has "$OUT" 'TARGET_LOG_INTEGRITY'; then
     echo "DRY RUN: REFUSED (log integrity) — سطر السجل مش سطرنا أو فيه سطر زيادة، واللفافة اترجعت."
     echo "  attempt         : $ATTEMPT"
     echo "$OUT" | grep 'TARGET_LOG_INTEGRITY' | head -3
     exit 13
   fi
-  if printf '%s' "$OUT" | grep -qE 'SIGNATURE_(UNMEASURED|INVALID)'; then
+  if out_matches "$OUT" 'SIGNATURE_(UNMEASURED|INVALID)'; then
     echo "DRY RUN: REFUSED (signature) — البصمة مش مقاسة أو مش صالحة، واللفافة اترجعت."
     echo "$OUT" | grep -E 'SIGNATURE_(UNMEASURED|INVALID)' | head -3
     exit 12
   fi
-  if printf '%s' "$OUT" | grep -q 'TARGET_LOG_MISMATCH'; then
+  if out_has "$OUT" 'TARGET_LOG_MISMATCH'; then
     echo "DRY RUN: REFUSED (destination) — سطر السجل مش مطابق للوجهة المعتمدة، واللفافة اترجعت."
     echo "  attempt         : $ATTEMPT"
     echo "  target          : $TG_EXPECTED"
     echo "$OUT" | grep 'TARGET_LOG_MISMATCH' | head -3
     exit 10
   fi
-  if printf '%s' "$OUT" | grep -qE 'TARGET_(MISMATCH|UNREGISTERED|UNDECLARED|MARKER_MISSING|MOVED)'; then
+  if out_matches "$OUT" 'TARGET_(MISMATCH|UNREGISTERED|UNDECLARED|MARKER_MISSING|MOVED)'; then
     echo "DRY RUN: REFUSED (destination) — الحزمة مكانتش هتتنفذ على الوجهة دي."
     echo "  attempt         : $ATTEMPT"
     echo "  target          : $TG_EXPECTED"
     echo "$OUT" | grep -E 'TARGET_(MISMATCH|UNREGISTERED|UNDECLARED|MARKER_MISSING|MOVED)' | head -3
     exit 4
   fi
-  if printf '%s' "$OUT" | grep -q 'TARGET_UNVERIFIABLE'; then
+  if out_has "$OUT" 'TARGET_UNVERIFIABLE'; then
     echo "DRY RUN: REFUSED (identity unverifiable) — الهوية مش قابلة للتحقق."
     echo "$OUT" | grep 'TARGET_UNVERIFIABLE' | head -3
     exit 6
   fi
-  if printf '%s' "$OUT" | grep -q 'error: invalid command' \
-     || ! printf '%s' "$OUT" | grep -q "DRYRUN_REACHED_END:$ATTEMPT" \
-     || ! printf '%s' "$OUT" | grep -q "DRYRUN_ROLLBACK:$ATTEMPT" \
+  if out_has "$OUT" 'error: invalid command' \
+     || ! out_has "$OUT" "DRYRUN_REACHED_END:$ATTEMPT" \
+     || ! out_has "$OUT" "DRYRUN_ROLLBACK:$ATTEMPT" \
      || [ "$RC" -eq 0 ]; then
     echo "DRY RUN: FAILED — الحزمة كانت هتفشل (أو الهوية كانت هترفض)، ومفيش حاجة اتحفظت."
     echo "  attempt         : $ATTEMPT"
@@ -380,8 +386,8 @@ if [ "${APPLY:-0}" != "1" ]; then
 fi
 
 if [ $RC -ne 0 ]; then
-  if printf '%s' "$OUT" | grep -q 'ALREADY_APPLIED' \
-     || { printf '%s' "$OUT" | grep -q 'migration_log_filename_sha_key' \
+  if out_has "$OUT" 'ALREADY_APPLIED' \
+     || { out_has "$OUT" 'migration_log_filename_sha_key' \
           && [ "$($PSQL -X -At -c "select count(*) from public.migration_log where filename='$NAME' and file_sha256='$ACTUAL'")" != "0" ]; }; then
     echo "RESULT: REFUSED — الحزمة دي (نفس الاسم ونفس البصمة) ليها صف في migration_log خلاص (أو تنفيذ تاني سبقك)."
     echo "  attempt         : $ATTEMPT"
@@ -394,39 +400,39 @@ if [ $RC -ne 0 ]; then
   # إن المشكلة في الحزمة وهي في الوجهة أو في البصمة.
   # التصنيف على SQLSTATE مش على نص الرسالة: 0A000 = feature_not_supported، وهي اللي
   # بترجع لما الحزمة تحاول أمر معاملة جوه EXECUTE. تغيير صياغة الرسالة مايوقعش الحارس.
-  if printf '%s' "$OUT" | grep -q 'NAZRA_PACKAGE_FAILED sqlstate=0A000'; then
+  if out_has "$OUT" 'NAZRA_PACKAGE_FAILED sqlstate=0A000'; then
     echo "RESULT: REFUSED (transaction command in package) — القاعدة رفضت أمر المعاملة جوه EXECUTE؛ الحزمة اترجعت بالكامل."
     echo "  attempt         : $ATTEMPT"
     echo "  target          : $TG_EXPECTED"
     echo "$OUT" | grep 'NAZRA_PACKAGE_FAILED' | head -3
     exit 14
   fi
-  if printf '%s' "$OUT" | grep -q 'TARGET_LOG_INTEGRITY'; then
+  if out_has "$OUT" 'TARGET_LOG_INTEGRITY'; then
     echo "RESULT: REFUSED (log integrity) — سطر السجل مش سطرنا أو فيه سطر زيادة؛ المعاملة اترجعت قبل التثبيت."
     echo "  attempt         : $ATTEMPT"
     echo "  target          : $TG_EXPECTED"
     echo "$OUT" | grep 'TARGET_LOG_INTEGRITY' | head -3
     exit 13
   fi
-  if printf '%s' "$OUT" | grep -qE 'SIGNATURE_(UNMEASURED|INVALID)'; then
+  if out_matches "$OUT" 'SIGNATURE_(UNMEASURED|INVALID)'; then
     echo "RESULT: REFUSED (signature) — البصمة مش مقاسة أو مش صالحة؛ الحزمة اترجعت بالكامل."
     echo "  attempt         : $ATTEMPT"
     echo "$OUT" | grep -E 'SIGNATURE_(UNMEASURED|INVALID)' | head -3
     exit 12
   fi
-  if printf '%s' "$OUT" | grep -q 'TARGET_UNVERIFIABLE'; then
+  if out_has "$OUT" 'TARGET_UNVERIFIABLE'; then
     echo "RESULT: REFUSED (identity unverifiable) — الهوية مش قابلة للتحقق؛ مفيش تنفيذ."
     echo "$OUT" | grep 'TARGET_UNVERIFIABLE' | head -3
     exit 6
   fi
-  if printf '%s' "$OUT" | grep -qE 'TARGET_(MISMATCH|UNREGISTERED|UNDECLARED|MARKER_MISSING|MOVED)'; then
+  if out_matches "$OUT" 'TARGET_(MISMATCH|UNREGISTERED|UNDECLARED|MARKER_MISSING|MOVED)'; then
     echo "RESULT: REFUSED (destination) — الحزمة اترجعت لأن الوجهة مرفوضة، مش لأن الحزمة غلط."
     echo "  attempt         : $ATTEMPT"
     echo "  target          : $TG_EXPECTED"
     echo "$OUT" | grep -E 'TARGET_(MISMATCH|UNREGISTERED|UNDECLARED|MARKER_MISSING|MOVED)' | head -3
     exit 4
   fi
-  if printf '%s' "$OUT" | grep -q 'TARGET_LOG_MISMATCH'; then
+  if out_has "$OUT" 'TARGET_LOG_MISMATCH'; then
     echo "RESULT: REFUSED (destination) — سطر السجل مش مطابق للوجهة المعتمدة."
     echo "  attempt         : $ATTEMPT"
     echo "  target          : $TG_EXPECTED"
@@ -444,7 +450,7 @@ if [ $RC -ne 0 ]; then
   case "$ROW" in
     0) echo "  log row         : none (rolled back with the package)"
        # فرق جوهري: جسم الحزمة بدا ولا لأ. الاتنين مفيش صف، بس الحالة مختلفة للقارئ.
-       if printf '%s' "$OUT" | grep -q "NAZRA_BODY_START:$ATTEMPT"; then
+       if out_has "$OUT" "NAZRA_BODY_START:$ATTEMPT"; then
          echo "RESULT: FAILED IN THE BODY — الحزمة بدأت التنفيذ وفشلت، والمعاملة اترجعت: رجعت الكتابة والسجل."
          exit 3
        fi
