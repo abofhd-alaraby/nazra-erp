@@ -385,7 +385,9 @@ function UserPermissionsPageInner() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-users-overview"] });
-      queryClient.invalidateQueries({ queryKey: ["user-permission-matrix", userId] });
+      queryClient.invalidateQueries({
+        queryKey: ["user-permission-matrix", userId],
+      });
       // الرسالة على رد النداء، مش على قراءة جديدة: «تم تنفيذ الطلب» مش «الحالة اتغيّرت»
       toast.success("تم تنفيذ طلب تغيير الحالة");
     },
@@ -394,12 +396,16 @@ function UserPermissionsPageInner() {
       // الخطأ مش إثبات فشل: نعيد قراءة الحالة من السيرفر ونعرض اللي رجع فعلًا.
       // refetchQueries في v5 بترجّع Promise<void>، فالحالة بتتقرأ بـgetQueryState بعد الـawait
       try {
-        await queryClient.refetchQueries({ queryKey: ["admin-users-overview"] });
+        await queryClient.refetchQueries({
+          queryKey: ["admin-users-overview"],
+        });
         const state = queryClient.getQueryState(["admin-users-overview"]);
         const rereadFailed = !state || state.status === "error";
-        toast.error(rereadFailed
-          ? "تعذّر التأكد من الحالة، حدّث الصفحة"
-          : "تعذّر تأكيد تغيير الحالة — الحالة المعروضة هي آخر حالة من السيرفر");
+        toast.error(
+          rereadFailed
+            ? "تعذّر التأكد من الحالة، حدّث الصفحة"
+            : "تعذّر تأكيد تغيير الحالة — الحالة المعروضة هي آخر حالة من السيرفر",
+        );
       } catch {
         toast.error("تعذّر التأكد من الحالة، حدّث الصفحة");
       }
