@@ -5,8 +5,9 @@
 // and the failure names a version number, not the two files that share it.
 // This check names the files, before any database is started.
 //
-// Exit codes: 0 unique, 1 duplicates or unversioned files found.
-import { readdirSync, appendFileSync } from 'node:fs';
+// exit: 0 clean · 1 a duplicate or unversioned file was found · 2 cannot check
+// (docs/governance/GATE_CONTRACT.md)
+import { EXIT, listDir, finish } from './gate-contract.mjs';
 import { join } from 'node:path';
 
 const DIR = process.env.MIGRATIONS_DIR ?? 'supabase/migrations';
@@ -16,7 +17,12 @@ const VERSION = /^(\d{14})_/;
 // whether that is a warning or a hard failure belongs to the caller.
 const FAIL_ON_SIDECAR = process.argv.includes('--fail-on-sidecar-collision');
 
-const all = readdirSync(DIR).sort();
+const listing = listDir(DIR);
+if (!listing.ok) {
+  console.error(`FAIL: cannot read ${DIR}: ${listing.error}. A gate that checked nothing is not a gate. This exits 2 (cannot check), not 1.`);
+  finish({ name: 'migration-versions', code: EXIT.cannotCheck });
+}
+const all = listing.entries.filter((d) => d.isFile()).map((d) => d.name).sort();
 const files = all.filter((f) => f.endsWith('.sql'));
 const byVersion = new Map();
 const unversioned = [];
@@ -55,7 +61,7 @@ if (sidecars.length) {
   console.log(`WARN: ${sidecars.length} non-.sql file(s) share a version with a migration`);
   if (FAIL_ON_SIDECAR) console.error('FAIL: a non-.sql file shares a version with a migration (--fail-on-sidecar-collision)');
 }
-if (summary) {
+const summaryText = (() => {
   const lines = [
     '## Migration version check',
     '',
@@ -66,8 +72,8 @@ if (summary) {
     duplicates.length || unversioned.length || (FAIL_ON_SIDECAR && sidecars.length) ? '**FAILED**' : '**OK**',
     '',
   ];
-  appendFileSync(summary, lines.join('\n') + '\n');
-}
+  return lines.join('\n') + '\n';
+})();
 
 if (unversioned.length) {
   console.error(`\nFAIL: ${unversioned.length} migration file(s) without a 14-digit version prefix:`);
@@ -84,6 +90,6 @@ if (duplicates.length) {
   console.error('any database that already applied it would run it a second time.');
 }
 
-if (duplicates.length || unversioned.length) process.exit(1);
-if (FAIL_ON_SIDECAR && sidecars.length) process.exit(1);
-console.log('OK: every migration version is unique');
+const failed = duplicates.length || unversioned.length || (FAIL_ON_SIDECAR && sidecars.length);
+if (!failed) console.log('OK: every migration version is unique');
+finish({ name: 'migration-versions', code: failed ? EXIT.violation : EXIT.clean, summary: summaryText });

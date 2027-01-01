@@ -3,4 +3,8 @@
 # The gate fails on any .sql in supabase/migrations that is neither in
 # migrations-immutability-baseline.txt nor declared here, so nothing passes uncounted.
 # Recording the file in the baseline (--write) makes the declaration stale: remove it.
+# Add a line with:
+#   node scripts/db/check-migration-immutability.mjs --declare <path> --reason "why it is new"
+# Every pull request that adds a migration adds its line here; the gate fails on any
+# .sql that is neither an applied record nor declared, and names the file.
 supabase/migrations/20261231122000_invoice_paid_amount_converge_stored_rows.sql	converge stored paid_amount onto the single writer; declared because it is not applied on main yet

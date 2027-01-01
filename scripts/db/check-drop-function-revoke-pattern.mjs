@@ -49,13 +49,15 @@ import {
   mkdirSync,
   mkdtempSync,
   writeFileSync,
-  appendFileSync,
   rmSync,
 } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
+import { EXIT, readText, finish } from "./gate-contract.mjs";
+
+const GATE = "drop-function-revoke-pattern";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIR = process.env.MIGRATIONS_DIR ?? "supabase/migrations";
@@ -290,7 +292,10 @@ function evaluate(
     }
   }
   if (existsSync(baselinePath)) {
-    for (const line of readFileSync(baselinePath, "utf8").split("\n")) {
+    const baselineText = readText(baselinePath);
+    if (!baselineText.ok)
+      return { code: 2, reason: `cannot read ${baselinePath}: ${baselineText.error}` };
+    for (const line of baselineText.text.split("\n")) {
       const t = line.trim();
       if (!t || t.startsWith("#")) continue;
       const f = line.split("\t");
@@ -616,28 +621,22 @@ if (process.argv.includes("--selftest")) selftest();
 
 const { code, reason, bad, removed, readErrors, unanalysed, known, files } =
   evaluate(DIR);
-const summary = process.env.GITHUB_STEP_SUMMARY;
-if (summary) {
-  appendFileSync(
-    summary,
-    [
-      "## Drop function revoke pattern",
-      "",
-      "- text pattern only; the database's proacl is not read here",
-      `- ${files?.length ?? 0} migrations scanned`,
-      `- ${bad?.length ?? 0} DROP+CREATE site(s) with no following REVOKE`,
-      `- ${removed?.length ?? 0} function(s) removed by a later DROP (not a violation)`,
-      `- ${(readErrors?.length ?? 0) + (unanalysed?.length ?? 0)} unreadable or unanalysed input(s)`,
-      "",
-      code ? "**FAILED**" : "**OK**",
-      "",
-    ].join("\n") + "\n",
-  );
-}
+const summary = [
+  "## Drop function revoke pattern",
+  "",
+  "- text pattern only; the database's proacl is not read here",
+  `- ${files?.length ?? 0} migrations scanned`,
+  `- ${bad?.length ?? 0} DROP+CREATE site(s) with no following REVOKE`,
+  `- ${removed?.length ?? 0} function(s) removed by a later DROP (not a violation)`,
+  `- ${(readErrors?.length ?? 0) + (unanalysed?.length ?? 0)} unreadable or unanalysed input(s)`,
+  "",
+  code ? "**FAILED**" : "**OK**",
+  "",
+].join("\n") + "\n";
 if (code === 2) {
   if (reason) {
     console.error(`FAIL: ${reason}`);
-    process.exit(2);
+    finish({ name: GATE, code: EXIT.cannotCheck, summary });
   }
   console.error(
     "FAIL: this run could not reach a verdict. Not analysed is not clean.",
@@ -656,7 +655,7 @@ if (code === 2) {
       `::error title=Unanalysed SQL::${u.file} has ${u.count} ${u.what} inside a dollar-quoted body; the pattern check did not look at it.`,
     );
   }
-  process.exit(2);
+  finish({ name: GATE, code: EXIT.cannotCheck, summary });
 }
 if (code === 1) {
   console.error(
@@ -676,7 +675,7 @@ if (code === 1) {
   console.error(
     "build from scratch and read proacl for these functions - this gate cannot do that.",
   );
-  process.exit(1);
+  finish({ name: GATE, code: EXIT.violation, summary });
 }
 for (const k of known ?? [])
   console.log(
@@ -689,3 +688,4 @@ for (const r of removed)
 console.log(
   `OK: no DROP+CREATE site without a following REVOKE in ${files.length} migrations (text pattern only; proacl is not measured here)`,
 );
+finish({ name: GATE, code: EXIT.clean, summary });

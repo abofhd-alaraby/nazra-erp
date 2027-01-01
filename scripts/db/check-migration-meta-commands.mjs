@@ -20,62 +20,64 @@
 // without naming the live body md5, 1 file whose last statement has no `;`),
 // and a gate that is red before your change teaches people to ignore it.
 //
-// exit: 0 clean · 1 a meta-command was found · 2 nothing to check
-import { readdirSync, readFileSync, appendFileSync } from "node:fs";
+// exit: 0 clean · 1 a meta-command was found · 2 cannot check
+// (docs/governance/GATE_CONTRACT.md)
+import { EXIT, listDir, readText, finish } from "./gate-contract.mjs";
 import { join } from "node:path";
 
 const DIR = process.env.MIGRATIONS_DIR ?? "supabase/migrations";
 
-let files;
-try {
-  files = readdirSync(DIR)
-    .filter((f) => f.endsWith(".sql"))
-    .sort();
-} catch {
+const listing = listDir(DIR);
+if (!listing.ok) {
   console.error(
-    `FAIL: cannot read ${DIR} — a gate that checked nothing is not a gate`,
+    `FAIL: cannot read ${DIR}: ${listing.error} — a gate that checked nothing is not a gate. This exits 2 (cannot check), not 1.`,
   );
-  process.exit(2);
+  finish({ name: "migration-meta-commands", code: EXIT.cannotCheck });
 }
+const files = listing.entries
+  .filter((d) => d.isFile() && d.name.endsWith(".sql"))
+  .map((d) => d.name)
+  .sort();
 if (!files.length) {
   console.error(
     `FAIL: no .sql files in ${DIR} — a gate that checked nothing is not a gate`,
   );
-  process.exit(2);
+  finish({ name: "migration-meta-commands", code: EXIT.cannotCheck });
 }
 
 const hits = [];
 for (const f of files) {
   const p = join(DIR, f);
-  const lines = readFileSync(p, "utf8").split("\n");
+  const text = readText(p);
+  if (!text.ok) {
+    console.error(
+      `FAIL: cannot read ${p}: ${text.error}. A file this gate cannot read is not a file it cleared; this exits 2 (cannot check), not 1.`,
+    );
+    finish({ name: "migration-meta-commands", code: EXIT.cannotCheck });
+  }
+  const lines = text.text.split("\n");
   lines.forEach((line, i) => {
     const m = line.match(/^\s*(\\)(\S*)/);
     if (m) hits.push({ p, line: i + 1, cmd: `\\${m[2]}` });
   });
 }
 
-const summary = process.env.GITHUB_STEP_SUMMARY;
-if (summary) {
-  appendFileSync(
-    summary,
-    [
-      "## Migration meta-command check",
-      "",
-      `- ${files.length} .sql migrations scanned`,
-      `- ${hits.length} psql meta-command line(s)`,
-      ...(hits.length
-        ? ["", ...hits.map((h) => `- \`${h.p}\`:${h.line} \`${h.cmd}\``)]
-        : []),
-      "",
-      hits.length ? "**FAILED**" : "**OK**",
-      "",
-    ].join("\n") + "\n",
-  );
-}
+const summary = [
+  "## Migration meta-command check",
+  "",
+  `- ${files.length} .sql migrations scanned`,
+  `- ${hits.length} psql meta-command line(s)`,
+  ...(hits.length
+    ? ["", ...hits.map((h) => `- \`${h.p}\`:${h.line} \`${h.cmd}\``)]
+    : []),
+  "",
+  hits.length ? "**FAILED**" : "**OK**",
+  "",
+].join("\n") + "\n";
 
 if (!hits.length) {
   console.log(`OK: no psql meta-command in ${files.length} migrations`);
-  process.exit(0);
+  finish({ name: "migration-meta-commands", code: EXIT.clean, summary });
 }
 
 console.error(`FAIL: ${hits.length} psql meta-command line(s) in ${DIR}.`);
@@ -92,4 +94,4 @@ for (const h of hits) {
   );
 }
 console.error("\nRemove the line. The runner already passes ON_ERROR_STOP=1.");
-process.exit(1);
+finish({ name: "migration-meta-commands", code: EXIT.violation, summary });

@@ -1,0 +1,210 @@
+#!/usr/bin/env node
+// The read contract and the exit codes every gate in scripts/db shares.
+//
+// The table, the six known break points it replaces, and what each code does NOT
+// mean are in docs/governance/GATE_CONTRACT.md. One rule, three codes:
+//
+//   0  clean        - the check ran to a verdict and found nothing.
+//   1  violation    - the check ran to a verdict and found something wrong.
+//   2  cannot check - the check did not run to a verdict: an input was missing or
+//                     unreadable, git could not answer, or the record could not be
+//                     written. 2 is a failure, and it is NOT a violation report.
+//
+// Before this file, "cannot read the input" and "cannot write the summary" fell
+// through to Node's default: an uncaught exception, which exits 1 - the code that
+// means "a violation was found". A broken file read then reads as a finding, and a
+// finding reads as a reason to go look at the migrations. Measured 2026-12-31 on
+// 259cbd82: five of the five gates exited 1 for an unreadable input and for an
+// unwritable summary.
+import { readFileSync, readdirSync, appendFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+
+export const EXIT = { clean: 0, violation: 1, cannotCheck: 2 };
+export const MEANING = {
+  0: "clean",
+  1: "violation",
+  2: "cannot check",
+};
+
+// Every read in these gates goes through here, so no read can throw: a read that
+// throws is an exit code decided by the runtime, not by the contract.
+export function readText(path) {
+  try {
+    return { ok: true, text: readFileSync(path, "utf8") };
+  } catch (e) {
+    return { ok: false, error: `${path}: ${e.message}` };
+  }
+}
+
+export function listDir(path) {
+  try {
+    return { ok: true, entries: readdirSync(path, { withFileTypes: true }) };
+  } catch (e) {
+    return { ok: false, error: `${path}: ${e.message}` };
+  }
+}
+
+// Same normalisation the baselines use: a checkout that rewrites CRLF must not
+// read as an edit. A real content change still changes the hash.
+export function sha256Text(text) {
+  return createHash("sha256")
+    .update(String(text).replace(/\r\n/g, "\n"), "utf8")
+    .digest("hex");
+}
+
+export function sha256File(path) {
+  const r = readText(path);
+  if (!r.ok) return { ok: false, error: r.error };
+  return { ok: true, sha: sha256Text(r.text) };
+}
+
+// git, as data. Never throws; a non-zero status is a value, because "not an
+// ancestor" (status 1) is an answer and "git is missing" (error) is not.
+export function git(args, { input, cwd } = {}) {
+  const r = spawnSync("git", args, {
+    cwd,
+    input,
+    maxBuffer: 512 * 1024 * 1024,
+  });
+  const stderr = r.stderr ? r.stderr.toString("utf8").trim() : "";
+  if (r.error)
+    return {
+      ok: false,
+      error: `cannot run git ${args.join(" ")}: ${r.error.message}`,
+    };
+  if (r.status !== 0)
+    return {
+      ok: false,
+      status: r.status,
+      stderr,
+      error: `git ${args.join(" ")} exited ${r.status}${stderr ? `: ${stderr}` : ""}`,
+    };
+  return { ok: true, stdout: r.stdout, text: r.stdout.toString("utf8") };
+}
+
+export function gitRepo(cwd) {
+  const top = git(["rev-parse", "--show-toplevel"], { cwd });
+  if (!top.ok)
+    return {
+      ok: false,
+      error: `${top.error}. The seal is checked against git objects, so this gate cannot run without a repository.`,
+    };
+  const shallow = git(["rev-parse", "--is-shallow-repository"], { cwd });
+  if (!shallow.ok) return { ok: false, error: shallow.error };
+  return {
+    ok: true,
+    root: top.text.trim(),
+    shallow: shallow.text.trim() === "true",
+  };
+}
+
+export function gitCommit(rev, cwd) {
+  const r = git(["rev-parse", "--verify", "--quiet", `${rev}^{commit}`], {
+    cwd,
+  });
+  if (!r.ok)
+    return { ok: false, error: `${rev} is not a commit in this repository` };
+  return { ok: true, sha: r.text.trim() };
+}
+
+export function gitTree(rev, cwd) {
+  const r = git(["rev-parse", "--verify", "--quiet", `${rev}^{tree}`], {
+    cwd,
+  });
+  if (!r.ok) return { ok: false, error: `${rev} has no tree in this repository` };
+  return { ok: true, tree: r.text.trim() };
+}
+
+export function gitIsAncestor(ancestor, descendant, cwd) {
+  const r = git(["merge-base", "--is-ancestor", ancestor, descendant], { cwd });
+  if (r.ok) return { ok: true, ancestor: true };
+  if (r.status === 1) return { ok: true, ancestor: false };
+  return { ok: false, error: r.error };
+}
+
+// The sha256 of specific blobs at a commit, read from the object database. One
+// `cat-file --batch` process for the whole list, because the alternative is one
+// process per file on every run.
+export function gitBlobSha256(commit, paths, cwd) {
+  if (!paths.length) return { ok: true, entries: new Map() };
+  const batch = git(["cat-file", "--batch"], {
+    cwd,
+    input: paths.map((p) => `${commit}:${p}`).join("\n") + "\n",
+  });
+  if (!batch.ok) return { ok: false, error: batch.error };
+  const buf = batch.stdout;
+  const entries = new Map();
+  let at = 0;
+  for (const p of paths) {
+    const nl = buf.indexOf(0x0a, at);
+    if (nl < 0) return { ok: false, error: `cat-file output ended before ${p}` };
+    const header = buf.toString("utf8", at, nl);
+    const m = header.match(/^([0-9a-f]+) (blob|tree|commit) (\d+)$/);
+    if (!m || m[2] !== "blob")
+      return {
+        ok: false,
+        error: `${commit}:${p} is not a blob in this repository (${header})`,
+      };
+    const start = nl + 1;
+    const size = Number(m[3]);
+    entries.set(p, sha256Text(buf.toString("utf8", start, start + size)));
+    at = start + size + 1;
+  }
+  return { ok: true, entries };
+}
+
+// The sha256 of every .sql blob under `dir` at `commit`, read from the object
+// database - not from the working tree.
+export function gitTreeSqlHashes(commit, dir, cwd) {
+  const ls = git(["ls-tree", "-r", "-z", "--name-only", commit, "--", dir], {
+    cwd,
+  });
+  if (!ls.ok) return { ok: false, error: ls.error };
+  const paths = ls.stdout
+    .toString("utf8")
+    .split("\0")
+    .filter((p) => p && p.endsWith(".sql"));
+  if (!paths.length)
+    return {
+      ok: false,
+      error: `the tree of ${commit} has no .sql under ${dir}`,
+    };
+  const blobs = gitBlobSha256(commit, paths, cwd);
+  if (!blobs.ok) return blobs;
+  return { ok: true, entries: blobs.entries, paths };
+}
+
+export function writeStepSummary(text) {
+  const path = process.env.GITHUB_STEP_SUMMARY;
+  if (!path) return { ok: true, skipped: true };
+  try {
+    appendFileSync(path, text);
+    return { ok: true };
+  } catch (e) {
+    return {
+      ok: false,
+      error: `cannot append to GITHUB_STEP_SUMMARY (${path}): ${e.message}`,
+    };
+  }
+}
+
+// One exit path for every gate, so the code and the record cannot disagree.
+// A summary that cannot be written never turns a violation into "cannot check":
+// a violation found is still a violation found. It does stop a clean run from
+// reporting clean, because the run cannot show what it checked.
+export function finish({ name, code, summary }) {
+  let final = code;
+  if (summary) {
+    const w = writeStepSummary(summary);
+    if (!w.ok) {
+      console.error(`FAIL: ${w.error}`);
+      console.error(
+        "The verdict was reached but its record could not be written. A gate whose record is missing cannot report clean; this exits 2 (cannot check), not 0.",
+      );
+      if (final === EXIT.clean) final = EXIT.cannotCheck;
+    }
+  }
+  console.log(`RESULT ${name}: ${MEANING[final]} (exit ${final})`);
+  process.exit(final);
+}

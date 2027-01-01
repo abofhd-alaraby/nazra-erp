@@ -18,296 +18,743 @@
 //   back the line `\set ON_ERROR_STOP on`, which `supabase db reset` rejects with
 //   SQLSTATE 42601 (recorded in 20261228261000_33_stock_guard_meta_command_removed).
 //
-// How: the baseline file holds sha256 of every migration as it stands on main.
+// How: the baseline file is a SNAPSHOT OF ONE COMMIT, not a list somebody keeps by
+// hand. Its header names the commit and the tree it was sealed at:
+//
+//   # baseline_commit: 968946d1a6d86e9f566adf2a67ee9c1e40f0d8fe
+//   # baseline_tree:   f932bbef040cb3745cb19b2dfdcc8544662d8eb3
+//
+// and it holds `<sha256>  <path>` for every .sql under supabase/migrations at that
+// commit. The gate reads the same tree back out of git and compares both ways:
+//
+//   every baseline line must be a blob at the sealed commit, same sha256
+//   every .sql at the sealed commit must be a line in the baseline
+//
+// so the file is proven to be that commit's tree and nothing else. Then, against
+// the tree being checked:
+//
 //   in baseline, hash equal        -> OK
 //   in baseline, hash different    -> FAIL  (edited)
 //   in baseline, file gone         -> FAIL  (renamed or deleted)
-//   not in baseline                -> OK    (a new migration), counted and reported
+//   not in baseline, declared      -> OK    (a new migration, reviewed)
+//   not in baseline, not declared  -> FAIL  (a file nothing accounts for)
 //   not in baseline, version older than the newest baseline version -> WARN
 //     (a new migration that sorts before one already applied: the database that
 //      already applied the newer one will still run this, but in a different
 //      order than a database built from scratch)
 //
+// Why the seal is a commit and not a hand-written list: a hash list that anyone
+// can append to is a list that can bless an edit. Append the edited file's new
+// hash and the gate has nothing to compare it against. With the seal, the only way
+// a hash enters the file is `--write`, which reads it out of the object database
+// at a commit - never out of the working tree - so an edit in the working tree
+// cannot be recorded at all. Changing an applied migration then means committing
+// the change, re-sealing at that commit, and changing three files in one reviewed
+// commit; and scripts/db/check-guard-fingerprints.mjs goes red anyway, because
+// every guard fingerprint carries the sha256 of the migration it was read from.
+//
 // The same baseline is the provenance source for scripts/db/check-guard-fingerprints.mjs:
 // a guard fingerprint records the sha256 of the migration that produced it, taken
 // from this file. One baseline, two gates - edit a migration and both go red.
 //
-// The baseline only ever grows. --write appends new files and REFUSES to rewrite
-// an existing entry, so this tool cannot be used to bless an edit. The only way
-// to change an applied migration is to edit the baseline by hand in a commit
-// somebody reviews, which is a visible decision, not an accident.
-//
 // usage:
-//   node scripts/db/check-migration-immutability.mjs            # the gate
-//   node scripts/db/check-migration-immutability.mjs --write    # record new files
+//   node scripts/db/check-migration-immutability.mjs                     # the gate
+//   node scripts/db/check-migration-immutability.mjs --selftest          # prove it bites
+//   node scripts/db/check-migration-immutability.mjs --write [--seal-at <commit>]
+//   node scripts/db/check-migration-immutability.mjs --declare <path> --reason "..."
 //
-// exit: 0 clean · 1 violations · 2 cannot check (baseline missing or unreadable)
+// --write re-seals the whole file from a commit (default: origin/main). It reads
+// git objects, not the working tree, and it refuses to seal at a commit that is
+// not in this history.
+//
+// exit: 0 clean · 1 violation · 2 cannot check (docs/governance/GATE_CONTRACT.md)
 import {
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-  appendFileSync,
-  existsSync,
-} from "node:fs";
-import { createHash } from "node:crypto";
-import { join, dirname } from "node:path";
+  EXIT,
+  readText,
+  listDir,
+  sha256Text,
+  gitRepo,
+  gitCommit,
+  gitTree,
+  gitIsAncestor,
+  gitTreeSqlHashes,
+  finish,
+} from "./gate-contract.mjs";
+import { join, resolve, relative, sep, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  writeFileSync,
+  rmSync,
+  appendFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const GATE = "migration-immutability";
 const DIR = process.env.MIGRATIONS_DIR ?? "supabase/migrations";
 const BASELINE =
   process.env.MIGRATIONS_BASELINE ??
   join(HERE, "migrations-immutability-baseline.txt");
-const WRITE = process.argv.includes("--write");
+const DECLARED =
+  process.env.MIGRATIONS_DECLARED ??
+  join(HERE, "migrations-declared-new.txt");
 // A migration that is not in the baseline must be DECLARED, with a reason. An
 // undeclared file is a file nothing accounts for: it is neither an applied record
-// (checked) nor a declared addition (reviewed), so it passes by being invisible.
-const DECLARED =
-  process.env.MIGRATIONS_DECLARED ?? join(HERE, "migrations-declared-new.txt");
+// (checked against the seal) nor a declared addition (reviewed), so it would pass
+// by being invisible.
 const VERSION = /^(\d{14})_/;
+const HEADER_COMMIT = /^#\s*baseline_commit:\s*([0-9a-f]{7,40})\s*$/;
+const HEADER_TREE = /^#\s*baseline_tree:\s*([0-9a-f]{7,40})\s*$/;
 
-// Line endings are normalised before hashing: a checkout that rewrites CRLF must
-// not read as an edit. A real content change still changes the hash.
-const sha256 = (p) =>
-  createHash("sha256")
-    .update(readFileSync(p, "utf8").replace(/\r\n/g, "\n"), "utf8")
-    .digest("hex");
+const argv = process.argv.slice(2);
+const opt = (name) => {
+  const i = argv.indexOf(name);
+  return i >= 0 ? argv[i + 1] : undefined;
+};
+const WRITE = argv.includes("--write");
+const DECLARE = argv.includes("--declare");
 
-function fail(msg) {
-  console.error(msg);
-  process.exit(2);
-}
-
-if (!existsSync(BASELINE)) {
-  fail(
-    `FAIL: baseline not found: ${BASELINE}\nA gate without its baseline cannot pass. Restore it from main.`,
-  );
-}
-
-const baseline = new Map(); // path -> hash
-for (const line of readFileSync(BASELINE, "utf8").split("\n")) {
-  const t = line.trim();
-  if (!t || t.startsWith("#")) continue;
-  const m = t.match(/^([0-9a-f]{64})\s{2}(\S.*)$/);
-  if (!m) fail(`FAIL: baseline line is not "<sha256>  <path>": ${t}`);
-  baseline.set(m[2], m[1]);
-}
-
-if (baseline.size === 0) {
-  fail(
-    `FAIL: ${BASELINE} has no fingerprint lines. An empty baseline makes every file "new" and nothing "edited", so the gate would pass while checking nothing. A gate with nothing to compare against cannot pass.`,
-  );
-}
-
-const declared = new Map(); // path -> reason
-if (existsSync(DECLARED)) {
-  let rawDeclared;
-  try {
-    rawDeclared = readFileSync(DECLARED, "utf8");
-  } catch (e) {
-    fail(`FAIL: cannot read ${DECLARED}: ${e.message}`);
+function parseBaseline(text) {
+  const out = { commit: null, tree: null, sealedAt: null, entries: new Map() };
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\r$/, "");
+    const t = line.trim();
+    if (!t) continue;
+    if (t.startsWith("#")) {
+      const c = t.match(HEADER_COMMIT);
+      if (c) out.commit = c[1];
+      const tr = t.match(HEADER_TREE);
+      if (tr) out.tree = tr[1];
+      const d = t.match(/^#\s*sealed_at:\s*(\S+)\s*$/);
+      if (d) out.sealedAt = d[1];
+      continue;
+    }
+    const m = t.match(/^([0-9a-f]{64})\s{2}(\S.*)$/);
+    if (!m)
+      return { error: `baseline line is not "<sha256>  <path>": ${t}` };
+    out.entries.set(m[2], m[1]);
   }
-  for (const line of rawDeclared.split("\n")) {
-    const t = line.replace(/\r$/, "");
-    if (!t.trim() || t.trim().startsWith("#")) continue;
-    const m = t.match(/^(\S.*?)\t+(.+)$/);
-    if (!m) fail(`FAIL: declared-new line is not "<path><TAB><reason>": ${t}`);
+  return out;
+}
+
+function parseDeclared(text) {
+  const declared = new Map();
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\r$/, "");
+    if (!line.trim() || line.trim().startsWith("#")) continue;
+    const m = line.match(/^(\S.*?)\t+(.+)$/);
+    if (!m)
+      return { error: `declared-new line is not "<path><TAB><reason>": ${line}` };
     const reason = m[2].trim();
     if (reason.length < 10)
-      fail(`FAIL: declared-new entry for ${m[1]} has no reason. A new migration is declared with why it is new, not just that it is.`);
+      return {
+        error: `declared-new entry for ${m[1]} has no reason. A new migration is declared with why it is new, not just that it is.`,
+      };
     if (declared.has(m[1]))
-      fail(`FAIL: ${m[1]} is declared twice in ${DECLARED}`);
+      return { error: `${m[1]} is declared twice in ${DECLARED}` };
     declared.set(m[1], reason);
   }
+  return { declared };
 }
 
-const present = new Map(); // path -> hash, only .sql under DIR
-// The scan is one directory deep on purpose: the runner applies the files in
-// supabase/migrations/ and nothing under it. A subdirectory is therefore a file
-// that is neither applied nor checked, so it fails here instead of passing unseen.
-for (const d of readdirSync(DIR, { withFileTypes: true })) {
-  if (d.isDirectory())
-    fail(
-      `FAIL: ${join(DIR, d.name)} is a directory. A migration in a subdirectory is neither applied by the runner nor checked here. Move it into ${DIR}/ or delete it.`,
+// Paths are compared as repository-relative, because that is what the baseline
+// holds and what git reports. A gate run from a subdirectory still compares the
+// same strings.
+function repoDirOf(repo) {
+  const abs = resolve(DIR);
+  const rel = relative(repo.root, abs);
+  if (!rel || rel.startsWith("..") || rel.split(sep)[0] === "..")
+    return {
+      error: `${DIR} is not inside the repository at ${repo.root}; the sealed tree cannot be compared with it`,
+    };
+  return { rel: rel.split(sep).join("/") };
+}
+
+function check() {
+  const cannot = (msg) => ({ code: EXIT.cannotCheck, lines: [msg], summary: null });
+  const violations = [];
+  const notes = [];
+  const warns = [];
+
+  const baseText = readText(BASELINE);
+  if (!baseText.ok)
+    return cannot(
+      `FAIL: cannot read the baseline: ${baseText.error}. A gate without its baseline cannot pass.`,
     );
-}
-for (const f of readdirSync(DIR).sort()) {
-  if (!f.endsWith(".sql")) continue;
-  const p = join(DIR, f);
-  present.set(p, sha256(p));
-}
+  const parsed = parseBaseline(baseText.text);
+  if (parsed.error)
+    return cannot(`FAIL: ${BASELINE}: ${parsed.error}`);
+  const baseline = parsed.entries;
+  if (baseline.size === 0)
+    return cannot(
+      `FAIL: ${BASELINE} has no fingerprint lines. An empty baseline makes every file "new" and nothing "edited", so the gate would pass while checking nothing. A gate with nothing to compare against cannot pass.`,
+    );
+  if (!parsed.commit)
+    return cannot(
+      `FAIL: ${BASELINE} does not name the commit it was sealed at. A hash list with no source is a list nobody can check: add "# baseline_commit: <sha>" and re-seal with --write.`,
+    );
 
-const edited = [];
-const missing = [];
-for (const [p, h] of baseline) {
-  if (!present.has(p)) missing.push(p);
-  else if (present.get(p) !== h) edited.push([p, h, present.get(p)]);
-}
-const added = [...present.keys()].filter((p) => !baseline.has(p));
+  let declared = new Map();
+  const declaredText = readText(DECLARED);
+  if (declaredText.ok) {
+    const d = parseDeclared(declaredText.text);
+    if (d.error) return cannot(`FAIL: ${d.error}`);
+    declared = d.declared;
+  } else if (declaredText.error.includes("ENOENT")) {
+    declared = new Map();
+  } else {
+    return cannot(`FAIL: cannot read ${DECLARED}: ${declaredText.error}`);
+  }
 
-// The inventory is the point: every .sql in the tree is either an applied record or
-// a declared addition. Nothing else is allowed to exist.
-const undeclared = added.filter((p) => !declared.has(p));
-const declaredMissing = [...declared.keys()].filter((p) => !present.has(p));
-const declaredApplied = [...declared.keys()].filter((p) => baseline.has(p));
+  const repo = gitRepo();
+  if (!repo.ok) return cannot(`FAIL: ${repo.error}`);
+  if (repo.shallow)
+    return cannot(
+      `FAIL: this is a shallow clone, so the sealed commit and its ancestry cannot be read. Check out with fetch-depth: 0 (actions/checkout) or "git fetch --unshallow". A gate that cannot read its own reference cannot pass.`,
+    );
+  const dirRel = repoDirOf(repo);
+  if (dirRel.error) return cannot(`FAIL: ${dirRel.error}`);
 
-// the version lives in the file name, not in the path: match the basename
-const versionOf = (p) => (p.split("/").pop().match(VERSION) ?? [])[1] ?? "";
-const baselineVersions = [...baseline.keys()]
-  .map(versionOf)
-  .filter(Boolean)
-  .sort();
-const newestBaseline = baselineVersions.at(-1) ?? "";
-const backdated = added
-  .map((p) => [p, versionOf(p)])
-  .filter(([, v]) => v && v < newestBaseline);
+  const seal = gitCommit(parsed.commit);
+  if (!seal.ok)
+    return cannot(
+      `FAIL: the baseline is sealed at ${parsed.commit}, which is not a commit in this repository. Fetch the commit (fetch-depth: 0) or re-seal with --write --seal-at <commit>. This exits 2 (cannot check), not 1.`,
+    );
+  const sealTree = gitTree(seal.sha);
+  if (!sealTree.ok) return cannot(`FAIL: ${sealTree.error}`);
+  if (parsed.tree && parsed.tree !== sealTree.tree && !sealTree.tree.startsWith(parsed.tree))
+    violations.push(
+      `the baseline names tree ${parsed.tree} but commit ${seal.sha.slice(0, 12)} has tree ${sealTree.tree}. A tree that is written and not compared is a claim; this one does not hold.`,
+    );
 
-if (!WRITE) {
+  const head = gitCommit("HEAD");
+  if (!head.ok) return cannot(`FAIL: cannot resolve HEAD: ${head.error}`);
+  const ancestry = gitIsAncestor(seal.sha, head.sha);
+  if (!ancestry.ok) return cannot(`FAIL: ${ancestry.error}`);
+  if (!ancestry.ancestor)
+    violations.push(
+      `the baseline is sealed at ${seal.sha.slice(0, 12)}, which is not in the history of HEAD (${head.sha.slice(0, 12)}). A baseline sealed somewhere else describes a tree this run is not checking.`,
+    );
+
+  const sealed = gitTreeSqlHashes(seal.sha, dirRel.rel);
+  if (!sealed.ok)
+    return cannot(
+      `FAIL: cannot read the migrations at the sealed commit: ${sealed.error}`,
+    );
+  for (const [p, h] of baseline) {
+    const atSeal = sealed.entries.get(p);
+    if (atSeal === undefined)
+      violations.push(
+        `the baseline records ${p}, which does not exist at the sealed commit ${seal.sha.slice(0, 12)}. A record the source does not have is a line nothing checks.`,
+      );
+    else if (atSeal !== h)
+      violations.push(
+        `the baseline records ${p} as ${h.slice(0, 12)}, but at the sealed commit ${seal.sha.slice(0, 12)} it is ${atSeal.slice(0, 12)}. The baseline is not a snapshot of the commit it names.`,
+      );
+  }
+  for (const [p] of sealed.entries)
+    if (!baseline.has(p))
+      violations.push(
+        `the sealed commit ${seal.sha.slice(0, 12)} has ${p}, which the baseline does not record. A snapshot that omits a file it claims to cover is not a snapshot.`,
+      );
+
+  const listed = listDir(dirRel.rel === "" ? "." : DIR);
+  if (!listed.ok)
+    return cannot(
+      `FAIL: cannot read ${DIR}: ${listed.error}. A gate that checked nothing is not a gate.`,
+    );
+  for (const d of listed.entries)
+    if (d.isDirectory())
+      return {
+        code: EXIT.violation,
+        lines: [
+          `FAIL: ${join(DIR, d.name)} is a directory. A migration in a subdirectory is neither applied by the runner nor checked here. Move it into ${DIR}/ or delete it.`,
+        ],
+        summary: null,
+      };
+
+  const present = new Map(); // repo-relative path -> sha256
+  for (const d of listed.entries) {
+    if (!d.isFile() || !d.name.endsWith(".sql")) continue;
+    const abs = resolve(DIR, d.name);
+    const rel = relative(repo.root, abs).split(sep).join("/");
+    const text = readText(abs);
+    if (!text.ok)
+      return cannot(
+        `FAIL: cannot read ${rel}: ${text.error}. An unreadable migration is not an unchanged migration; this exits 2 (cannot check), not 1.`,
+      );
+    present.set(rel, sha256Text(text.text));
+  }
+  if (!present.size)
+    return cannot(
+      `FAIL: no .sql files in ${DIR} - a gate that checked nothing is not a gate`,
+    );
+
+  const edited = [];
+  const missing = [];
+  for (const [p, h] of baseline) {
+    if (!present.has(p)) missing.push(p);
+    else if (present.get(p) !== h) edited.push([p, h, present.get(p)]);
+  }
+  const added = [...present.keys()].filter((p) => !baseline.has(p));
+  const undeclared = added.filter((p) => !declared.has(p));
+  const declaredMissing = [...declared.keys()].filter((p) => !present.has(p));
+  const declaredApplied = [...declared.keys()].filter((p) => baseline.has(p));
+
+  // the version lives in the file name, not in the path: match the basename
+  const versionOf = (p) => (p.split("/").pop().match(VERSION) ?? [])[1] ?? "";
+  const newestBaseline = [...baseline.keys()]
+    .map(versionOf)
+    .filter(Boolean)
+    .sort()
+    .at(-1) ?? "";
+  const backdated = added
+    .map((p) => [p, versionOf(p)])
+    .filter(([, v]) => v && v < newestBaseline);
+
+  const inventory = `${present.size} .sql in ${DIR}, ${baseline.size} applied, ${declared.size} declared new`;
   if (undeclared.length || declaredMissing.length || declaredApplied.length) {
-    console.error(
-      `FAIL: the inventory does not add up: ${present.size} .sql in ${DIR}, ${baseline.size} applied, ${declared.size} declared new.`,
-    );
+    violations.push(`the inventory does not add up: ${inventory}.`);
     for (const p of undeclared)
-      console.error(
-        `  undeclared  ${p}\n    not in the baseline and not in ${DECLARED}. Declare it with a reason, or record it with --write once it is applied.`,
+      violations.push(
+        `undeclared  ${p}\n    not in the baseline and not in ${DECLARED}. Declare it with a reason (node scripts/db/check-migration-immutability.mjs --declare ${p} --reason "..."), or re-seal with --write once it is on main.`,
       );
     for (const p of declaredMissing)
-      console.error(
-        `  declared but not in the tree  ${p}\n    a declaration for a file that does not exist is a line nothing checks.`,
+      violations.push(
+        `declared but not in the tree  ${p}\n    a declaration for a file that does not exist is a line nothing checks.`,
       );
     for (const p of declaredApplied)
-      console.error(
-        `  declared and already applied  ${p}\n    remove the declaration: the baseline already covers it.`,
+      violations.push(
+        `declared and already in the baseline  ${p}\n    remove the declaration: the baseline already covers it.`,
       );
-    process.exit(1);
   }
-}
+  if (present.size !== baseline.size + declared.size)
+    violations.push(
+      `the inventory equation does not hold: ${present.size} .sql in ${DIR} != ${baseline.size} applied + ${declared.size} declared new. Every file must be counted exactly once.`,
+    );
+  for (const [p, was, now] of edited)
+    violations.push(
+      `applied migration was edited: ${p}\n    baseline sha256 ${was}\n    now      sha256 ${now}\n    ::error title=Applied migration edited::${p} is already applied on the published database. Put the change in a NEW migration.`,
+    );
+  for (const p of missing)
+    violations.push(
+      `applied migration is gone (deleted or renamed): ${p}\n    ::error title=Applied migration removed::${p} is in the baseline but not in ${DIR}. Renaming an applied migration re-runs it on every database that did not record the new name.`,
+    );
+  for (const [p, v] of backdated)
+    warns.push(
+      `${p} is new but its version ${v} sorts before ${newestBaseline}, which is already applied. A database built from scratch runs it in a different order than one that already applied ${newestBaseline}.`,
+    );
 
-const summary = process.env.GITHUB_STEP_SUMMARY;
-const summaryLines = [];
-const note = (line) => {
-  console.log(line);
-  summaryLines.push(line);
-};
-
-note(
-  `applied migrations: ${baseline.size} in the baseline · ${present.size} .sql in ${DIR}`,
-);
-note(`declared new migrations: ${declared.size}`);
-note(
-  `inventory: ${present.size} .sql = ${baseline.size} applied + ${declared.size} declared new`,
-);
-// The equation is a condition, not a report. If it does not hold, some file is
-// counted twice or not at all, and the inventory above is decoration.
-if (present.size !== baseline.size + declared.size) {
-  console.error(
-    `FAIL: the inventory equation does not hold: ${present.size} .sql in ${DIR} != ${baseline.size} applied + ${declared.size} declared new. Every file must be counted exactly once.`,
+  notes.push(
+    `sealed at ${seal.sha} (tree ${sealTree.tree}), ${sealed.entries.size} migrations at that commit`,
   );
-  process.exit(1);
+  notes.push(
+    `applied migrations: ${baseline.size} in the baseline · ${present.size} .sql in ${DIR}`,
+  );
+  notes.push(`declared new migrations: ${declared.size}`);
+  notes.push(
+    `inventory: ${present.size} .sql = ${baseline.size} applied + ${declared.size} declared new`,
+  );
+  for (const p of added) notes.push(`  new: ${p}`);
+
+  return {
+    code: violations.length ? EXIT.violation : EXIT.clean,
+    lines: violations,
+    notes,
+    warns,
+    counts: { baseline: baseline.size, present: present.size, declared: declared.size },
+    seal,
+    sealTree,
+  };
 }
 
-if (WRITE) {
-  if (edited.length || missing.length) {
-    console.error(
-      "\nFAIL: --write only records NEW migrations. It will not rewrite an applied one:",
-    );
-    for (const [p, was, now] of edited)
-      console.error(
-        `  edited   ${p}\n    baseline ${was}\n    now      ${now}`,
-      );
-    for (const p of missing) console.error(`  missing  ${p}`);
-    console.error(
-      "\nAn applied migration is a record, not source. Put the change in a NEW migration.",
-    );
-    process.exit(1);
+function summaryFor(result) {
+  const lines = [
+    "## Migration immutability",
+    "",
+    ...result.notes.map((n) => `- ${n}`),
+    ...(result.warns ?? []).map((w) => `- WARN: ${w}`),
+    ...(result.code === EXIT.violation
+      ? ["", ...result.lines.map((l) => `- ${l.split("\n")[0]}`)]
+      : []),
+    "",
+    result.code === EXIT.clean ? "**OK**" : result.code === EXIT.violation ? "**FAILED**" : "**CANNOT CHECK**",
+    "",
+  ];
+  return lines.join("\n") + "\n";
+}
+
+function print(result) {
+  for (const n of result.notes ?? []) console.log(n);
+  for (const w of result.warns ?? []) {
+    console.log(`WARN: ${w}`);
+    console.log(`::warning title=New migration is back-dated::${w}`);
   }
-  if (!added.length) {
-    note(
-      "nothing to record: the baseline already covers every migration in this tree",
+  if (result.code === EXIT.violation) {
+    console.error(`FAIL: ${result.lines.length} problem(s):`);
+    for (const l of result.lines) console.error(`  ${l}`);
+    console.error(
+      "\nAn applied migration is the record of what a database already did. Editing it makes the same file",
     );
-    if (summary)
-      appendFileSync(
-        summary,
-        `## Migration immutability\n\n- ${baseline.size} applied migrations, no new files\n\n**OK**\n`,
-      );
-    process.exit(0);
+    console.error(
+      "mean two things, decided by when the database was built, and no migration applies the difference.",
+    );
+    console.error(
+      "Write a new migration instead: a new 14-digit version that alters the final state, idempotent so it",
+    );
+    console.error(
+      "runs on a database that has the old file and on a clean build.",
+    );
+    return;
   }
-  const lines = [...baseline.entries()].map(([p, h]) => `${h}  ${p}`);
-  for (const p of added) lines.push(`${present.get(p)}  ${p}`);
-  lines.sort((a, b) => a.slice(66).localeCompare(b.slice(66)));
+  if (result.code === EXIT.cannotCheck) {
+    for (const l of result.lines) console.error(l);
+    return;
+  }
+  console.log("OK: every applied migration is unchanged");
+}
+
+// --write: re-seal the whole file from a commit. Reads git objects only.
+function write() {
+  const wanted = opt("--seal-at") ?? "origin/main";
+  const repo = gitRepo();
+  if (!repo.ok) {
+    console.error(`FAIL: ${repo.error}`);
+    process.exit(EXIT.cannotCheck);
+  }
+  if (repo.shallow) {
+    console.error(
+      "FAIL: this is a shallow clone, so the commit to seal at cannot be read. Use fetch-depth: 0 or git fetch --unshallow.",
+    );
+    process.exit(EXIT.cannotCheck);
+  }
+  const dirRel = repoDirOf(repo);
+  if (dirRel.error) {
+    console.error(`FAIL: ${dirRel.error}`);
+    process.exit(EXIT.cannotCheck);
+  }
+  const seal = gitCommit(wanted);
+  if (!seal.ok) {
+    console.error(
+      `FAIL: ${wanted} is not a commit in this repository. Fetch it, or pass --seal-at <commit>.`,
+    );
+    process.exit(EXIT.cannotCheck);
+  }
+  const head = gitCommit("HEAD");
+  if (!head.ok) {
+    console.error(`FAIL: cannot resolve HEAD: ${head.error}`);
+    process.exit(EXIT.cannotCheck);
+  }
+  const ancestry = gitIsAncestor(seal.sha, head.sha);
+  if (!ancestry.ok) {
+    console.error(`FAIL: ${ancestry.error}`);
+    process.exit(EXIT.cannotCheck);
+  }
+  if (!ancestry.ancestor) {
+    console.error(
+      `FAIL: ${wanted} (${seal.sha}) is not in the history of HEAD (${head.sha}). Sealing at a commit this tree does not contain would record a tree nobody checked.`,
+    );
+    process.exit(EXIT.cannotCheck);
+  }
+  const tree = gitTree(seal.sha);
+  if (!tree.ok) {
+    console.error(`FAIL: ${tree.error}`);
+    process.exit(EXIT.cannotCheck);
+  }
+  const sealed = gitTreeSqlHashes(seal.sha, dirRel.rel);
+  if (!sealed.ok) {
+    console.error(`FAIL: cannot read the migrations at ${seal.sha}: ${sealed.error}`);
+    process.exit(EXIT.cannotCheck);
+  }
+  const lines = [
+    "# migrations-immutability-baseline.txt",
+    "# A snapshot of one commit's supabase/migrations, sealed by --write.",
+    `# baseline_commit: ${seal.sha}`,
+    `# baseline_tree: ${tree.tree}`,
+    `# sealed_at: ${new Date().toISOString().slice(0, 10)}`,
+    "# <sha256>  <path> for every .sql at that commit. Do not edit a line by hand:",
+    "# re-seal with --write --seal-at <commit> instead, so the header and the lines",
+    "# always describe the same tree.",
+  ];
+  for (const p of [...sealed.entries.keys()].sort())
+    lines.push(`${sealed.entries.get(p)}  ${p}`);
   writeFileSync(BASELINE, lines.join("\n") + "\n");
-  note(`recorded ${added.length} new migration(s) in ${BASELINE}`);
-  for (const p of added) note(`  + ${p}`);
-  if (summary) {
-    appendFileSync(
-      summary,
-      `## Migration immutability\n\n- recorded ${added.length} new migration(s)\n\n**OK**\n`,
-    );
+  console.log(
+    `sealed ${BASELINE} at ${seal.sha} (tree ${tree.tree}): ${sealed.entries.size} migrations`,
+  );
+
+  const declaredText = readText(DECLARED);
+  if (declaredText.ok) {
+    const d = parseDeclared(declaredText.text);
+    if (!d.error) {
+      const stale = [...d.declared.keys()].filter((p) => sealed.entries.has(p));
+      if (stale.length) {
+        console.log(
+          `\n${stale.length} declaration(s) are now stale (the file is in the baseline). Remove these lines from ${DECLARED}:`,
+        );
+        for (const p of stale) console.log(`  ${p}`);
+      }
+    }
   }
-  process.exit(0);
+  const presentNow = listDir(DIR);
+  if (presentNow.ok) {
+    const diff = presentNow.entries
+      .filter((d) => d.isFile() && d.name.endsWith(".sql"))
+      .map((d) => relative(repo.root, resolve(DIR, d.name)).split(sep).join("/"))
+      .filter((p) => !sealed.entries.has(p));
+    if (diff.length)
+      console.log(
+        `\n${diff.length} .sql in the working tree are not at the sealed commit; they stay new and must be declared:\n  ${diff.join("\n  ")}`,
+      );
+  }
+  process.exit(EXIT.clean);
 }
 
-for (const [p, was, now] of edited) {
-  console.error(`FAIL: applied migration was edited: ${p}`);
-  console.error(`  baseline sha256 ${was}`);
-  console.error(`  now      sha256 ${now}`);
-  console.error(
-    `::error title=Applied migration edited::${p} is already applied on the published database. Put the change in a NEW migration.`,
-  );
-  summaryLines.push(`- edited: \`${p}\``);
+// --declare: append one line, mechanically, with its reason.
+function declare() {
+  const path = opt("--declare");
+  const reason = (opt("--reason") ?? "").trim();
+  if (!path) {
+    console.error("FAIL: --declare needs a path");
+    process.exit(EXIT.cannotCheck);
+  }
+  if (reason.length < 10) {
+    console.error(
+      "FAIL: --reason is required and must say why the file is new (at least 10 characters). A declaration without a reason is a line nobody can review.",
+    );
+    process.exit(EXIT.cannotCheck);
+  }
+  const text = readText(path);
+  if (!text.ok) {
+    console.error(`FAIL: ${path} does not exist: ${text.error}`);
+    process.exit(EXIT.cannotCheck);
+  }
+  const base = readText(BASELINE);
+  if (!base.ok) {
+    console.error(`FAIL: cannot read the baseline: ${base.error}`);
+    process.exit(EXIT.cannotCheck);
+  }
+  const parsed = parseBaseline(base.text);
+  if (parsed.error) {
+    console.error(`FAIL: ${parsed.error}`);
+    process.exit(EXIT.cannotCheck);
+  }
+  if (parsed.entries.has(path)) {
+    console.error(
+      `FAIL: ${path} is already in the baseline. A declaration is for a file the baseline does not cover.`,
+    );
+    process.exit(EXIT.cannotCheck);
+  }
+  const declaredText = readText(DECLARED);
+  const existing = declaredText.ok ? parseDeclared(declaredText.text) : { declared: new Map() };
+  if (existing.error) {
+    console.error(`FAIL: ${existing.error}`);
+    process.exit(EXIT.cannotCheck);
+  }
+  if (existing.declared.has(path)) {
+    console.error(`FAIL: ${path} is already declared in ${DECLARED}`);
+    process.exit(EXIT.cannotCheck);
+  }
+  const body = declaredText.ok ? declaredText.text.replace(/\r$/, "") : "";
+  const trimmed = body.endsWith("\n") || !body ? body : body + "\n";
+  appendFileSync(DECLARED, `${trimmed.endsWith("\n") ? "" : "\n"}${path}\t${reason}\n`);
+  console.log(`declared ${path} in ${DECLARED}`);
+  process.exit(EXIT.clean);
 }
-for (const p of missing) {
-  console.error(`FAIL: applied migration is gone (deleted or renamed): ${p}`);
-  console.error(
-    `::error title=Applied migration removed::${p} is in the baseline but not in ${DIR}. Renaming an applied migration re-runs it on every database that did not record the new name.`,
-  );
-  summaryLines.push(`- removed: \`${p}\``);
-}
-for (const p of added) note(`  new: ${p}`);
-for (const [p, v] of backdated) {
+
+function selftest() {
+  const root = mkdtempSync(join(tmpdir(), "migimm-"));
+  const script = fileURLToPath(import.meta.url);
+  const cases = [];
+  const add = (name, want, mutate) => cases.push({ name, want, mutate });
+
+  const makeRepo = () => {
+    const dir = mkdtempSync(join(root, "r-"));
+    const mig = join(dir, "supabase/migrations");
+    mkdirSync(mig, { recursive: true });
+    const g = (...args) =>
+      spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+    g("init", "-q");
+    g("config", "user.email", "selftest@example.invalid");
+    g("config", "user.name", "selftest");
+    const a = join(mig, "20260101000000_a.sql");
+    writeFileSync(a, "create table a();\n");
+    const b = join(mig, "20260102000000_b.sql");
+    writeFileSync(b, "create table b();\n");
+    g("add", "-A");
+    g("commit", "-qm", "seal");
+    const seal = g("rev-parse", "HEAD").stdout.trim();
+    const tree = g("rev-parse", "HEAD^{tree}").stdout.trim();
+    const aSha = sha256Text(readText(a).text);
+    const bSha = sha256Text(readText(b).text);
+    const baselinePath = join(dir, "baseline.txt");
+    const declaredPath = join(dir, "declared.txt");
+    const writeBaseline = (entries, header = true) =>
+      writeFileSync(
+        baselinePath,
+        (header
+          ? `# baseline_commit: ${seal}\n# baseline_tree: ${tree}\n`
+          : "") +
+          entries.map(([h, p]) => `${h}  ${p}`).join("\n") +
+          "\n",
+      );
+    writeBaseline([
+      [aSha, "supabase/migrations/20260101000000_a.sql"],
+      [bSha, "supabase/migrations/20260102000000_b.sql"],
+    ]);
+    writeFileSync(declaredPath, "# nothing declared\n");
+    return {
+      dir,
+      mig,
+      g,
+      seal,
+      tree,
+      a,
+      b,
+      aSha,
+      bSha,
+      baselinePath,
+      declaredPath,
+      writeBaseline,
+    };
+  };
+
+  const run = (cwd) => {
+    const r = spawnSync(process.execPath, [script], {
+      cwd,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        MIGRATIONS_DIR: "supabase/migrations",
+        MIGRATIONS_BASELINE: join(cwd, "baseline.txt"),
+        MIGRATIONS_DECLARED: join(cwd, "declared.txt"),
+        GITHUB_STEP_SUMMARY: "",
+      },
+    });
+    return { code: r.status, out: (r.stdout ?? "").trimEnd(), err: (r.stderr ?? "").trimEnd() };
+  };
+
+  add("a clean tree passes", 0, () => {});
+  add("an applied migration edited in the tree is rejected", 1, (fx) => {
+    writeFileSync(fx.a, "create table a();\n-- edited\n");
+  });
+  add("an applied migration deleted is rejected", 1, (fx) => {
+    rmSync(fx.a);
+  });
+  add("a new migration, declared with a reason, passes", 0, (fx) => {
+    const p = join(fx.mig, "20260103000000_c.sql");
+    writeFileSync(p, "create table c();\n");
+    appendFileSync(
+      fx.declaredPath,
+      "supabase/migrations/20260103000000_c.sql\tnew table c, reviewed in this pull request\n",
+    );
+  });
+  add("a new migration that is not declared is rejected", 1, (fx) => {
+    writeFileSync(join(fx.mig, "20260103000000_c.sql"), "create table c();\n");
+  });
+  add("an empty baseline cannot be checked", 2, (fx) => {
+    fx.writeBaseline([], false);
+  });
+  add("a baseline with no declared commit cannot be checked", 2, (fx) => {
+    fx.writeBaseline([[fx.aSha, "supabase/migrations/20260101000000_a.sql"]], false);
+  });
+  add("a sealed commit that is not in this repository cannot be checked", 2, (fx) => {
+    fx.writeBaseline([[fx.aSha, "supabase/migrations/20260101000000_a.sql"]]);
+    const t = readText(fx.baselinePath).text.replace(fx.seal, "0".repeat(40));
+    writeFileSync(fx.baselinePath, t);
+  });
+  add("a baseline hash rewritten to match an edited file is rejected", 1, (fx) => {
+    writeFileSync(fx.a, "create table a();\n-- edited\n");
+    const edited = sha256Text(readText(fx.a).text);
+    fx.writeBaseline([
+      [edited, "supabase/migrations/20260101000000_a.sql"],
+      [fx.bSha, "supabase/migrations/20260102000000_b.sql"],
+    ]);
+  });
+  add("a baseline line the sealed commit does not have is rejected", 1, (fx) => {
+    fx.writeBaseline([
+      [fx.aSha, "supabase/migrations/20260101000000_a.sql"],
+      [fx.bSha, "supabase/migrations/20260102000000_b.sql"],
+      ["b".repeat(64), "supabase/migrations/20250101000000_gone.sql"],
+    ]);
+    writeFileSync(join(fx.mig, "20250101000000_gone.sql"), "create table gone();\n");
+  });
+  add("a sealed migration the baseline omits is rejected", 1, (fx) => {
+    const c = join(fx.mig, "20260103000000_c.sql");
+    writeFileSync(c, "create table c();\n");
+    fx.g("add", "-A");
+    fx.g("commit", "-qm", "third migration");
+    const seal2 = fx.g("rev-parse", "HEAD").stdout.trim();
+    const tree2 = fx.g("rev-parse", "HEAD^{tree}").stdout.trim();
+    // a snapshot that omits a file its own commit has
+    writeFileSync(
+      fx.baselinePath,
+      `# baseline_commit: ${seal2}\n# baseline_tree: ${tree2}\n${fx.aSha}  supabase/migrations/20260101000000_a.sql\n${fx.bSha}  supabase/migrations/20260102000000_b.sql\n`,
+    );
+  });
+  add("a declaration for a file that is not in the tree is rejected", 1, (fx) => {
+    appendFileSync(
+      fx.declaredPath,
+      "supabase/migrations/20260103000000_c.sql\tdeclared but never added\n",
+    );
+  });
+  add("a declaration for a file already in the baseline is rejected", 1, (fx) => {
+    appendFileSync(
+      fx.declaredPath,
+      "supabase/migrations/20260101000000_a.sql\talready applied\n",
+    );
+  });  add("outside a git repository it cannot check", 2, (fx) => {
+    rmSync(join(fx.dir, ".git"), { recursive: true, force: true });
+  });
+  add("a shallow clone cannot check", 2, (fx) => {
+    const clone = mkdtempSync(join(root, "shallow-"));
+    spawnSync("git", ["clone", "-q", "--depth", "1", `file://${fx.dir}`, clone], {
+      encoding: "utf8",
+    });
+    const b = readText(fx.baselinePath).text;
+    writeFileSync(join(clone, "baseline.txt"), b);
+    writeFileSync(join(clone, "declared.txt"), "# nothing declared\n");
+    fx.cwd = clone;
+  });
+
+  let failed = 0;
+  for (const [i, c] of cases.entries()) {
+    const fx = makeRepo();
+    if (c.mutate) c.mutate(fx);
+    const got = run(fx.cwd ?? fx.dir);
+    const ok = got.code === c.want;
+    if (!ok) failed += 1;
+    console.log(
+      `CASE ${i + 1}  ${c.name} — expected exit ${c.want} (${c.want === 0 ? "clean" : c.want === 1 ? "violation" : "cannot check"}), got ${got.code}`,
+    );
+    console.log(`  stdout:`);
+    for (const line of (got.out || "(nothing)").split("\n")) console.log(`    ${line}`);
+    console.log(`  stderr:`);
+    for (const line of (got.err || "(nothing)").split("\n")) console.log(`    ${line}`);
+    console.log(`  ${ok ? "PASS" : "FAIL"}`);
+    rmSync(fx.dir, { recursive: true, force: true });
+    if (fx.cwd) rmSync(fx.cwd, { recursive: true, force: true });
+  }
   console.log(
-    `WARN: ${p} is new but its version ${v} sorts before ${newestBaseline}, which is already applied. A database built from scratch runs it in a different order than one that already applied ${newestBaseline}.`,
+    failed
+      ? `SELFTEST FAILED: ${failed}/${cases.length}`
+      : `SELFTEST OK: ${cases.length}/${cases.length}`,
   );
-  console.log(
-    `::warning title=New migration is back-dated::${p} (${v}) sorts before ${newestBaseline}.`,
-  );
-  summaryLines.push(
-    `- back-dated new file: \`${p}\` (${v} < ${newestBaseline})`,
-  );
+  rmSync(root, { recursive: true, force: true });
+  process.exit(failed ? EXIT.violation : EXIT.clean);
 }
 
-if (summary) {
-  appendFileSync(
-    summary,
-    [
-      "## Migration immutability",
-      "",
-      `- ${baseline.size} applied migrations in the baseline, ${present.size} in the tree`,
-      `- ${added.length} new migration(s)`,
-      ...(summaryLines.some((l) => l.startsWith("- "))
-        ? ["", ...summaryLines.filter((l) => l.startsWith("- "))]
-        : []),
-      "",
-      edited.length || missing.length ? "**FAILED**" : "**OK**",
-      "",
-    ].join("\n") + "\n",
-  );
-}
+if (argv.includes("--selftest")) selftest();
+if (DECLARE) declare();
+if (WRITE) write();
 
-if (edited.length || missing.length) {
-  console.error(
-    "\nAn applied migration is the record of what a database already did. Editing it makes the same file",
-  );
-  console.error(
-    "mean two things, decided by when the database was built, and no migration applies the difference.",
-  );
-  console.error(
-    "Write a new migration instead: a new 14-digit version that alters the final state, idempotent so it",
-  );
-  console.error(
-    "runs on a database that has the old file and on a clean build.",
-  );
-  process.exit(1);
-}
-
-console.log("OK: every applied migration is unchanged");
+const result = check();
+print(result);
+finish({
+  name: GATE,
+  code: result.code,
+  summary: result.summary === null ? null : summaryFor(result),
+});

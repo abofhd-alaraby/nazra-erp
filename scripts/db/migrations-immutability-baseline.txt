@@ -1,3 +1,11 @@
+# migrations-immutability-baseline.txt
+# A snapshot of one commit's supabase/migrations, sealed by --write.
+# baseline_commit: 968946d1a6d86e9f566adf2a67ee9c1e40f0d8fe
+# baseline_tree: f932bbef040cb3745cb19b2dfdcc8544662d8eb3
+# sealed_at: 2026-12-31
+# <sha256>  <path> for every .sql at that commit. Do not edit a line by hand:
+# re-seal with --write --seal-at <commit> instead, so the header and the lines
+# always describe the same tree.
 3e4fd9798cdbb3408a2f5118d03ccb31ce7f75e4995009a4c1584b498eff9eac  supabase/migrations/20251224113132_45851229-ef2f-4fec-81c0-21bfd56e0b5d.sql
 9f8f4870e472a2cc0998cd82ed5ef8566033346c5d052aebccd1799b33d057b1  supabase/migrations/20251224185930_cbe646d3-1139-47c7-9d1a-bba16863f653.sql
 7bc8f4239d6e8942ce5f75ba4f5f36dc0fad28392ac8006b7b3765bb725b6fee  supabase/migrations/20251225000751_2e263f32-7a21-4a8a-a86a-0daf5f8ac1d8.sql

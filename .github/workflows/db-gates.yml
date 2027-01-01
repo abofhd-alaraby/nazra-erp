@@ -31,7 +31,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # fetch-depth: 0 is a dependency, not a preference. The migration gates read
+      # the commit their baseline is sealed at out of the object database
+      # (git cat-file) and check that it is an ancestor of this one. A shallow
+      # checkout carries the files and not the objects, so those gates exit 2 -
+      # correctly, but for a reason that has nothing to do with the change under
+      # test. A run that cannot read its own reference cannot report clean.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       # Fails before Docker starts, and names the files that share a version.
       # `supabase db reset` fails on a duplicate version with only the version
@@ -42,14 +50,19 @@ jobs:
 
       # An applied migration is a record, not source: editing one gives two
       # databases two different schemas, decided by when each was built, with no
-      # migration in between. scripts/db/migrations-immutability-baseline.txt
-      # holds sha256 of every migration as it stands on main; a new file is
-      # allowed and reported, an edited, renamed or deleted one fails here,
-      # before Docker starts. Measured case: 20261209142300 (applied 9 December)
-      # and 20261228181000 (the `\set` line) were both edited by open branches.
+      # migration in between. scripts/db/migrations-immutability-baseline.txt is a
+      # snapshot of one commit's supabase/migrations, and the gate reads that tree
+      # back out of git and compares both ways before it looks at the working tree.
+      # A new file is allowed when it is declared with a reason; an edited, renamed
+      # or deleted one fails here, before Docker starts. Measured case:
+      # 20261209142300 (applied 9 December) and 20261228181000 (the `\set` line)
+      # were both edited by open branches. --selftest runs first, so the gate proves
+      # it bites before it reports.
       - id: immutable
         name: Applied migrations are unchanged
-        run: node scripts/db/check-migration-immutability.mjs
+        run: |
+          node scripts/db/check-migration-immutability.mjs --selftest
+          node scripts/db/check-migration-immutability.mjs
 
       # One rule from scripts/deploy/self-check.sh — the one with no pre-existing
       # findings on main. A line starting with a backslash is a psql client
