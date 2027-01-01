@@ -25,6 +25,59 @@ export interface EnsureAccountsResult {
   created?: Array<{ code: string; name: string }>;
   linked?: Array<{ link: string; code: string }>;
   error?: string;
+  /**
+   * Correlation id for a failure. The technical detail (SQLSTATE and the raw
+   * database message) is written to a restricted log under this id; the screen
+   * only ever shows the general text plus this reference.
+   */
+  ref?: string;
+  /** Posting keys that failed, with their SQLSTATE — no raw database text. */
+  errors?: Array<{ key: string; sqlstate?: string }>;
+  /** True when the call was undone in full (nothing changed). */
+  rolled_back?: boolean;
+}
+
+/**
+ * The failure as the screen needs it: the general text, the keys, and the
+ * reference. A plain `Error` loses `ref`, and the toast is transient — the
+ * screen keeps this object so the reference stays visible and copyable after
+ * the toast is gone.
+ */
+export class EnsureAccountsError extends Error {
+  readonly base: string;
+  readonly ref?: string;
+  readonly keys: string[];
+  readonly rolledBack: boolean;
+
+  constructor(
+    message: string,
+    base: string,
+    opts: { ref?: string; keys?: string[]; rolledBack?: boolean } = {},
+  ) {
+    super(message);
+    this.name = "EnsureAccountsError";
+    this.base = base;
+    this.ref = opts.ref;
+    this.keys = opts.keys ?? [];
+    this.rolledBack = opts.rolledBack ?? false;
+  }
+}
+
+/**
+ * Builds the message the screen shows on failure: the general text, the keys
+ * that failed, and the reference support needs to read the technical detail.
+ */
+function describeEnsureAccountsBase(res: EnsureAccountsResult | undefined): string {
+  const base = res?.error || "فشل إعداد حسابات الترحيل.";
+  const keys = res?.errors?.length
+    ? ` (${res.errors.map((e) => e.key).join(" · ")})`
+    : "";
+  return `${base}${keys}`;
+}
+
+function describeEnsureAccountsFailure(res: EnsureAccountsResult | undefined): string {
+  const ref = res?.ref ? ` — المرجع: ${res.ref}` : "";
+  return `${describeEnsureAccountsBase(res)}${ref}`;
 }
 
 /** DB rows carry `posted` (and legacy `error`); the UI speaks success/skipped/failed. */
@@ -59,8 +112,17 @@ export const postingLogRepository = {
     );
     if (error) throw mapRepoError(error, "تعذّر إعداد حسابات الترحيل.");
     const res = data as unknown as EnsureAccountsResult;
-    if (!res?.success)
-      throw new Error(res?.error || "فشل إعداد حسابات الترحيل.");
+    if (!res?.success) {
+      throw new EnsureAccountsError(
+        describeEnsureAccountsFailure(res),
+        describeEnsureAccountsBase(res),
+        {
+          ref: res?.ref,
+          keys: res?.errors?.map((e) => e.key) ?? [],
+          rolledBack: res?.rolled_back === true,
+        },
+      );
+    }
     return res;
   },
 };
