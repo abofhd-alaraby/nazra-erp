@@ -53,7 +53,15 @@
 --       يوقف الملف كله.
 --   (٧) التعبئة الرجعية لكل شركة قائمة من نفس الدالة، وبتسجّل اللي أنشأته.
 --       أي شركة تفشل بتوقف الملف كله.
---   (٨) فحص بعدي سلوكي (D3 + ملاحظات المراجع ٣ و٤ و٦):
+--   (٨) فحص بعدي سلوكي (D3 + ملاحظات المراجع ٣ و٤ و٦) — **في نفس بلوك التعبئة**:
+--       معرّف التشغيل وعدّاد الصفوف متغيّرات في البلوك، مش إعداد جلسة. الفحص
+--       مابيعتمدش على شكل المعاملة ولا على الرانر: البلوك بيكتب ويفحص في نفس
+--       التنفيذ، ولو مفيش صفوف العدد صفر وده مطابق. (قبل كده كان
+--       `set_config(..., true)` — قيمة محلية بتضيع مع نهاية البلوك، والفحص كان
+--       بيقراها من برّه. اتقاس إنها بتضيع فعلاً: مع تشغيل الملف من غير معاملة
+--       واحدة، الفحص القديم وقع على `invalid input syntax for type uuid: ""`.)
+--       وبيتحقق كمان إن عدد صفوف السجل بـ`run_id` بتاع التشغيل = العدد اللي
+--       التعبئة كتبته، وإن صفوف التشغيل ده على الحساب المقصود:
 --       · القيد الحيّ بيتقيّم على كل مفتاح في الكتالوج، ومفتاح تحكم بره الكتالوج
 --         لازم يترفض.
 --       · كل صف كتبته الحزمة **في التشغيل ده**: لازم يكون **الحساب المقصود** —
@@ -483,10 +491,22 @@ declare
   _run     uuid := gen_random_uuid();
   _ok      int := 0;
   _logged  int := 0;
+  -- متغيّرات الفحص البعدي (نفس البلوك عشان مفيش حالة مشتركة عبر المعاملة)
+  _expr    text;
+  _vkey    text;
+  _vok     boolean;
+  _n       int := 0;
+  _bad     int;
+  _detail  text;
+  _tenants int;
+  _pairs   jsonb;
+  _cat     jsonb;
+  _fn      text;
+  _logged_act int;
 begin
-  -- معرّف تشغيل التعبئة: بيتخزن في إعداد الجلسة عشان الفحص البعدي يعرف صفوف
-  -- التشغيل ده بالظبط، مش صفوف تشغيلات قديمة ممكن تكون بقت قديمة بمرور الوقت.
-  perform set_config('nazra.posting_backfill_run', _run::text, true);
+  -- `_run` متغيّر في البلوك ده، والفحص البعدي في نفس البلوك — مفيش إعداد جلسة
+  -- ولا اعتماد على شكل المعاملة. (قبل كده كانت القيمة محلية في الجلسة وبتضيع
+  -- مع نهاية البلوك، والفحص كان بيتعامل معاها كأنها موجودة.)
 
   for _t in select t.id from public.tenants t order by t.id loop
     select coalesce(jsonb_object_agg(m.posting_key, m.account_id), '{}'::jsonb)
@@ -529,25 +549,16 @@ begin
   end loop;
 
   raise notice 'BACKFILL OK: % شركة اتجهزت · % صف اتسجل في private.posting_map_backfill_log', _ok, _logged;
-end
-$bf$;
 
--- (٨) فحص بعدي سلوكي
-do $v$
-declare
-  _expr    text;
-  _key     text;
-  _ok      boolean;
-  _n       int := 0;
-  _bad     int;
-  _detail  text;
-  _tenants int;
-  _pairs   jsonb;
-  _cat     jsonb;
-  _fn      text;
-  _run     uuid;
-begin
-  _run := current_setting('nazra.posting_backfill_run', true)::uuid;
+  -- (٨) الفحص البعدي — نفس البلوك
+  -- صفوف التشغيل ده بالظبط: `_run` متغيّر في نفس البلوك اللي كتب الصفوف، مش
+  -- إعداد جلسة. مفيش أي حالة بتعتمد على شكل المعاملة.
+  select count(*) into _logged_act from private.posting_map_backfill_log l where l.run_id = _run;
+
+  if _logged_act <> _logged then
+    raise exception 'VERIFY_FAILED: عدّاد صفوف التشغيل مش مطابق — التعبئة كتبت % صف والسجل فيه % صف بنفس run_id.',
+      _logged, _logged_act;
+  end if;
   -- (أ) القيد الحيّ: بيقبل كل مفتاح في الكتالوج، وبيرفض مفتاح بره الكتالوج
   select pg_get_expr(c.conbin, c.conrelid) into _expr
     from pg_constraint c
@@ -558,17 +569,17 @@ begin
     raise exception 'VERIFY_FAILED: posting_account_map_key_chk مش موجود';
   end if;
 
-  for _key in select k.posting_key from private.posting_keys() k order by 1 loop
-    execute format('select (%s) from (select %L::text as posting_key) s', _expr, _key) into _ok;
-    if _ok is not true then
-      raise exception 'VERIFY_FAILED: القيد الحيّ بيرفض المفتاح %', _key;
+  for _vkey in select k.posting_key from private.posting_keys() k order by 1 loop
+    execute format('select (%s) from (select %L::text as posting_key) s', _expr, _vkey) into _vok;
+    if _vok is not true then
+      raise exception 'VERIFY_FAILED: القيد الحيّ بيرفض المفتاح %', _vkey;
     end if;
     _n := _n + 1;
   end loop;
 
   execute format('select (%s) from (select %L::text as posting_key) s', _expr, '__PROBE_NOT_A_POSTING_KEY__')
-    into _ok;
-  if _ok is not false then
+    into _vok;
+  if _vok is not false then
     raise exception 'VERIFY_FAILED: القيد الحيّ بيقبل مفتاح مش في الكتالوج';
   end if;
 
@@ -643,7 +654,8 @@ begin
   select count(*) into _tenants from public.tenants t;
   select count(*) into _bad from private.posting_keys() k where k.seeded_on_provision;
 
-  raise notice 'VERIFY OK: القيد بيقبل % مفتاح · صفوف الحزمة على الحساب المقصود · % شركة × % مفتاح تجهيز بيتحلّوا · قايمة دالة التجهيز مطابقة للكتالوج',
-    _n, _tenants, _bad;
+  raise notice 'VERIFY OK: القيد بيقبل % مفتاح · % صف من تشغيل % على الحساب المقصود · % شركة × % مفتاح تجهيز بيتحلّوا · قايمة دالة التجهيز مطابقة للكتالوج',
+    _n, _logged_act, _run, _tenants, _bad;
 end
-$v$;
+$bf$;
+
