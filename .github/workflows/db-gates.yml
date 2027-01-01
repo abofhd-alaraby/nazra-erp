@@ -82,6 +82,14 @@ jobs:
           fi
           SUPABASE_DB_URL="$DB_URL" node scripts/audits/tenant-isolation-audit.mjs
 
+      # The guard that reads the artifact lives here, next to the step that writes it.
+      # It used to run in the fitness suite, in a workflow with no database: it could
+      # only ever report the artifact as missing. Moved, not skipped — run-all prints
+      # where it went.
+      - id: tenant-guard
+        name: Tenant isolation guard
+        run: node scripts/fitness/check-tenant-column-and-rls-completeness.mjs
+
       - id: guard
         name: Tenant write guard coverage
         run: |
@@ -163,6 +171,7 @@ jobs:
           O_EXPENSE: ${{ steps.expense.outcome }}
           O_FINGERPRINT: ${{ steps.fingerprint.outcome }}
           O_TENANT_EVIDENCE: ${{ steps.tenant-evidence.outcome }}
+          O_TENANT_GUARD: ${{ steps.tenant-guard.outcome }}
         run: |
           fail=0
           for pair in \
@@ -171,6 +180,7 @@ jobs:
             "start:$O_START" \
             "build-from-scratch:$O_RESET" \
             "tenant-isolation-evidence:$O_TENANT_EVIDENCE" \
+            "tenant-isolation-guard:$O_TENANT_GUARD" \
             "tenant-write-guard:$O_GUARD" \
             "expense-decision:$O_EXPENSE" \
             "schema-fingerprint:$O_FINGERPRINT"; do

@@ -1,0 +1,5 @@
+{
+  "note": "Recorded tenant-isolation findings. A run fails when a category rises; it passes when the total falls or stays. Lower a number in the same PR that lowers the measurement, never on its own.",
+  "total": 104,
+  "categories": null
+}
