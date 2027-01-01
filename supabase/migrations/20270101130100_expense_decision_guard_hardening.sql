@@ -1,4 +1,4 @@
--- 20270101130000_expense_decision_guard_hardening.sql
+-- 20270101130100_expense_decision_guard_hardening.sql
 --
 -- Follow-up to 20270101120000, from the review of PR #106. Three gaps in that file:
 --
