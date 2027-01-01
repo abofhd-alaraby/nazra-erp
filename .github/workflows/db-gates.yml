@@ -211,7 +211,7 @@ jobs:
             echo "::error title=Phase 1a measurement::مقدرتش أعمل قاعدة مؤقتة ($TEMP_DB) — القياس ماتعملش، والبوابة بتفشل. السبب فوق في اللوج."
             exit 1
           fi
-          if ! pg_dump "$DB_URL" | psql "$BASE/$TEMP_DB" -v ON_ERROR_STOP=1 >/tmp/phase1a-copy.log 2>&1; then
+          if ! pg_dump --no-owner "$DB_URL" | psql "$BASE/$TEMP_DB" -v ON_ERROR_STOP=1 >/tmp/phase1a-copy.log 2>&1; then
             echo "::error title=Phase 1a measurement::نسخ القاعدة فشل — القياس ماتعملش، والبوابة بتفشل. آخر سطور اللوج:"
             tail -5 /tmp/phase1a-copy.log || true
             exit 1
