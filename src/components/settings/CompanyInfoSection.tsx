@@ -25,6 +25,8 @@ interface CompanySettings {
   phone2: string | null;
   email: string | null;
   tax_number: string | null;
+  /** نسبة ضريبة القيمة المضافة بالمئة (14 = ١٤٪). null = غير محددة، والترحيل ممنوع. */
+  tax_rate: number | null;
   logo_url: string | null;
   currency: string;
   primary_color: string | null;
@@ -38,6 +40,7 @@ const defaultSettings: CompanySettings = {
   phone2: "",
   email: "",
   tax_number: "",
+  tax_rate: null,
   logo_url: null,
   currency: "ج.م",
   primary_color: "#2563eb",
@@ -100,7 +103,10 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
     },
   });
 
-  const updateField = (field: keyof CompanySettings, value: string | null) => {
+  const updateField = (
+    field: keyof CompanySettings,
+    value: string | number | null,
+  ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     onDataChange?.();
   };
@@ -224,6 +230,38 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
               placeholder="أدخل الرقم الضريبي"
               dir="ltr"
             />
+          </div>
+
+          {/* Tax Rate */}
+          <div className="space-y-2">
+            <Label htmlFor="tax_rate">نسبة ضريبة القيمة المضافة (٪)</Label>
+            <Input
+              id="tax_rate"
+              type="number"
+              min={0}
+              max={100}
+              step="0.01"
+              value={formData.tax_rate ?? ""}
+              onChange={(e) =>
+                updateField(
+                  "tax_rate",
+                  e.target.value === "" ? null : Number(e.target.value),
+                )
+              }
+              placeholder="مثال: 14"
+              dir="ltr"
+            />
+            {formData.tax_rate == null ? (
+              <p className="text-xs text-warning-text">
+                غير محددة: الفواتير بتتحفظ بدون ضريبة، وترحيل أي مستند عليه
+                ضريبة مرفوض لحد ما تحدد النسبة.
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                النسبة دي هي اللي بتتطبق على الفواتير الجديدة وبتسمح بترحيل
+                المستندات اللي عليها ضريبة.
+              </p>
+            )}
           </div>
 
           {/* Colors */}

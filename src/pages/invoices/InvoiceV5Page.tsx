@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 import { useWhatsAppShare } from "@/hooks/useWhatsAppShare";
 import { saveInvoiceWithItems } from "@/lib/services/invoiceService";
 import { evaluateCreditLimit } from "@/lib/invoices/creditLimit";
@@ -63,12 +64,27 @@ import { useInvoiceV5Items } from "@/components/invoices/v5/useInvoiceV5Items";
 import { LivePreviewPanel } from "@/components/settings/ExportCenter/LivePreviewPanel";
 import { useLivePreviewProfile } from "@/components/settings/ExportCenter/useLivePreviewProfile";
 
-const VAT_RATE = 0.14;
-
 export default function InvoiceV5Page() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
+
+  // نسبة الضريبة بقت بيانات الشركة. مفيش نسبة = مفيش ضريبة على الفاتورة،
+  // والترحيل مرفوض من القاعدة لحد ما تتحدد (حارس على سطور القيود).
+  const { data: companyTaxRate } = useQuery({
+    queryKey: ["company-tax-rate"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("company_settings")
+        .select("tax_rate")
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as { tax_rate: number | null } | null)?.tax_rate ?? null;
+    },
+  });
+  const taxRateDefined = typeof companyTaxRate === "number";
+  const vatRate = taxRateDefined ? Number(companyTaxRate) / 100 : 0;
   const { shareViaWhatsApp } = useWhatsAppShare();
   const { profile: pdfProfile } = useLivePreviewProfile();
 
@@ -160,7 +176,7 @@ export default function InvoiceV5Page() {
     removeLine,
     repeatLastLine,
     resetToPriceList,
-  } = useInvoiceV5Items();
+  } = useInvoiceV5Items({ vatRate, vatEnabled: taxRateDefined });
 
   const extraDiscount = useMemo(() => {
     if (extraDiscountMode === "percent") {
@@ -179,7 +195,7 @@ export default function InvoiceV5Page() {
     const net = round2(
       Math.max(0, totals.subtotal - totals.itemsDiscount - extraDiscount),
     );
-    const tax = round2(net * VAT_RATE);
+    const tax = round2(net * vatRate);
     const total = round2(net + tax);
     return {
       ...totals,
@@ -188,7 +204,7 @@ export default function InvoiceV5Page() {
       total,
       remaining: round2(total - totals.paid),
     };
-  }, [totals, extraDiscount]);
+  }, [totals, extraDiscount, vatRate]);
 
   const credit = useMemo(
     () =>
@@ -450,102 +466,113 @@ export default function InvoiceV5Page() {
   };
 
   return (
-    <InvoiceV5View
-      customers={customers}
-      customer={customer}
-      onCustomerChange={setCustomerId}
-      invoiceDate={invoiceDate}
-      onInvoiceDateChange={setInvoiceDate}
-      dueDate={dueDate}
-      onDueDateChange={(value) => {
-        setDueDateTouched(true);
-        setDueDate(value);
-      }}
-      warehouses={warehouses}
-      warehouseId={effectiveWarehouseId}
-      onWarehouseChange={setWarehouseId}
-      salesReps={salesReps}
-      salesRepId={salesRepId}
-      onSalesRepChange={setSalesRepId}
-      customerRef={customerRef}
-      onCustomerRefChange={setCustomerRef}
-      paymentMethod={paymentMethod}
-      onPaymentMethodChange={setPaymentMethod}
-      credit={credit}
-      balanceAfter={round2(
-        (customer?.current_balance ?? 0) +
-          (paymentMethod === "credit" || paymentMethod === "installment"
-            ? finalTotals.total
-            : 0),
+    <>
+      {!taxRateDefined && (
+        <div className="container-wide pt-3">
+          <div className="rounded-md border border-warning/30 bg-warning/10 px-4 py-2 text-sm text-warning-text">
+            نسبة الضريبة غير محددة لهذه الشركة — الفاتورة هتتحفظ{" "}
+            <strong>بدون ضريبة</strong>، والترحيل مقفول لحد ما تحددها من إعدادات
+            الشركة.
+          </div>
+        </div>
       )}
-      lastPaymentLabel={
-        customer?.preferred_payment_method
-          ? `آخر طريقة دفع: ${customer.preferred_payment_method === "cash" ? "نقدي" : customer.preferred_payment_method}`
-          : null
-      }
-      lines={lines}
-      lineTotals={lineTotals}
-      products={products}
-      priceListName={priceListName}
-      onAdd={handleAddProduct}
-      onUpdate={updateLine}
-      onRemove={removeLine}
-      onRepeatLast={repeatLastLine}
-      onResetPrice={resetToPriceList}
-      notes={notes}
-      onNotesChange={setNotes}
-      internalNotes={internalNotes}
-      onInternalNotesChange={setInternalNotes}
-      templates={templates}
-      onUseTemplate={(template) =>
-        setNotes((current) => appendTemplate(current, template))
-      }
-      totals={finalTotals}
-      extraDiscountMode={extraDiscountMode}
-      extraDiscountValue={extraDiscountValue}
-      onExtraDiscountModeChange={setExtraDiscountMode}
-      onExtraDiscountValueChange={setExtraDiscountValue}
-      vatRate={VAT_RATE}
-      overStockCount={overStockLines.length}
-      warehouseName={
-        warehouses.find((store) => store.id === effectiveWarehouseId)?.name ??
-        null
-      }
-      checks={checks}
-      onJump={jumpTo}
-      ready={ready}
-      creditReason={creditReason}
-      onReasonChange={setCreditReason}
-      reasonPersistenceAvailable={persistence.creditOverrideReason}
-      warehousePersistenceAvailable={persistence.invoiceWarehouse}
-      salesRepPersistenceAvailable={persistence.salesRep}
-      customerReferencePersistenceAvailable={persistence.customerReference}
-      onWhatsApp={handleWhatsApp}
-      onPreview={() => setPreviewOpen(true)}
-      onIssue={handleIssue}
-      issuing={issuing}
-      suggestedNumber={suggestedNumber}
-      onCancel={() => navigate("/invoices")}
-      preview={
-        <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-          <DialogContent className="max-w-4xl">
-            <DialogHeader>
-              <DialogTitle>معاينة A4</DialogTitle>
-            </DialogHeader>
-            {pdfProfile ? (
-              <LivePreviewPanel
-                profile={pdfProfile}
-                height={720}
-                document={previewDocument}
-              />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                ملف الطباعة لسه بيتحمّل...
-              </p>
-            )}
-          </DialogContent>
-        </Dialog>
-      }
-    />
+      <InvoiceV5View
+        customers={customers}
+        customer={customer}
+        onCustomerChange={setCustomerId}
+        invoiceDate={invoiceDate}
+        onInvoiceDateChange={setInvoiceDate}
+        dueDate={dueDate}
+        onDueDateChange={(value) => {
+          setDueDateTouched(true);
+          setDueDate(value);
+        }}
+        warehouses={warehouses}
+        warehouseId={effectiveWarehouseId}
+        onWarehouseChange={setWarehouseId}
+        salesReps={salesReps}
+        salesRepId={salesRepId}
+        onSalesRepChange={setSalesRepId}
+        customerRef={customerRef}
+        onCustomerRefChange={setCustomerRef}
+        paymentMethod={paymentMethod}
+        onPaymentMethodChange={setPaymentMethod}
+        credit={credit}
+        balanceAfter={round2(
+          (customer?.current_balance ?? 0) +
+            (paymentMethod === "credit" || paymentMethod === "installment"
+              ? finalTotals.total
+              : 0),
+        )}
+        lastPaymentLabel={
+          customer?.preferred_payment_method
+            ? `آخر طريقة دفع: ${customer.preferred_payment_method === "cash" ? "نقدي" : customer.preferred_payment_method}`
+            : null
+        }
+        lines={lines}
+        lineTotals={lineTotals}
+        products={products}
+        priceListName={priceListName}
+        onAdd={handleAddProduct}
+        onUpdate={updateLine}
+        onRemove={removeLine}
+        onRepeatLast={repeatLastLine}
+        onResetPrice={resetToPriceList}
+        notes={notes}
+        onNotesChange={setNotes}
+        internalNotes={internalNotes}
+        onInternalNotesChange={setInternalNotes}
+        templates={templates}
+        onUseTemplate={(template) =>
+          setNotes((current) => appendTemplate(current, template))
+        }
+        totals={finalTotals}
+        extraDiscountMode={extraDiscountMode}
+        extraDiscountValue={extraDiscountValue}
+        onExtraDiscountModeChange={setExtraDiscountMode}
+        onExtraDiscountValueChange={setExtraDiscountValue}
+        vatRate={vatRate}
+        overStockCount={overStockLines.length}
+        warehouseName={
+          warehouses.find((store) => store.id === effectiveWarehouseId)?.name ??
+          null
+        }
+        checks={checks}
+        onJump={jumpTo}
+        ready={ready}
+        creditReason={creditReason}
+        onReasonChange={setCreditReason}
+        reasonPersistenceAvailable={persistence.creditOverrideReason}
+        warehousePersistenceAvailable={persistence.invoiceWarehouse}
+        salesRepPersistenceAvailable={persistence.salesRep}
+        customerReferencePersistenceAvailable={persistence.customerReference}
+        onWhatsApp={handleWhatsApp}
+        onPreview={() => setPreviewOpen(true)}
+        onIssue={handleIssue}
+        issuing={issuing}
+        suggestedNumber={suggestedNumber}
+        onCancel={() => navigate("/invoices")}
+        preview={
+          <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+            <DialogContent className="max-w-4xl">
+              <DialogHeader>
+                <DialogTitle>معاينة A4</DialogTitle>
+              </DialogHeader>
+              {pdfProfile ? (
+                <LivePreviewPanel
+                  profile={pdfProfile}
+                  height={720}
+                  document={previewDocument}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  ملف الطباعة لسه بيتحمّل...
+                </p>
+              )}
+            </DialogContent>
+          </Dialog>
+        }
+      />
+    </>
   );
 }

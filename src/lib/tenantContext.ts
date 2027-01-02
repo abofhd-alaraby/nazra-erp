@@ -164,34 +164,6 @@ export function clearTenantCache(): void {
 }
 
 /**
- * Create a new tenant
- */
-export async function createTenant(
-  name: string,
-  slug: string,
-  domain?: string,
-): Promise<Tenant | null> {
-  const { data, error } = await supabase
-    .from("tenants")
-    .insert({
-      name,
-      slug,
-      domain: domain || null,
-    })
-    .select()
-    .single();
-
-  if (error) {
-    if (import.meta.env.DEV) {
-      console.error("Error creating tenant:", error);
-    }
-    return null;
-  }
-
-  return data as Tenant;
-}
-
-/**
  * Add a user to a tenant
  */
 export async function addUserToTenant(

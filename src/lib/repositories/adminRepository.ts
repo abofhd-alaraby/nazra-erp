@@ -84,16 +84,29 @@ export const adminRepository = {
     return map;
   },
 
+  // الكتابة المباشرة على جدول الشركات مقفولة من المتصفح (حزمة إقفال التسجيل)،
+  // والمسارين دول بيعدّوا على دالتين محميتين بدور المنصة.
   async createTenant(payload: TenantInsert): Promise<void> {
-    const { error } = await supabase.from("tenants").insert(payload);
+    const { error } = await supabase.rpc("platform_create_tenant", {
+      p_name: payload.name,
+      p_slug: payload.slug ?? null,
+      p_tier: payload.subscription_tier ?? null,
+      p_domain: payload.domain ?? null,
+    });
     if (error) throw mapRepoError(error, "تعذّر إنشاء الشركة.");
   },
 
   async updateTenant(id: string, payload: TenantUpdate): Promise<void> {
-    const { error } = await supabase
-      .from("tenants")
-      .update(payload)
-      .eq("id", id);
+    // "domain" موجود في payload بـnull معناه المستخدم فضّى الخانة → فاضي،
+    // ومش موجود خالص معناه مايفتحهاش.
+    const { error } = await supabase.rpc("platform_update_tenant", {
+      p_id: id,
+      p_name: payload.name ?? null,
+      p_slug: payload.slug ?? null,
+      p_tier: payload.subscription_tier ?? null,
+      p_domain: "domain" in payload ? (payload.domain ?? "") : null,
+      p_is_active: payload.is_active ?? null,
+    });
     if (error) throw mapRepoError(error, "تعذّر تحديث الشركة.");
   },
 
