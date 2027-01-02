@@ -48,19 +48,31 @@
 -- posting_account_map_key_chk allowed fourteen keys and the seed inserts a fifteenth, so the seed
 -- raised "violates check constraint posting_account_map_key_chk" every time.
 --
--- BEFORE YOU APPLY THIS: two things it changes for everything else that runs.
+-- BEFORE YOU APPLY THIS: three things it changes for everything else that runs.
 --
---   * THE LOCK. `alter table public.posting_account_map drop constraint` takes ACCESS EXCLUSIVE
---     on that table and holds it until the end of the migration's transaction, not the end of the
---     statement. The trigger is created first, so the table is never unguarded - it is guarded
---     twice for a moment - but writes to it wait for the whole file. Apply it in a quiet window,
---     not during a posting run.
+--   * THE LOCK, AND WHAT IT DEPENDS ON. `alter table public.posting_account_map drop constraint`
+--     takes ACCESS EXCLUSIVE on that table. How long it holds it is not this file's to promise: a
+--     runner that applies the file in one transaction holds it until the end of the file, a runner
+--     that applies statement by statement (psql -f without -1) releases it at the end of the
+--     statement. The ordering that keeps the table guarded does not depend on either: the trigger
+--     is created and the constraint dropped inside one DO block, which is one statement, so the
+--     table is never unguarded - it is guarded twice for the length of that block. Apply it in a
+--     quiet window, not during a posting run.
+--
+--   * THE FILE IS ONLY ATOMIC IF THE RUNNER MAKES IT SO. Nothing here opens a transaction. If the
+--     runner applies statement by statement and the file fails after the rename but before the
+--     wrapper exists, the database is left with provision_tenant_core_impl and no
+--     provision_tenant_core - provisioning gone, not broken loudly. On a transactional runner the
+--     whole file rolls back. Check which one you have before applying; the file cannot check it.
 --
 --   * EVERY INSERT INTO public.tenants IS COMPLETED NOW. The deferred constraint trigger seeds the
---     fifteen keys and the accounts they name, and fails the commit if the assert cannot verify
---     them. Any fixture, test or migration that inserts a company and commits will now end with a
---     full chart and fifteen keys, and any test that compares an account count or a map count will
---     see different numbers. A company inserted with no chart fails the commit on purpose.
+--     fifteen keys and, through private.posting_accounts_chart, the fourteen accounts those keys
+--     name. A company inserted by any path ends with the fifteen keys on the accounts the list
+--     names, and the assert verifies that at commit. Any fixture, test or migration that inserts a
+--     company will see a fourteen-account chart and fifteen map rows it did not create, and any
+--     test that compares an account count or a map count will see different numbers. A company
+--     that inserts its own chart keeps its own accounts: the helper adds only the codes it does
+--     not find, never moves or deletes one, and never sets parent_id.
 --
 -- ONE LIST. The fifteen pairs live in private.posting_key_account and nowhere else in this file:
 -- the guard on public.posting_account_map reads it, the chart helper reads it, the seed reads it,
@@ -217,12 +229,20 @@ begin
   insert into public.chart_of_accounts (tenant_id, code, name, account_type, normal_balance, is_active)
   select _tid, v.code, v.name, v.atype::public.account_type, v.nbal::public.balance_type, true
     from (values
-      ('1140', 'المخزون',                   'asset',     'debit'),
-      ('1.1.6', 'ضريبة قيمة مضافة (مدخلات)', 'asset',     'debit'),
-      ('2.1.5', 'بضاعة في الطريق (وسيط)',    'liability', 'credit'),
-      ('4.2.2', 'خصم المشتريات المكتسب',     'revenue',   'credit'),
-      ('4110',  'خصم مبيعات مسموح به',       'revenue',   'credit'),
-      ('4120',  'مرتجع مبيعات (حساب مقابل)',  'revenue',   'debit')
+      ('1110',  'النقدية',                    'asset',     'debit'),
+      ('1120',  'البنوك',                     'asset',     'debit'),
+      ('1130',  'ذمم العملاء',                'asset',     'debit'),
+      ('1140',  'المخزون',                    'asset',     'debit'),
+      ('1.1.6', 'ضريبة قيمة مضافة (مدخلات)',  'asset',     'debit'),
+      ('2110',  'ذمم الموردين',               'liability', 'credit'),
+      ('2120',  'ضريبة القيمة المضافة',       'liability', 'credit'),
+      ('2.1.5', 'بضاعة في الطريق (وسيط)',     'liability', 'credit'),
+      ('4100',  'إيرادات المبيعات',           'revenue',   'credit'),
+      ('4110',  'خصم مبيعات مسموح به',        'revenue',   'credit'),
+      ('4120',  'مرتجع مبيعات (حساب مقابل)',   'revenue',   'debit'),
+      ('4.2.2', 'خصم المشتريات المكتسب',      'revenue',   'credit'),
+      ('5100',  'تكلفة المبيعات',             'expense',   'debit'),
+      ('5900',  'مصروفات أخرى',               'expense',   'debit')
     ) as v(code, name, atype, nbal)
    where not exists (select 1 from public.chart_of_accounts c
                       where c.tenant_id = _tid and c.code = v.code);
@@ -233,7 +253,7 @@ end;
 $fn$;
 
 comment on function private.posting_accounts_chart(uuid) is
-  'Adds the accounts the seed names when the chart does not carry them: 1140 inventory, 1.1.6 input VAT, 2.1.5 goods in transit, 4.2.2 purchase discount, 4110 sales discount, 4120 sales returns. Never touches an account that already exists, never deletes one. A provisioned company already has all of these from the standard chart; this covers a company created without it.';
+  'Adds the fourteen accounts the fifteen keys name when the chart does not carry them: 1110, 1120, 1130, 1140, 1.1.6, 2110, 2120, 2.1.5, 4100, 4110, 4120, 4.2.2, 5100, 5900. Never touches an account that already exists, never deletes one, and never sets parent_id: a company with no standard chart gets the accounts the keys need, with no hierarchy, which is what a bare chart can honestly hold. A provisioned company already has all of these from the standard chart; this covers a company created without it.';
 
 revoke all on function private.posting_accounts_chart(uuid) from public, anon, authenticated, service_role;
 
@@ -435,6 +455,17 @@ begin
   end if;
 end $rename$;
 
+-- A rename carries the function's ACL with it, so whatever the published database granted on the
+-- old name is now held on the impl's name - the body that writes a company, a membership and a
+-- chart, with no wrapper in front of it. The revoke is restated rather than assumed: on a clean
+-- build the old name was already owner-only (measured: proacl = {postgres=X/postgres}, and
+-- authenticated calling it directly gets "permission denied for function
+-- provision_tenant_core_impl"), but that is a fact about one database. A grant made outside the
+-- migrations would survive the rename unseen. The wrapper below is revoked too, and is reached
+-- only through public.provision_tenant, which is SECURITY DEFINER and granted to authenticated.
+revoke all on function private.provision_tenant_core_impl(uuid, text, text, text, integer)
+  from public, anon, authenticated, service_role;
+
 -- Same parameter names and defaults as the impl it wraps. A wrapper that changes the signature
 -- is not transparent: a call with three arguments stopped resolving the moment the fifth argument
 -- lost its default. Production calls all five, which is why it would have shipped unnoticed.
@@ -453,7 +484,16 @@ declare
   _out jsonb;
   _new uuid;
   _keys integer;
+  _held_before uuid[];
 begin
+  -- The memberships this user already holds, read before the impl runs. The check after the
+  -- report uses it: membership alone proves the user belongs to the company, not that this call is
+  -- what put them there, and a report naming an old company of theirs would pass on membership
+  -- alone. Only a company the user did not belong to before the call is a company this call made.
+  select coalesce(array_agg(ut.tenant_id), '{}'::uuid[]) into _held_before
+    from public.user_tenants ut
+   where ut.user_id = _uid;
+
   _out := private.provision_tenant_core_impl(_uid, _company_name, _owner_full_name, _slug, _trial_days);
 
   -- The impl returns the provisioning report, not the id: tenant_id is in the report, and _tid is
@@ -481,6 +521,12 @@ begin
     raise exception 'PROVISION_NOT_A_MEMBER: الشركة % مش عضوية للمستخدم % — مفيش كتابة', _new, _uid
       using errcode = '42501',
             hint = 'التجهيز بيكتب جوّا شركة؛ لازم يكون المستخدم عضوًا فيها قبل الكتابة، مش بعدها.';
+  end if;
+
+  if _new = any(_held_before) then
+    raise exception 'PROVISION_NOT_CREATED: الشركة % كان المستخدم عضوًا فيها قبل النداء — التجهيز بيعمل شركة جديدة، مش بيرجّع قديمة', _new
+      using errcode = '23514',
+            hint = 'العضوية كانت موجودة قبل ما الـimpl تشتغل، فمفيش دليل إن الشركة دي اتعملت في النداء ده.';
   end if;
 
   perform private.seed_posting_accounts_v2(_new, true);
