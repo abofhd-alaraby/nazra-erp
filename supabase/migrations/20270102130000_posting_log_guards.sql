@@ -1,4 +1,4 @@
--- 20270102110000_posting_log_guards.sql
+-- 20270102130000_posting_log_guards.sql
 -- تريجرين موجودين على القاعدة المنشورة وغايبين عن المستودع، على public.document_posting_log:
 --   dpl_guard_row     BEFORE UPDATE OR DELETE  → nz_dpl_guard_row
 --   dpl_no_truncate   BEFORE TRUNCATE          → nz_dpl_no_truncate
