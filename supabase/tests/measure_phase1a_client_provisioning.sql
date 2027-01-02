@@ -56,9 +56,9 @@ grant all on m_res to public;
 -- 672dc9c5 (len 1192)، وprovision_tenant ممنوحة لauthenticated، والكتابة
 -- المباشرة على tenants مفتوحة.
 -- =====================================================================
-\ir ../rollbacks/20270116060000_phase1a_client_provisioning_close.rollback.sql
-\ir ../rollbacks/20270116020000_provisioning_tenant_context.rollback.sql
-\ir ../rollbacks/20270116010000_phase1_signup_lockdown.rollback.sql
+\ir ../rollbacks/20270102213000_phase1a_client_provisioning_close.rollback.sql
+\ir ../rollbacks/20270102183000_provisioning_tenant_context.rollback.sql
+\ir ../rollbacks/20270102173000_phase1_signup_lockdown.rollback.sql
 
 -- =====================================================================
 -- أ) حالة المنشورة
@@ -162,8 +162,8 @@ $dep$;
 -- =====================================================================
 -- ب) تطبيق #91 (إقفال التسجيل + سياق التجهيز)
 -- =====================================================================
-\ir ../migrations/20270116010000_phase1_signup_lockdown.sql
-\ir ../migrations/20270116020000_provisioning_tenant_context.sql
+\ir ../migrations/20270102173000_phase1_signup_lockdown.sql
+\ir ../migrations/20270102183000_provisioning_tenant_context.sql
 
 insert into m_res
 select 'B1 بعد #91: handle_new_user بقت نسخة الحزمة',
@@ -218,7 +218,7 @@ $b2$;
 -- =====================================================================
 -- ج) تطبيق الإغلاق
 -- =====================================================================
-\ir ../migrations/20270116060000_phase1a_client_provisioning_close.sql
+\ir ../migrations/20270102213000_phase1a_client_provisioning_close.sql
 
 insert into m_res
 select 'C1 provision_tenant اتسحبت من authenticated',
@@ -306,7 +306,7 @@ $c4$;
 -- =====================================================================
 -- د) التراجع — الباب بيرجع يتفتح (يعني التراجع كامل)
 -- =====================================================================
-\ir ../rollbacks/20270116060000_phase1a_client_provisioning_close.rollback.sql
+\ir ../rollbacks/20270102213000_phase1a_client_provisioning_close.rollback.sql
 
 do $d$
 declare
