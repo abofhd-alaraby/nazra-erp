@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -9,7 +9,12 @@ import { describe, expect, it } from "vitest";
  * that pin it stay in one file; this runs them in the suite, so a change that
  * breaks them fails CI instead of failing a stranger's pull request later.
  */
-const script = fileURLToPath(new URL("./check-design-tokens.mjs", import.meta.url));
+// `import.meta.url` is not a file: URL inside the test runner, so the path is
+// taken from the repo root the suite runs in.
+const script = resolve(
+  process.cwd(),
+  "scripts/fitness/check-design-tokens.mjs",
+);
 
 describe("check-design-tokens self-test", () => {
   it("ignores comments and still counts real colours and sizes", () => {

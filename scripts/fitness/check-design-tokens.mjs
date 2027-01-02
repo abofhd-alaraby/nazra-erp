@@ -183,7 +183,6 @@ function countIn(file) {
   return Object.keys(hits).length ? hits : null;
 }
 
-
 // A self-test, because the failure this file keeps having is a counter that
 // measures something other than what it says. Run: --self-test.
 if (process.argv.includes("--self-test")) {
@@ -192,13 +191,37 @@ if (process.argv.includes("--self-test")) {
     return (stripComments(text).match(rule.pattern) || []).length;
   };
   const cases = [
-    ["a comment naming a PR is not a colour", count("// review of #101, item 5", "hex"), 0],
+    [
+      "a comment naming a PR is not a colour",
+      count("// review of #101, item 5", "hex"),
+      0,
+    ],
     ["a block comment is not a colour", count("/* #fff and #101 */", "hex"), 0],
-    ["a comment is not a size", count("// text-[13px] used to live here", "textpx"), 0],
-    ["a real hex outside a comment is still caught", count('className="bg-[#ff0000]"', "colorUtil"), 1],
-    ["a real size outside a comment is still caught", count('className="text-[13px]"', "textpx"), 1],
-    ["a url is not the start of a comment", count('const u = "https://x.dev/a"; const c = "#00ff00";', "hex"), 1],
-    ["a quote inside a regex does not swallow the file", count('const re = /["\']/g; const c = "#123456";', "hex"), 1],
+    [
+      "a comment is not a size",
+      count("// text-[13px] used to live here", "textpx"),
+      0,
+    ],
+    [
+      "a real hex outside a comment is still caught",
+      count('className="bg-[#ff0000]"', "colorUtil"),
+      1,
+    ],
+    [
+      "a real size outside a comment is still caught",
+      count('className="text-[13px]"', "textpx"),
+      1,
+    ],
+    [
+      "a url is not the start of a comment",
+      count('const u = "https://x.dev/a"; const c = "#00ff00";', "hex"),
+      1,
+    ],
+    [
+      "a quote inside a regex does not swallow the file",
+      count('const re = /["\']/g; const c = "#123456";', "hex"),
+      1,
+    ],
   ];
   let failed = 0;
   for (const [name, got, want] of cases) {
