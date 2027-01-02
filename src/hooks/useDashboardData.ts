@@ -12,6 +12,7 @@ import {
   describeDashboardError,
   describeRepairFailure,
   describeTenantRepair,
+  describeTenantRepairError,
   mapOverviewToFinancialKPIs,
   type DashboardOverviewPayload,
 } from "@/lib/dashboard/overview";
@@ -191,11 +192,13 @@ export function useDashboardData() {
           status?: string;
           profile_active_null?: boolean;
         } | null;
-        const outcome = describeTenantRepair(
+        // (٢ يناير) أرضية وقت التشغيل: الحالة الخام بتتحفظ في `cause` مع الرسالة،
+        // فالحالة اللي الحارس النصي مش شايفها بتوصل «مش معروفة» + أثر للتصحيح.
+        const outcome = describeTenantRepairError(
           repairPayload?.status,
           repairPayload,
         );
-        if (!outcome.retry) throw new Error(outcome.message ?? "");
+        if (!outcome.retry) throw outcome.error ?? new Error("");
         const retried = await supabase.rpc("get_dashboard_overview");
         if (retried.error) throw describeDashboardError(retried.error);
         overview = retried.data as DashboardOverviewPayload | null;

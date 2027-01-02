@@ -119,6 +119,31 @@ DATA_BEFORE=$(data_fp)
 [ -n "$DATA_BEFORE" ] && [ "$DATA_BEFORE" != "EMPTY" ] \
   && pass M4 "بصمة بيانات العضويات قبل القياس مش فاضية (${DATA_BEFORE:0:12}…)" \
   || fail M4 "بصمة بيانات العضويات فاضية — المقارنة هتعدّي على لا شيء"
+# (مراجعة ٢ يناير، الطلب ٢) **ضبط سالب لبصمة البيانات**: M9 بيثبت إن فحص المخطط
+# يقدر يفشل، وما كانش فيه حاجة بتثبت إن `data_fp` نفسها بتتقيس. صف واحد بيتغيّر
+# **جوّه معاملة بترجع**، والبصمة بتتقارن قبله وبعده. لو الاتنين زي بعض، البصمة
+# ثابتة وM8 بتعدّي كذب.
+NEG=$(psql "$DB" -X -At -c "
+begin;
+select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (
+  select 'ut:' || t::text as x from public.user_tenants t
+  union all select 'pf:' || p::text from public.profiles p) z;
+update public.user_tenants
+   set is_default = case when is_default then false else true end
+ where (user_id, tenant_id) = (select user_id, tenant_id from public.user_tenants
+                                order by user_id, tenant_id limit 1);
+select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (
+  select 'ut:' || t::text as x from public.user_tenants t
+  union all select 'pf:' || p::text from public.profiles p) z;
+rollback;" 2>/dev/null)
+NEG_A=$(printf '%s\n' "$NEG" | sed -n 1p)
+NEG_B=$(printf '%s\n' "$NEG" | sed -n 2p)
+if [ -n "$NEG_A" ] && [ -n "$NEG_B" ] && [ "$NEG_A" != "$NEG_B" ]; then
+  pass M4b "الضبط السالب: تغيير صف واحد بيغيّر بصمة البيانات (${NEG_A:0:8}… ← ${NEG_B:0:8}…)"
+else
+  fail M4b "بصمة البيانات ما اتغيّرتش بعد تغيير صف — data_fp مش قايس، وM8 بتعدّي كذب"
+fi
+
 SCHEMA_BEFORE=$(schema_fp /tmp/w2d1-mb-before.txt)
 [ -s /tmp/w2d1-mb-before.txt ] \
   && pass M5 "بصمة المخطط قبل القياس مش فاضية ($SCHEMA_BEFORE)" \

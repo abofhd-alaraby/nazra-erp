@@ -6,6 +6,7 @@ import {
   describeDashboardError,
   describeRepairFailure,
   describeTenantRepair,
+  describeTenantRepairError,
   mapOverviewToFinancialKPIs,
 } from "../overview";
 
@@ -113,6 +114,21 @@ describe("مسار إصلاح العضوية الافتراضية", () => {
       expect(out.message).toBe(DASHBOARD_ERROR_MESSAGES.repairUnknown);
       expect(out.message).not.toBe(DASHBOARD_ERROR_MESSAGES.noTenant);
     }
+  });
+
+  // (٢ يناير) أرضية وقت التشغيل لما الحارس النصي يفوت (حالة تطلع من متغيّر أو
+  // `format()` أو `||`): الرسالة «مش معروفة»، والحالة الخام محفوظة في `cause`.
+  it("الحالة الخام بتتحفظ في cause مع «مش معروفة» — أرضية لما الحارس النصي يفوت", () => {
+    const out = describeTenantRepairError("future_status_v2");
+    expect(out.retry).toBe(false);
+    expect(out.error?.message).toBe(DASHBOARD_ERROR_MESSAGES.repairUnknown);
+    expect((out.error?.cause as { status?: string }).status).toBe(
+      "future_status_v2",
+    );
+    const missing = describeTenantRepairError(undefined);
+    expect((missing.error?.cause as { status?: string | null }).status).toBeNull();
+    // الحالة المعروفة ما بتتحوّلش لخطأ
+    expect(describeTenantRepairError("ok").retry).toBe(true);
   });
 
   // الحارس: الحالات اللي بيعلنها الخادم في الترحيل لازم تكون كلها مترجَمة. حالة

@@ -183,6 +183,27 @@ export function describeRepairFailure(error: unknown): Error {
 }
 
 /**
+ * (٢ يناير) **أرضية الأمان وقت التشغيل** لما الحارس النصي يفوت: الحارس في الاختبار
+ * بيقرا الحالات المعلنة من الترحيل كنص، فأي حالة تطلع من متغيّر أو `format()` أو
+ * `||` بتفوته. عشان كده القرار وقت التشغيل ما بيعتمدش على الحارس: أي حالة مش في
+ * القايمة بتوصل للمستخدم كـ«مش معروفة»، والحالة الخام بتتحفظ في `cause` للتصحيح —
+ * مش كتشخيص مخترع ومش كرسالة الخادم على الشاشة.
+ */
+export function describeTenantRepairError(
+  status: string | null | undefined,
+  details?: { profile_active_null?: boolean } | null,
+): { retry: boolean; error?: Error } {
+  const outcome = describeTenantRepair(status, details);
+  if (outcome.retry) return { retry: true };
+  return {
+    retry: false,
+    error: new Error(outcome.message ?? "", {
+      cause: { status: status ?? null, payload: details ?? null },
+    }),
+  };
+}
+
+/**
  * نتيجة إصلاح العضوية الافتراضية ⇒ هل نعيد المحاولة؟ (مراجعة ١٠١، البند ٧)
  * `repaired` و`ok` معناهم إن فيه شركة افتراضية دلوقتي. الباقي ليه رسالته.
  */
