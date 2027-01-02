@@ -48,6 +48,20 @@
 -- posting_account_map_key_chk allowed fourteen keys and the seed inserts a fifteenth, so the seed
 -- raised "violates check constraint posting_account_map_key_chk" every time.
 --
+-- BEFORE YOU APPLY THIS: two things it changes for everything else that runs.
+--
+--   * THE LOCK. `alter table public.posting_account_map drop constraint` takes ACCESS EXCLUSIVE
+--     on that table and holds it until the end of the migration's transaction, not the end of the
+--     statement. The trigger is created first, so the table is never unguarded - it is guarded
+--     twice for a moment - but writes to it wait for the whole file. Apply it in a quiet window,
+--     not during a posting run.
+--
+--   * EVERY INSERT INTO public.tenants IS COMPLETED NOW. The deferred constraint trigger seeds the
+--     fifteen keys and the accounts they name, and fails the commit if the assert cannot verify
+--     them. Any fixture, test or migration that inserts a company and commits will now end with a
+--     full chart and fifteen keys, and any test that compares an account count or a map count will
+--     see different numbers. A company inserted with no chart fails the commit on purpose.
+--
 -- ONE LIST. The fifteen pairs live in private.posting_key_account and nowhere else in this file:
 -- the guard on public.posting_account_map reads it, the chart helper reads it, the seed reads it,
 -- the assert reads it.
@@ -444,7 +458,30 @@ begin
 
   -- The impl returns the provisioning report, not the id: tenant_id is in the report, and _tid is
   -- the fallback when a live definition reports something else. Both are read, neither assumed.
-  _new := coalesce(nullif(_out ->> 'tenant_id', '')::uuid, _uid);
+  -- The report is data, and the id it names has to be a company this user belongs to before
+  -- anything is written inside it. The first draft fell back to _uid, which is a user id: measured
+  -- on a clean build, tenants.id never equals a user id (zero rows), so the fallback could only
+  -- produce a foreign-key error that reads as a chart problem - or, if the report named a real
+  -- company the user is not a member of, seed and assert that company and report success. That is
+  -- a write inside a company the caller has nothing to do with, so it fails closed instead.
+  begin
+    _new := nullif(_out ->> 'tenant_id', '')::uuid;
+  exception when invalid_text_representation then
+    _new := null;
+  end;
+
+  if _new is null then
+    raise exception 'PROVISION_NO_TENANT_ID: التجهيز رجّع تقرير بلا tenant_id صالح — مفيش كتابة'
+      using errcode = '23514',
+            hint = 'اقرأ provision_tenant_core_impl: أي تعديل على شكل التقرير بيوقف التجهيز هنا، مش بعد ما يكتب.';
+  end if;
+
+  if not exists (select 1 from public.user_tenants ut
+                  where ut.user_id = _uid and ut.tenant_id = _new) then
+    raise exception 'PROVISION_NOT_A_MEMBER: الشركة % مش عضوية للمستخدم % — مفيش كتابة', _new, _uid
+      using errcode = '42501',
+            hint = 'التجهيز بيكتب جوّا شركة؛ لازم يكون المستخدم عضوًا فيها قبل الكتابة، مش بعدها.';
+  end if;
 
   perform private.seed_posting_accounts_v2(_new, true);
   perform private.assert_posting_keys_v2(_new);
