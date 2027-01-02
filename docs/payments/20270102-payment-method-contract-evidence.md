@@ -68,7 +68,9 @@ grant  execute on function public.create_payment_posted(jsonb) to authenticated;
 | `'\u00A0'` (NBSP) | **`PAYMENT_METHOD_INVALID`** | **`PAYMENT_METHOD_INVALID`** |
 | `' cash '` | **مقبولة** | **مقبولة** |
 
-**والرسالة بقت مطابقة للكود على الجانبين:** `PAYMENT_METHOD_REQUIRED` ⇒ «**طريقة الدفع مطلوبة**» · `PAYMENT_METHOD_INVALID` ⇒ «**طريقة الدفع غير معروفة**». القاعدة بتحط القيمة المقبولة في `DETAIL` مش في الرسالة، فالرسالة نفسها متطابقة حرفيًا.
+**والرسالة بقت مطابقة للكود على الجانبين:** `PAYMENT_METHOD_REQUIRED` ⇒ «**طريقة الدفع مطلوبة**» · `PAYMENT_METHOD_INVALID` ⇒ «**طريقة الدفع غير معروفة**». القاعدة بتحط القيمة المقبولة في `DETAIL` مش في الرسالة.
+
+**تصحيح دقة: اللي متطابق هو جسم الرسالة، مش النص الكامل.** القاعدة بترفع الرسالة بالشكل `CODE: جسم الرسالة` — فنص `PAYMENT_METHOD_REQUIRED` على القاعدة هو `PAYMENT_METHOD_REQUIRED: طريقة الدفع مطلوبة` (`20270102200000_payment_posting_by_money_destination.sql` سطور ٩٢ · ٩٧ · ١٠١)، والـEdge بيرجّع الجسم لوحده في `error` ومعاه `code` في حقل منفصل (`process-payment/index.ts` سطور ١٩٥–٢٠١). فالجسم متطابق حرفيًا لكل كود، والنص الكامل مش متطابق: الكود على القاعدة جوّه النص، وعلى الـEdge برّاه.
 
 **وقبل التصحيح كان `'\t\n'` بيرجّع `REQUIRED` في الـEdge و`INVALID` في القاعدة** — لأن `trim()` في JS بيشيل tab وnewline و`btrim` في Postgres بيشيل المسافة `0x20` بس (مقاس: `btrim(E'\t\n') = ''` ⇒ **false**).
 **والاتجاه المختار: تضييق الـEdge ليطابق القاعدة، مش توسيع القاعدة** — المدخل غير الصالح بيترفض على الجانبين، ومفيش تغيير في سلوك القاعدة المنشورة.
@@ -113,3 +115,31 @@ $ ./node_modules/.bin/vitest run src/__tests__/unit/payments/payment-methods.tes
 ## ١٠) بند مسجَّل، مش متصلّح
 
 **مهلة القفل `SET lock_timeout = '5s'` في الميجريشن والتراجع:** لو المشغّل بيفتح الجلسة ويستخدمها لأكتر من ملف، الـ`SET` بيفضل على الجلسة بعد الملف. **مسجَّل بندًا؛ مش متغيّر هنا** (المراجع قبل الغلاف الحالي، والملاحظة على استمرار الجلسة فقط).
+
+## ١١) بنود مفتوحة — مسجّلة، مش متقررة
+
+البنود دي اتسجّلت زي ما هي. **مفيش واحد فيها اتقرر أو اتقفل في الحزمة دي، ومفيش سلوك اتغيّر عشانها.** (والبند في ١٠ فوق — `SET` — جزء من نفس القايمة.)
+
+**أ) قيمة `INVALID` مش بتوصل للعميل على مسار ٤٢٢.**
+`create_payment_posted` بقت بتحط القيمة المرسلة في `DETAIL` (`format('القيمة المرسلة: %s · المقبول: cash · bank_transfer · advance_payment · installment', v_method)`، سطر ١٠٣)، مش في نص الرسالة. ومسار ٤٢٢ في `process-payment/index.ts` (سطور ٤٠٨–٤١٥) بيرجّع `error` = `postError.message` و`code` = `postError.code` بس، مفيش `details` — فـ`DETAIL` مابيوصلش للعميل على المسار ده. المقترح المطروح: حقل منظم ومنقّى، أو عقد خطأ موثّق. **مش رجوع للقيمة الخام، ومش قرار هنا.**
+
+**ب) فرق التطبيع مع دالة دومين الفاتورة.**
+`create_payment_posted` بتعمل `NULLIF(btrim(p_payload->>'payment_method'), '')` قبل التحقق (سطر ٩٠). مسار الفاتورة بيعمل cast خام للـenum من غير أي تطبيع: `COALESCE((p_header->>'payment_method')::payment_method, 'cash'::payment_method)` (`20261205230000_cash_invoice_register_link.sql` سطر ١٠٧)، و`(p_header->>'payment_method')::payment_method IS DISTINCT FROM v_stored_method` (سطر ٧٨). يعني `' cash '` بتتقبل في الدفعة وفي الفاتورة ترمي `22P02`، و`''` في الفاتورة ترمي خطأ enum مش كود مفهوم. **الحزمة دي مابتلمسش دومين الفاتورة.**
+
+**ج) الحارس مش مربوط في الـworkflows اللي على الفرع.**
+`scripts/db/check-migration-versions.mjs` مربوط فعلًا في `.github/workflows/db-gates.yml` سطر ٤١ — **بس على `main`**. الفرع متأخر بـ١٨ ملف `.sql`، و`db-gates.yml` مش في شجرته أصلًا، فالمفحوص على الـPR هو `ci.yml` · `ux2a-exit-gate.yml` · `ux3a-wave1-gate.yml` بس، ومفيش فيهم الحارس.
+`npm run check:grants` (`scripts/check-function-grants.sh`) — مفيش أي workflow بينده عليه، لا على `main` ولا على الفرع.
+ومفيش job بيشغّل سكربتات قياس الحزمة (`docs/payments/measurement/`) ولا بيقارن جسم رسالة القاعدة بجسم رسالة الـEdge.
+**الربط محتاج كوميت على الـworkflows + دمج `main`، مش كوميت مستندات.**
+
+**د) الذرية.**
+مسجّلة زي ما المراجع سجّلها، مش متقررة هنا. اللي بيتأكد منه: الصف والقيد وحركة الخزنة كلهم في نفس النداء والمعاملة. اللي برّاه: `process-payment` بيقرا رصيد العميل بعد النداء كقراءة منفصلة (سطر ٤١٩)، وفشلها بيرجّع `customer_balance_known: false` — مش صفر.
+
+**هـ) التقسيط المحصل نقدًا مش قابل للتعبير.**
+`installment` مع صندوق مرفوض `REGISTER_NOT_ALLOWED` (الصف ٧ في جدول ٣ فوق). فدفعة تقسيط استلمها الكاشير نقدًا مالهاش مسار في العقد الحالي. **مسجّل، مش متغيّر.**
+
+**و) الدالة المساعدة `_payment_row_and_journal` قابلة للنداء من `service_role`.**
+الـACL بعد التطبيق `{postgres=X/postgres,service_role=X/postgres}` — يعني أي كود شغال بـ`service_role` يقدر يناديها مباشرة ويكتب دفعة وقيد من غير ما يعدّي على فحوص `create_payment_posted`. **مسجّل، مش متغيّر.**
+
+**ز) تعليق في الكود لسه بيقول «حرفيًا».**
+`process-payment/index.ts` سطر ١٩٤: «النص بيطابق نص القاعدة حرفيًا لكل كود». التصحيح في المستندات بس؛ التعليق نفسه محتاج كوميت كود، وده مش في الكوميت ده.
