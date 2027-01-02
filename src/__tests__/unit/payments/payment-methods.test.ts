@@ -211,9 +211,11 @@ describe("resolveReceiptMethod trims like the database does", () => {
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.code).toBe("PAYMENT_METHOD_REQUIRED");
     }
-    // tab/newline مش مسافات عند btrim ⇒ INVALID، زي القاعدة بالظبط.
-    const tab = resolveReceiptMethod("\t\n");
-    expect(tab.ok).toBe(false);
-    if (!tab.ok) expect(tab.code).toBe("PAYMENT_METHOD_INVALID");
+    // tab/newline/NBSP مش مسافات عند btrim ⇒ INVALID، زي القاعدة بالظبط.
+    for (const v of ["\t\n", "\u00A0"]) {
+      const r2 = resolveReceiptMethod(v);
+      expect(r2.ok).toBe(false);
+      if (!r2.ok) expect(r2.code).toBe("PAYMENT_METHOD_INVALID");
+    }
   });
 });

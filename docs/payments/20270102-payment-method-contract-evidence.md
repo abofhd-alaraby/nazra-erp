@@ -63,7 +63,10 @@ grant  execute on function public.create_payment_posted(jsonb) to authenticated;
 | `''` | `PAYMENT_METHOD_REQUIRED` | `PAYMENT_METHOD_REQUIRED` |
 | `' '` | `PAYMENT_METHOD_REQUIRED` | `PAYMENT_METHOD_REQUIRED` |
 | `'\t\n'` | **`PAYMENT_METHOD_INVALID`** | **`PAYMENT_METHOD_INVALID`** |
+| `'\u00A0'` (NBSP) | **`PAYMENT_METHOD_INVALID`** | **`PAYMENT_METHOD_INVALID`** |
 | `' cash '` | **مقبولة** | **مقبولة** |
+
+**والرسالة بقت مطابقة للكود على الجانبين:** `PAYMENT_METHOD_REQUIRED` ⇒ «**طريقة الدفع مطلوبة**» · `PAYMENT_METHOD_INVALID` ⇒ «**طريقة الدفع غير معروفة**». القاعدة بتحط القيمة المقبولة في `DETAIL` مش في الرسالة، فالرسالة نفسها متطابقة حرفيًا.
 
 **وقبل التصحيح كان `'\t\n'` بيرجّع `REQUIRED` في الـEdge و`INVALID` في القاعدة** — لأن `trim()` في JS بيشيل tab وnewline و`btrim` في Postgres بيشيل المسافة `0x20` بس (مقاس: `btrim(E'\t\n') = ''` ⇒ **false**).
 **والاتجاه المختار: تضييق الـEdge ليطابق القاعدة، مش توسيع القاعدة** — المدخل غير الصالح بيترفض على الجانبين، ومفيش تغيير في سلوك القاعدة المنشورة.

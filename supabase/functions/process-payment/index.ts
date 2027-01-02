@@ -10,6 +10,7 @@ import {
 import {
   PAYMENT_METHOD_INVALID,
   PAYMENT_METHOD_NOT_A_RECEIPT,
+  PAYMENT_METHOD_REQUIRED,
   PAYMENT_RECEIPT_METHODS,
   resolveReceiptMethod,
   type PaymentReceiptMethod,
@@ -190,10 +191,13 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({
           success: false,
+          // النص بيطابق نص القاعدة حرفيًا لكل كود: الكود والرسالة بيقولوا نفس الحاجة.
           error:
             methodResolution.code === PAYMENT_METHOD_NOT_A_RECEIPT
               ? "«آجل» مش طريقة تحصيل — مفيش فلوس داخلة. سجّل شروط الدفع على الفاتورة، ومتسجّلش دفعة."
-              : "طريقة الدفع غير معروفة",
+              : methodResolution.code === PAYMENT_METHOD_REQUIRED
+                ? "طريقة الدفع مطلوبة"
+                : "طريقة الدفع غير معروفة",
           code: methodResolution.code,
           details: {
             received: methodResolution.received,

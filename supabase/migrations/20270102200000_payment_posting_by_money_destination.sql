@@ -89,16 +89,18 @@ BEGIN
   -- 'credit' is not a receipt: it means no money is received and the invoice stays on the customer.
   v_method := NULLIF(btrim(p_payload->>'payment_method'), '');
   IF v_method IS NULL THEN
-    RAISE EXCEPTION 'PAYMENT_METHOD_REQUIRED: طريقة الدفع إلزامية — مفيش قيمة افتراضية'
-      USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'PAYMENT_METHOD_REQUIRED: طريقة الدفع مطلوبة'
+      USING ERRCODE = 'check_violation',
+            DETAIL = 'مفيش قيمة افتراضية: المستخدم لازم يختار واحدة من الأربعة';
   END IF;
   IF v_method = 'credit' THEN
     RAISE EXCEPTION 'PAYMENT_METHOD_NOT_A_RECEIPT: «آجل» مش طريقة تحصيل — مفيش فلوس داخلة. سجّل شروط الدفع على الفاتورة، ومتسجّلش دفعة.'
       USING ERRCODE = 'check_violation';
   END IF;
   IF v_method NOT IN ('cash', 'bank_transfer', 'advance_payment', 'installment') THEN
-    RAISE EXCEPTION 'PAYMENT_METHOD_INVALID: طريقة الدفع % غير معروفة. المقبول: cash · bank_transfer · advance_payment · installment', v_method
-      USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'PAYMENT_METHOD_INVALID: طريقة الدفع غير معروفة'
+      USING ERRCODE = 'check_violation',
+            DETAIL = format('القيمة المرسلة: %s · المقبول: cash · bank_transfer · advance_payment · installment', v_method);
   END IF;
   v_payment_date := COALESCE(NULLIF(p_payload->>'payment_date','')::date, CURRENT_DATE);
   v_payload_customer := NULLIF(p_payload->>'customer_id','')::uuid;
