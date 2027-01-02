@@ -1,13 +1,18 @@
 -- Payment posting by destination of the money.
 --
 -- Rule applied:
---   cash            -> CASH (1110). NOT followed by a cash-register movement: measured on this
---                      head through create_payment_posted, a cash receipt writes the payment row
---                      and the journal and NOTHING in cash_transactions, and
---                      cash_registers.current_balance does not move (0 -> 0). The earlier wording
---                      here said "already the existing behaviour" and that was wrong: no path
---                      writes a drawer movement for a payment. Recorded as an open item, not
---                      changed here: it moves the drawer balance, which is a separate decision.
+--   cash            -> CASH (1110). On the published database the drawer movement follows, from
+--                      trg_sync_payment_cash_movement (AFTER INSERT OR DELETE ON payments →
+--                      sync_payment_cash_movement()). Measured there: cash_transactions carries
+--                      133 rows with reference_type='payment' totalling 6,021,063.26, one for each
+--                      of the 133 cash payments.
+--
+--                      On a build from this repository the movement does NOT happen, and that is
+--                      not this migration's doing: sync_payment_cash_movement() and its trigger
+--                      exist only on the published database and in no migration here. So the same
+--                      cash receipt writes a drawer movement in production and writes none in a
+--                      build. Recorded as an open item: versioning that writer is its own change.
+--
 --   bank_transfer   -> BANK (1120): the money reached the bank
 --   advance_payment -> BANK (1120): real money received earlier that no path had recorded
 --   installment     -> BANK (1120): each instalment is collected at the moment it is recorded
