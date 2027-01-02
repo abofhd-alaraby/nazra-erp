@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   DASHBOARD_ERROR_MESSAGES,
@@ -101,11 +103,50 @@ describe("مسار إصلاح العضوية الافتراضية", () => {
     expect(describeTenantRepair("would_repair").retry).toBe(true);
   });
 
-  it("حالة غريبة/غايبة ⇒ رسالة الإصلاح الفاشل، مش إعادة محاولة صامتة", () => {
-    expect(describeTenantRepair(undefined).retry).toBe(false);
-    expect(describeTenantRepair(undefined).message).toBe(
-      DASHBOARD_ERROR_MESSAGES.noDefaultTenant,
+  // (٢ يناير، البند «الحالة المجهولة من الخادم») الحالة المجهولة ما بتاخدش تشخيصًا
+  // مخترعًا: الرسالة القديمة كانت بتقول «فيه عضوية بلا افتراضية» لأي حالة مش في
+  // القايمة — يعني العميل بيدّعي سببًا الخادم ما قالهوش.
+  it("حالة غايبة/غريبة ⇒ «مش معروفة» صريحة، مش تشخيص مخترع", () => {
+    for (const status of [undefined, null, "", "future_status_v2"]) {
+      const out = describeTenantRepair(status as string | null | undefined);
+      expect(out.retry).toBe(false);
+      expect(out.message).toBe(DASHBOARD_ERROR_MESSAGES.repairUnknown);
+      expect(out.message).not.toBe(DASHBOARD_ERROR_MESSAGES.noTenant);
+    }
+  });
+
+  // الحارس: الحالات اللي بيعلنها الخادم في الترحيل لازم تكون كلها مترجَمة. حالة
+  // جديدة تتضاف للخادم بتوقّع الاختبار ده لحد ما العميل يعالجها — بدل ما المستخدم
+  // يقرا «مش معروفة» أو تشخيصًا غلط من غير ما حد ياخد باله.
+  it("كل حالة بيعلنها الترحيل ليها ترجمة — مفيش حالة جديدة بتعدّي بصمت", () => {
+    const sql = readFileSync(
+      resolve(
+        process.cwd(),
+        "supabase/migrations/20270101090000_w2_d1_default_tenant_repair.sql",
+      ),
+      "utf8",
     );
+    const fromJson = [...sql.matchAll(/'status',\s*'([a-z_]+)'/g)].map((m) => m[1]);
+    // آخر حالة بتتولد من CASE مش من حرف ثابت
+    const fromCase = [...sql.matchAll(/(?:then|else)\s+'(repaired|ok)'/g)].map(
+      (m) => m[1],
+    );
+    const server = [...new Set([...fromJson, ...fromCase])].sort();
+    expect(server).toEqual([
+      "ambiguous",
+      "inactive",
+      "no_membership",
+      "no_profile",
+      "ok",
+      "repaired",
+      "unauthenticated",
+      "would_repair",
+    ]);
+    for (const status of server) {
+      expect(describeTenantRepair(status).message).not.toBe(
+        DASHBOARD_ERROR_MESSAGES.repairUnknown,
+      );
+    }
   });
 });
 

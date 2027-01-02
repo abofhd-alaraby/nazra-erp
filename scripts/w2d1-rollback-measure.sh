@@ -138,3 +138,14 @@ if [ "$SNAP_TABLE" != "NULL" ]; then
   echo "::notice::W2-D1 rollback: جدول اللقطة موجود وفيه صفوف حزمة تانية — صفر صفوف لحزمتنا"
 fi
 echo "::notice::W2-D1 rollback: قبل = بعد التراجع بالحرف · الأثر الإيجابي مقيس · اللقطة اتشالت"
+
+# (٢ يناير، البند «تراجع العضوية») تراجع مسار إصلاح العضوية الافتراضية: ملفه كان
+# موجود ومحدش بيشغّله. بيتشغّل من هنا عشان يبقى جوه البوابة الحاجزة نفسها.
+# W2D1_MEMBERSHIP=0 بيوقف الخطوة (تشغيل محلي على قاعدة مش عليها الترحيل).
+if [ "${W2D1_MEMBERSHIP:-1}" != "0" ] && [ -f scripts/w2d1-membership-rollback-measure.sh ]; then
+  echo "== تراجع العضوية — قياس مستقل"
+  W2D1_MEMBERSHIP_DB="$DB" bash scripts/w2d1-membership-rollback-measure.sh || {
+    echo "::error::W2-D1 rollback: قياس تراجع العضوية فشل"
+    exit 1
+  }
+fi
