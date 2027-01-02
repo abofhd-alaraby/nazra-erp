@@ -65,7 +65,13 @@ FN='public.ensure_default_tenant(boolean)'
 
 # --- (٠) شرط القياس: فيه عضويات فعلية. صفر صفوف = المقارنة هتعدّي وهي مش قايسة.
 ROWS=$(q "select count(*) from public.user_tenants")
-if [ "${ROWS:-0}" -lt 1 ]; then
+case "$ROWS" in
+  '' | *[!0-9]*)
+    echo "::error::W2-D1 membership rollback: مش قادر أقرا عدد العضويات (${ROWS:-?}) — القياس مش هيحصل"
+    exit 2
+    ;;
+esac
+if [ "$ROWS" -lt 1 ]; then
   echo "::error::W2-D1 membership rollback: مفيش صفوف عضوية على القاعدة (${ROWS:-?}) — مفيش حاجة تتقاس"
   exit 2
 fi
@@ -157,12 +163,19 @@ else
   fail M11 "الدالة/المنح مش زي الأول: count=$FN_BACK · acl قبل=$ACL_BEFORE · بعد=$ACL_BACK"
 fi
 
+# المقارنة الأخيرة بتطبّع **مفتاح OID** في سطور تعليقات الدوال بس: البصمة بتكتب
+# `cmt|fn|<oid>|<md5>`، والتراجع بيعمل DROP والإعادة بتعمل CREATE ⇒ الدالة بتاخد
+# OID جديد، فالسطر بيتحرك لمكانه الجديد وردمه مطابق. اللي بيتطبّع هو الـOID وحده؛
+# نص التعليق (md5) بيفضل في المقارنة، فتعليق اتغيّر فعليًا لسه بيفشل.
+norm_fp() { sed -E 's/^(cmt\|fn\|)[0-9]+(\|)/\1\2/' "$1" | sort > "$2"; }
+norm_fp /tmp/w2d1-mb-before.txt /tmp/w2d1-mb-before.norm.txt
+norm_fp /tmp/w2d1-mb-reapplied.txt /tmp/w2d1-mb-reapplied.norm.txt
 SCHEMA_BACK=$(schema_fp /tmp/w2d1-mb-reapplied.txt)
-if cmp -s /tmp/w2d1-mb-before.txt /tmp/w2d1-mb-reapplied.txt; then
-  pass M12 "المخطط رجع بالحرف للحالة اللي كانت قبل التراجع ($SCHEMA_BACK)"
+if cmp -s /tmp/w2d1-mb-before.norm.txt /tmp/w2d1-mb-reapplied.norm.txt; then
+  pass M12 "المخطط رجع للحالة اللي كانت قبل التراجع بالحرف (بعد تطبيع مفتاح OID في تعليقات الدوال) ($SCHEMA_BACK)"
 else
   fail M12 "المخطط بعد الإعادة مش زي قبل التراجع"
-  diff /tmp/w2d1-mb-before.txt /tmp/w2d1-mb-reapplied.txt | head -20
+  diff /tmp/w2d1-mb-before.norm.txt /tmp/w2d1-mb-reapplied.norm.txt | head -20
 fi
 
 echo "== النتيجة: $PASS نجح · $FAILS فشل من $((PASS + FAILS)) =="
