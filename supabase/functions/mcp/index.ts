@@ -2,22 +2,13 @@
 // To take ownership, delete this banner line; the plugin then leaves the file alone.
 // supabase function: mcp
 // Bundled from src/lib/mcp/index.ts by @lovable.dev/mcp-js.
-// <define:import.meta.env>
-const define_import_meta_env_default = {
-  MODE: "production",
-  BASE_URL: "/",
-  DEV: false,
-  PROD: true,
-  SSR: false,
-};
-
 // src/lib/mcp/index.ts
-import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@0.20.1";
+import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@3.8.0";
 
 // src/lib/mcp/tools/list-customers.ts
-import { createClient } from "npm:@supabase/supabase-js@^2.89.0";
-import { defineTool } from "npm:@lovable.dev/mcp-js@0.20.1";
-import { z } from "npm:zod@^3.25.76";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+import { defineTool } from "npm:@lovable.dev/mcp-js@3.8.0";
+import { z } from "npm:zod@^4.6.7";
 function supabaseForUser(ctx) {
   return createClient(
     process.env.SUPABASE_URL,
@@ -90,9 +81,9 @@ const list_customers_default = defineTool({
 });
 
 // src/lib/mcp/tools/list-recent-invoices.ts
-import { createClient as createClient2 } from "npm:@supabase/supabase-js@^2.89.0";
-import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@0.20.1";
-import { z as z2 } from "npm:zod@^3.25.76";
+import { createClient as createClient2 } from "npm:@supabase/supabase-js@2.120.0";
+import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@3.8.0";
+import { z as z2 } from "npm:zod@^4.6.7";
 function supabaseForUser2(ctx) {
   return createClient2(
     process.env.SUPABASE_URL,
@@ -157,9 +148,9 @@ const list_recent_invoices_default = defineTool2({
 });
 
 // src/lib/mcp/tools/search-products.ts
-import { createClient as createClient3 } from "npm:@supabase/supabase-js@^2.89.0";
-import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.20.1";
-import { z as z3 } from "npm:zod@^3.25.76";
+import { createClient as createClient3 } from "npm:@supabase/supabase-js@2.120.0";
+import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@3.8.0";
+import { z as z3 } from "npm:zod@^4.6.7";
 function supabaseForUser3(ctx) {
   return createClient3(
     process.env.SUPABASE_URL,
@@ -221,9 +212,7 @@ const search_products_default = defineTool3({
 });
 
 // src/lib/mcp/index.ts
-const projectRef =
-  define_import_meta_env_default.VITE_SUPABASE_PROJECT_ID ??
-  "project-ref-unset";
+const projectRef = "duturldzxmligtqhnzwx";
 const mcp_default = defineMcp({
   name: "nazra-erp-mcp",
   title: "Nazra ERP",
@@ -242,5 +231,5 @@ const mcp_default = defineMcp({
 });
 
 // lovable-mcp-supabase-entry.ts
-import { createSupabaseHandler } from "npm:@lovable.dev/mcp-js@0.20.1/stacks/supabase";
+import { createSupabaseHandler } from "npm:@lovable.dev/mcp-js@3.8.0/stacks/supabase";
 Deno.serve(createSupabaseHandler(mcp_default, { functionName: "mcp" }));

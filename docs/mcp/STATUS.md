@@ -28,3 +28,27 @@ re-issued as its own `plan--create` at Wave 10 start.
 - `src/pages/OAuthConsent.tsx` — no changes.
 
 Any PR touching the above must reference an approved MCP-wave ADR.
+
+## Generated artifacts — build requirement
+
+`supabase/functions/mcp/index.ts` is written by `mcpPlugin()` on every
+build, and `.lovable/mcp/manifest.json` carries the same issuer. Both get
+the OAuth issuer host from the Supabase project ref, and the plugin
+resolves that ref from `VITE_SUPABASE_PROJECT_ID` first, then from the
+top-level `project_id` in `supabase/config.toml` — which is deliberately
+neutral (`nazra-local`).
+
+**التوليد لازم يتم بمتغيّر `VITE_SUPABASE_PROJECT_ID` مضبوط على ref
+الإنتاج، وإلا الملف بيطلع بـ`nazra-local` بهدوء.** A bundle with that
+placeholder still loads, rejects every token, and says nothing at build
+time.
+
+Vercel carries `VITE_SUPABASE_PROJECT_ID` for Production and Preview
+(checked 2026-01-02), so its builds are fine. A build run anywhere else
+must set it too. `npm run build` now ends with
+`scripts/check-mcp-generated.mjs`: it **fails** the build when the ref does
+not match `VITE_SUPABASE_PROJECT_ID`, and when a placeholder is generated
+on a deploy build (`VERCEL=1`). On a build with no expected ref — CI builds
+the app without the variable, and never commits these artifacts — it prints
+the same warning and does not fail, so the gate stays meaningful instead of
+turning every pull request red.
