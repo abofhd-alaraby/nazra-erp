@@ -50,10 +50,22 @@ Deno.serve(async (req) => {
 
     // Rate limit: telemetry is high-volume by design, so the ceiling is generous but bounded.
     // Without it an authenticated caller can inflate slow_queries_log without limit.
-    const { data: rateLimitAllowed } = await supabase.rpc("check_rate_limit", {
-      _user_id: userId,
-      _endpoint: "log-event",
-    });
+    const { data: rateLimitAllowed, error: rateLimitError } = await supabase.rpc(
+      "check_rate_limit",
+      { _user_id: userId, _endpoint: "log-event" },
+    );
+    // Fail closed: a guard that falls through on error is worse than no guard.
+    if (rateLimitError) {
+      console.error("[log-event] check_rate_limit failed:", rateLimitError.message);
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Rate limit check failed",
+          code: "RATE_LIMIT_UNAVAILABLE",
+        }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
     if (rateLimitAllowed === false) {
       return new Response(
         JSON.stringify({
