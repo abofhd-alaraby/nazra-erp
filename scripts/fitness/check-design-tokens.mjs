@@ -273,7 +273,8 @@ if (process.argv.includes("--update-baseline")) {
   for (const [file, hits] of Object.entries(current)) {
     for (const [key, count] of Object.entries(hits)) {
       const budget = (prev[file] || {})[key] || 0;
-      if (count > budget) raises.push(`${file} (${key}: ${budget} -> ${count})`);
+      if (count > budget)
+        raises.push(`${file} (${key}: ${budget} -> ${count})`);
     }
   }
   if (raises.length && !process.argv.includes("--allow-raise")) {
