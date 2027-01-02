@@ -136,6 +136,9 @@ select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (
   select 'ut:' || t::text as x from public.user_tenants t
   union all select 'pf:' || p::text from public.profiles p) z;
 rollback;" 2>/dev/null)
+# بس سطور الـmd5: `psql -At` بيطبع كمان وسوم الأوامر (`BEGIN` · `UPDATE 1` ·
+# `ROLLBACK`)، وأول نسخة من الفحص ده قارنت «BEGIN» بـmd5 — عدّت وهي مش قايسة حاجة.
+NEG=$(printf '%s\n' "$NEG" | grep -E '^[0-9a-f]{32}$')
 NEG_A=$(printf '%s\n' "$NEG" | sed -n 1p)
 NEG_B=$(printf '%s\n' "$NEG" | sed -n 2p)
 if [ -n "$NEG_A" ] && [ -n "$NEG_B" ] && [ "$NEG_A" != "$NEG_B" ]; then
