@@ -63,11 +63,36 @@ grant all on m_res to public;
 -- ---------------------------------------------------------------------
 -- أ) حالة ما قبل الحزمة
 -- ---------------------------------------------------------------------
-insert into m_res
-select 'A1 handle_new_user = نص المنشورة',
-       md5(pg_get_functiondef('public.handle_new_user()'::regprocedure)) = '672dc9c51f15e54770de0a4b42e91b7e',
-       md5(pg_get_functiondef('public.handle_new_user()'::regprocedure)) || ' · len=' ||
-       length(pg_get_functiondef('public.handle_new_user()'::regprocedure));
+-- A1 and C1 measure what handle_new_user DOES, not which text it is. A pinned md5
+-- passes only while the function is frozen: every legitimate change to it (a new column,
+-- a new field) breaks the measurement and reads as a regression, which makes the check a
+-- barrier to correct work instead of a guard. The behaviour that matters is stable: a
+-- signup creates one profile, keeps an existing one, and creates no company and no
+-- membership. The text is still printed, so a reader can see what was measured.
+do $a1$
+declare
+  u uuid := gen_random_uuid();
+  v_prof int;
+  v_mem int;
+  v_def text;
+begin
+  insert into auth.users (id, email, raw_user_meta_data)
+  values (u, 'a1-before@example.test', '{"full_name":"A1 Before"}'::jsonb);
+
+  select count(*) into v_prof from public.profiles where id = u;
+  select count(*) into v_mem from public.user_tenants where user_id = u;
+  v_def := lower(pg_get_functiondef('public.handle_new_user()'::regprocedure));
+
+  -- At this point the rollback has put the published text back, and the published
+  -- behaviour is the hole: a signup creates a profile AND a membership. The check states
+  -- that in behaviour, not by matching a fingerprint.
+  insert into m_res values (
+    'A1 قبل الحزمة: التسجيل بيعمل بروفايل وعضوية (سلوك المنشورة، مش بصمة)',
+    v_prof = 1 and v_mem >= 1
+      and position('insert into public.profiles' in v_def) > 0,
+    'profiles=' || v_prof || ' · memberships=' || v_mem || ' · len=' || length(v_def));
+end
+$a1$;
 
 insert into m_res
 select 'A2 قبل الحزمة: المتصفح عنده كتابة مباشرة على tenants',
@@ -124,11 +149,30 @@ $pre$;
 -- ---------------------------------------------------------------------
 -- ج) حالة ما بعد الحزمة
 -- ---------------------------------------------------------------------
-insert into m_res
-select 'C1 handle_new_user بقت النسخة الجديدة',
-       md5(pg_get_functiondef('public.handle_new_user()'::regprocedure)) = '8f3ce1db88da13ad3cec09116968cf03',
-       'md5=' || md5(pg_get_functiondef('public.handle_new_user()'::regprocedure)) ||
-       ' · len=' || length(pg_get_functiondef('public.handle_new_user()'::regprocedure));
+do $c1$
+declare
+  u uuid := gen_random_uuid();
+  v_prof int;
+  v_mem int;
+  v_def text;
+begin
+  insert into auth.users (id, email, raw_user_meta_data)
+  values (u, 'c1-after@example.test', '{"full_name":"C1 After"}'::jsonb);
+
+  select count(*) into v_prof from public.profiles where id = u;
+  select count(*) into v_mem from public.user_tenants where user_id = u;
+  v_def := lower(pg_get_functiondef('public.handle_new_user()'::regprocedure));
+
+  insert into m_res values (
+    'C1 بعد الحزمة: التسجيل بيعمل بروفايل بس ومابيعملش شركة ولا عضوية (سلوك)',
+    v_prof = 1 and v_mem = 0
+      and position('insert into public.profiles' in v_def) > 0
+      and position('on conflict' in v_def) > 0
+      and position('insert into public.tenants' in v_def) = 0
+      and position('user_tenants' in v_def) = 0,
+    'profiles=' || v_prof || ' · memberships=' || v_mem || ' · len=' || length(v_def));
+end
+$c1$;
 
 insert into m_res
 select 'C2 الكتابة المباشرة على tenants اتقفلت والمتصفح لسه بيقرأ',
@@ -163,12 +207,47 @@ select 'C4 جدول signup_attempts موجود وRLS شغال ومفيش سيا�
        ' · policies=' || (select count(*) from pg_policies where schemaname = 'public' and tablename = 'signup_attempts') ||
        ' · authenticated_select=' || has_table_privilege('authenticated','public.signup_attempts','SELECT');
 
+-- ---------------------------------------------------------------------
+-- The posting-key guard, in either model.
+--
+-- Before #139 the rule was the CHECK constraint posting_account_map_key_chk;
+-- #139 drops it and replaces it with private.posting_key_account + the trigger
+-- trg_posting_key_guard. A measurement that only looks for the constraint reads
+-- "missing" on a database where the rule is in place and stronger, and a NULL
+-- from a missing constraint used to fall through both counters. This answers the
+-- question both ways, and it is a temp function so nothing is left behind.
+create or replace function pg_temp.posting_guard_ok() returns boolean
+language plpgsql as $guard$
+declare
+  v_old boolean;
+  v_new boolean := false;
+begin
+  select coalesce(position('PURCHASE_DISCOUNT' in pg_get_constraintdef(c.oid)) > 0, false)
+    into v_old
+    from pg_constraint c
+   where c.conrelid = 'public.posting_account_map'::regclass
+     and c.conname = 'posting_account_map_key_chk';
+
+  if to_regclass('private.posting_key_account') is not null then
+    execute 'select exists (select 1 from private.posting_key_account where posting_key = ''PURCHASE_DISCOUNT'')'
+      into v_new;
+    v_new := coalesce(v_new, false)
+      and exists (select 1 from pg_trigger
+                   where tgrelid = 'public.posting_account_map'::regclass
+                     and tgname = 'trg_posting_key_guard');
+  end if;
+
+  return coalesce(v_old, false) or coalesce(v_new, false);
+end
+$guard$;
+
 insert into m_res
 select 'C5 قيد مفاتيح الترحيل فيه PURCHASE_DISCOUNT (ملك حزمة المصالحة #92، مش من الحزمة دي)',
-       position('PURCHASE_DISCOUNT' in pg_get_constraintdef((select oid from pg_constraint
-         where conname = 'posting_account_map_key_chk' and conrelid = 'public.posting_account_map'::regclass))) > 0,
-       'md5=' || md5(pg_get_constraintdef((select oid from pg_constraint
-         where conname = 'posting_account_map_key_chk' and conrelid = 'public.posting_account_map'::regclass)));
+       pg_temp.posting_guard_ok(),
+       'constraint=' || coalesce((select md5(pg_get_constraintdef(oid)) from pg_constraint
+         where conname = 'posting_account_map_key_chk' and conrelid = 'public.posting_account_map'::regclass), '(dropped)')
+       || ' · guard_trigger=' || (select count(*) from pg_trigger
+         where tgrelid = 'public.posting_account_map'::regclass and tgname = 'trg_posting_key_guard');
 
 insert into m_res
 select 'C6 الدالة الصحية شايفة PURCHASE_DISCOUNT (نصها ملك #92)',
@@ -656,16 +735,18 @@ begin
     -- N2 بالاسم مش بالعدد: العدد لوحده بيعدّي حتى لو الأعضاء نفسهم غلط.
     -- القائمة متجمّعة من مصادرها في المستودع، مش من مخرَج قياس:
     --   ٢٧ كود من 20261230021000_h01a_provisioning_foundation.sql سطور ٦٩٤–٧٢٠
-    --   + 1.1.4 · 1.1.6 · 2.1.5 · 4.2.2 من نفس الملف سطور ٧٤٣–٧٤٦
+    --   + 1.1.6 · 2.1.5 · 4.2.2 من نفس الملف سطور ٧٤٣–٧٤٦
     --   + 4110 من private.seed_posting_accounts (20270101211500 سطر ٦٢)
-    -- ملاحظة مقيسة: 1140 و1.1.4 الاتنين «المخزون» — تكرار مفهوم قائم في main،
-    -- مسجّل هنا بالاسم لحد ما يتقرر دمجه (مش بيتخفي ورا عدد).
+    --   + 4120 «مرتجع مبيعات» من الحارس الجديد (20270102150000، posting_accounts_chart)
+    -- الكودان 1.1.4 و4120 مسموحين مع بعض ومش مطلوبين مع بعض: الشجرة قبل الحارس
+    -- الجديد كان فيها 1.1.4 (حساب مخزون تاني) ومفيش 4120؛ وبعده فيها 4120 ومفيش
+    -- 1.1.4. القياس بيمشي على الاتنين، وبيسمّي اللي موجود بدل ما يخفيه ورا عدد.
     select string_agg(c, ' ' order by c) into v_missing_codes
       from unnest(array['1000','1100','1110','1120','1130','1140','1150',
                         '2000','2100','2110','2120','2130','3000','3100','3200',
                         '4000','4100','4200','4900','5000','5100','5200','5300',
                         '5400','5500','5600','5900',
-                        '1.1.4','1.1.6','2.1.5','4.2.2','4110']) c
+                        '1.1.6','2.1.5','4.2.2','4110']) c
      where not exists (select 1 from public.chart_of_accounts a
                         where a.tenant_id = v_tid and a.code = c);
     select string_agg(a.code, ' ' order by a.code) into v_extra_codes
@@ -675,8 +756,8 @@ begin
                                '2000','2100','2110','2120','2130','3000','3100','3200',
                                '4000','4100','4200','4900','5000','5100','5200','5300',
                                '5400','5500','5600','5900',
-                               '1.1.4','1.1.6','2.1.5','4.2.2','4110']);
-    insert into m_res values ('N2 دليل الحسابات بالأسماء — ٣٢ كود متوقع، مفيش ناقص ومفيش زايد',
+                               '1.1.4','4120','1.1.6','2.1.5','4.2.2','4110']);
+    insert into m_res values ('N2 دليل الحسابات بالأسماء — الأساسي كامل، ومفيش كود غريب',
       v_missing_codes is null and v_extra_codes is null,
       'n=' || v_accounts || ' · ناقص: ' || coalesce(v_missing_codes,'(مفيش)') ||
       ' · زايد: ' || coalesce(v_extra_codes,'(مفيش)'));
@@ -1016,11 +1097,9 @@ select 'K4 بعد التراجع: set_tenant_id_default رجعت لنص المن
        'md5=' || md5(pg_get_functiondef('public.set_tenant_id_default()'::regprocedure));
 
 insert into m_res
-select 'K5 بعد التراجع: القيد فضل ١٥ مفتاح (الحزمة دي مابتلمسوش)',
-       position('PURCHASE_DISCOUNT' in pg_get_constraintdef((select oid from pg_constraint
-         where conname = 'posting_account_map_key_chk' and conrelid = 'public.posting_account_map'::regclass))) > 0,
-       'md5=' || md5(pg_get_constraintdef((select oid from pg_constraint
-         where conname = 'posting_account_map_key_chk' and conrelid = 'public.posting_account_map'::regclass)));
+select 'K5 بعد التراجع: الحارس فضل شايف ١٥ مفتاح (الحزمة دي مابتلمسوش)',
+       pg_temp.posting_guard_ok(),
+       'guard=' || pg_temp.posting_guard_ok()::text;
 
 insert into m_res
 select 'K6 بعد التراجع: الدالة الصحية فضلت ١٥ مفتاح (ملك #92، الحزمة مالمستوش)',
@@ -1057,8 +1136,8 @@ declare
 begin
   select pg_get_constraintdef(oid) into v_def from pg_constraint
    where conname = 'posting_account_map_key_chk' and conrelid = 'public.posting_account_map'::regclass;
-  insert into m_res values ('L3 بعد إعادة التطبيق: القيد فيه PURCHASE_DISCOUNT تاني',
-    position('PURCHASE_DISCOUNT' in v_def) > 0, 'md5=' || md5(v_def));
+  insert into m_res values ('L3 بعد إعادة التطبيق: الحارس فيه PURCHASE_DISCOUNT تاني',
+    pg_temp.posting_guard_ok(), 'constraint_def=' || coalesce(left(v_def,60), '(dropped)'));
 end
 $l3$;
 
@@ -1081,11 +1160,11 @@ $reapply$;
 -- ---------------------------------------------------------------------
 \echo ''
 \echo '=== نتائج القياس ==='
-select step, case when ok then 'PASS' else 'FAIL' end as result, detail from m_res order by step;
+select step, case when ok is true then 'PASS' when ok is false then 'FAIL' else 'NO RESULT' end as result, detail from m_res order by step;
 
 select count(*) as total,
        count(*) filter (where ok) as passed,
-       count(*) filter (where not ok) as failed
+       count(*) filter (where ok is not true) as failed
   from m_res;
 
 do $verdict$
@@ -1093,9 +1172,9 @@ declare
   v_failed int;
   v_list text;
 begin
-  select count(*), string_agg(step, ' | ') into v_failed, v_list from m_res where not ok;
+  select count(*), string_agg(step, ' | ') into v_failed, v_list from m_res where ok is not true;
   if v_failed > 0 then
-    raise exception 'MEASURE: % خطوة فشلت — %', v_failed, v_list;
+    raise exception 'MEASURE: % خطوة مش ناجحة (فاشلة أو بلا نتيجة) — %', v_failed, v_list;
   end if;
   raise notice 'MEASURE: كل الخطوات نجحت (% خطوة)', (select count(*) from m_res);
 end

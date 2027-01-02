@@ -144,18 +144,47 @@ $a5$;
 \ir :dep_path
 \endif
 
-do $dep$
+-- ---------------------------------------------------------------------
+-- The posting-key guard, in either model.
+--
+-- Before #139 the rule was the CHECK constraint posting_account_map_key_chk;
+-- #139 drops it and replaces it with private.posting_key_account + the trigger
+-- trg_posting_key_guard. A measurement that only looks for the constraint reads
+-- "missing" on a database where the rule is in place and stronger, and a NULL
+-- from a missing constraint used to fall through both counters. This answers the
+-- question both ways, and it is a temp function so nothing is left behind.
+create or replace function pg_temp.posting_guard_ok() returns boolean
+language plpgsql as $guard$
 declare
-  v_has boolean;
+  v_old boolean;
+  v_new boolean := false;
 begin
-  select position('PURCHASE_DISCOUNT' in pg_get_constraintdef(c.oid)) > 0
-    into v_has
+  select coalesce(position('PURCHASE_DISCOUNT' in pg_get_constraintdef(c.oid)) > 0, false)
+    into v_old
     from pg_constraint c
    where c.conrelid = 'public.posting_account_map'::regclass
      and c.conname = 'posting_account_map_key_chk';
 
-  perform set_config('m.has_pd', coalesce(v_has,false)::text, true);
-  raise notice 'MEASURE: PURCHASE_DISCOUNT في القيد = %', coalesce(v_has,false);
+  if to_regclass('private.posting_key_account') is not null then
+    execute 'select exists (select 1 from private.posting_key_account where posting_key = ''PURCHASE_DISCOUNT'')'
+      into v_new;
+    v_new := coalesce(v_new, false)
+      and exists (select 1 from pg_trigger
+                   where tgrelid = 'public.posting_account_map'::regclass
+                     and tgname = 'trg_posting_key_guard');
+  end if;
+
+  return coalesce(v_old, false) or coalesce(v_new, false);
+end
+$guard$;
+
+do $dep$
+declare
+  v_has boolean;
+begin
+  v_has := pg_temp.posting_guard_ok();
+  perform set_config('m.has_pd', v_has::text, true);
+  raise notice 'MEASURE: PURCHASE_DISCOUNT محروس (قيد أو جدول+تريجر) = %', v_has;
 end
 $dep$;
 
@@ -166,9 +195,15 @@ $dep$;
 \ir ../migrations/20270102183000_provisioning_tenant_context.sql
 
 insert into m_res
-select 'B1 بعد #91: handle_new_user بقت نسخة الحزمة',
-       case when md5(pg_get_functiondef('public.handle_new_user()'::regprocedure)) = '8f3ce1db88da13ad3cec09116968cf03' then 'OK' else 'FAIL' end,
-       md5(pg_get_functiondef('public.handle_new_user()'::regprocedure));
+select 'B1 بعد #91: handle_new_user بتعمل بروفايل بس (سلوك، مش بصمة)',
+       case when position('insert into public.profiles' in lower(pg_get_functiondef('public.handle_new_user()'::regprocedure))) > 0
+                 and position('on conflict' in lower(pg_get_functiondef('public.handle_new_user()'::regprocedure))) > 0
+                 and position('insert into public.tenants' in lower(pg_get_functiondef('public.handle_new_user()'::regprocedure))) = 0
+                 and position('user_tenants' in lower(pg_get_functiondef('public.handle_new_user()'::regprocedure))) = 0
+            then 'OK' else 'FAIL' end,
+       'len=' || length(pg_get_functiondef('public.handle_new_user()'::regprocedure)) ||
+       ' · provider_col=' || (select count(*) from information_schema.columns
+                               where table_schema='public' and table_name='profiles' and column_name='provider');
 
 do $b2$
 declare
@@ -209,7 +244,7 @@ begin
            else 'tenant=' || v_tid::text || ' · accounts=' || v_acc end);
   else
     insert into m_res values ('B3 قبل الإغلاق: بعد #91 حساب جديد بيعمل شركة متجهزة من المتصفح',
-      'SKIP', 'يحتاج ميجريشن القيد 20261231000200 (#92/#99) — النداء وقف عند 23514' ||
+      'SKIP', 'الحارس مش في مكانه (لا قيد PURCHASE_DISCOUNT ولا جدول+تريجر) — النداء وقف عند 23514' ||
       case when v_err is not null then ' · ' || v_err else '' end);
   end if;
 end
@@ -276,7 +311,7 @@ begin
            else 'tenant=' || (v_res ->> 'tenant_id') || ' · accounts=' || v_acc end);
   else
     insert into m_res values ('C3 مسار الموافقة (مالك المنصة) لسه بجهّز شركة كاملة',
-      'SKIP', 'يحتاج ميجريشن القيد 20261231000200 (#92/#99)' ||
+      'SKIP', 'الحارس مش في مكانه (لا قيد PURCHASE_DISCOUNT ولا جدول+تريجر)' ||
       case when v_err is not null then ' · ' || v_err else '' end);
   end if;
   perform set_config('m.c3_user', u4::text, true);
@@ -338,7 +373,7 @@ begin
       case when v_err is not null then 'error=' || v_err else 'accounts=' || v_acc end);
   else
     insert into m_res values ('D2 بعد التراجع: النداء رجع بيعمل شركة كاملة',
-      'SKIP', 'يحتاج ميجريشن القيد 20261231000200 (#92/#99)' ||
+      'SKIP', 'الحارس مش في مكانه (لا قيد PURCHASE_DISCOUNT ولا جدول+تريجر)' ||
       case when v_err is not null then ' · ' || v_err else '' end);
   end if;
 end
