@@ -35,6 +35,7 @@ if (baselines.length === 0) {
 }
 
 let failed = 0;
+let verified = 0;
 for (const name of baselines) {
   const abs = join(OUT, name);
   const manifest = JSON.parse(readFileSync(abs, "utf8"));
@@ -78,12 +79,23 @@ for (const name of baselines) {
   }
 
   if (localFail === 0) {
+    verified++;
     console.log(
       `[fitness:baseline-tag-integrity] ${tag} ok (${manifest.entries.length} entries)`,
     );
   } else {
     failed += localFail;
   }
+}
+
+// A file that exists but was skipped (a placeholder with no composite) means the
+// gate saw a baseline and verified nothing. Green there would say "checked" when
+// nothing was checked. No files at all stays a skip: there is nothing to verify.
+if (baselines.length > 0 && verified === 0) {
+  console.error(
+    `[fitness:baseline-tag-integrity] FAILED: ${baselines.length} baseline file(s) present, 0 verified — a baseline that cannot be checked is not a pass`,
+  );
+  process.exit(1);
 }
 
 if (failed > 0) {
