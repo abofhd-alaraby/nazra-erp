@@ -146,6 +146,16 @@ jobs:
           . /tmp/d1-dburl
           W2D1_GUARD_DB="$DB_URL" bash scripts/w2d1-approval-guard-measure.sh
 
+      # (مراجعة الشريك على #101) سحب الجلسة على الخادم: هل الخادم بيرفض يرجّع بيانات
+      # لحساب موقوف حتى لو العميل ما سحبش الجلسة؟ نفس شرط التعطيل المؤقت فوق
+      # (`20270103090000_posting_keys_wired` · PR #139).
+      - name: سحب الجلسة على الخادم — قياس مستقل (non-blocking until posting-keys-wired 20270103090000 lands on main)
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          . /tmp/d1-dburl
+          W2D1_INACTIVE_DB="$DB_URL" bash scripts/w2d1-inactive-session-measure.sh
+
       - name: مخرجات لو فشلت
         if: failure()
         run: |
