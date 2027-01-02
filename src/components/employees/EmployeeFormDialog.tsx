@@ -41,8 +41,7 @@ const employeeSchema = z.object({
   employee_number: z.string().min(1, "رقم الموظف مطلوب"),
   full_name: z.string().min(1, "الاسم مطلوب"),
   email: z
-    .string()
-    .email("بريد إلكتروني غير صالح")
+    .email({ error: "بريد إلكتروني غير صالح" })
     .optional()
     .or(z.literal("")),
   phone: z.string().optional(),

@@ -102,7 +102,7 @@ export const pdfConfigSchema = z.object({
         left: 12,
       }),
     })
-    .default({}),
+    .prefault({}),
   typography: typographySchema.default({
     fontKey: "cairo" as PdfFontKey,
     baseFontSizePx: 12,
