@@ -542,15 +542,23 @@ begin
   --      body stays whatever the published database holds.
   -- Not covered either way: a caller that inserts tenants with an explicit created_at in the past
   -- is refused - the direction to fail in.
+  --
+  -- ONE NAME PER CHECK, because the two refuse different things and a client that branches on the
+  -- error name - or a log read months later - has to tell them apart. Check 1 fails when the company
+  -- was already in the database before the call started: PROVISION_TENANT_PREEXISTING. Check 2 fails
+  -- when the row is there but its created_at is not this transaction's now():
+  -- PROVISION_TENANT_NOT_NEW_IN_TX. One name for both said only "not created", which is the one
+  -- thing neither check can say on its own. Both stay on 23514, the code every other state check in
+  -- this file uses.
   if _new = any(_pre) then
-    raise exception 'PROVISION_NOT_CREATED: الشركة % كانت موجودة قبل النداء — التجهيز بيعمل شركة جديدة', _new
+    raise exception 'PROVISION_TENANT_PREEXISTING: الشركة % كانت موجودة قبل النداء — التجهيز بيعمل شركة جديدة', _new
       using errcode = '23514',
             hint = 'الشركة موجودة في لقطة ما قبل النداء، فمفيش دليل إنها اتعملت في النداء ده.';
   end if;
 
   if not exists (select 1 from public.tenants t
                   where t.id = _new and t.created_at = now()) then
-    raise exception 'PROVISION_NOT_CREATED: الشركة % مش متعملة في المعاملة دي — التجهيز بيعمل شركة جديدة، مش بيرجّع قديمة', _new
+    raise exception 'PROVISION_TENANT_NOT_NEW_IN_TX: الشركة % مش متعملة في المعاملة دي — التجهيز بيعمل شركة جديدة، مش بيرجّع قديمة', _new
       using errcode = '23514',
             hint = 'صف الشركة created_at مش وقت المعاملة، يعني الشركة كانت موجودة قبل النداء.';
   end if;
