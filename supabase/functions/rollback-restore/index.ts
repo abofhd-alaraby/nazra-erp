@@ -75,6 +75,14 @@ serve(async (req) => {
     }
     const userId = claims.claims.sub as string;
 
+    // Authorization gate #1: platform/tenant admin, resolved BEFORE any privileged read.
+    // The owner path needs the snapshot row, so it stays after the read below.
+    const { data: isAdminData } = await supabaseAuth.rpc("has_role", {
+      _user_id: userId,
+      _role: "admin",
+    });
+    const isAdmin = isAdminData === true;
+
     const supabaseAdmin = createClient(supabaseUrl, serviceKey);
 
     // Parse body.
@@ -108,13 +116,6 @@ serve(async (req) => {
         404,
       );
     if (snapErr || !snap) return notFound();
-
-    // Authorization: Admin OR Owner of the snapshot's tenant.
-    const { data: isAdminData } = await supabaseAuth.rpc("has_role", {
-      _user_id: userId,
-      _role: "admin",
-    });
-    const isAdmin = isAdminData === true;
 
     let isOwner = false;
     if (!isAdmin) {
