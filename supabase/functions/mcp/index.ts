@@ -2,15 +2,6 @@
 // To take ownership, delete this banner line; the plugin then leaves the file alone.
 // supabase function: mcp
 // Bundled from src/lib/mcp/index.ts by @lovable.dev/mcp-js.
-// <define:import.meta.env>
-const define_import_meta_env_default = {
-  MODE: "production",
-  BASE_URL: "/",
-  DEV: false,
-  PROD: true,
-  SSR: false,
-};
-
 // src/lib/mcp/index.ts
 import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@3.8.0";
 
@@ -28,7 +19,7 @@ function supabaseForUser(ctx) {
     },
   );
 }
-const list_customers_default = defineTool({
+var list_customers_default = defineTool({
   name: "list_customers",
   title: "List customers",
   description:
@@ -103,7 +94,7 @@ function supabaseForUser2(ctx) {
     },
   );
 }
-const list_recent_invoices_default = defineTool2({
+var list_recent_invoices_default = defineTool2({
   name: "list_recent_invoices",
   title: "List recent invoices",
   description:
@@ -170,7 +161,7 @@ function supabaseForUser3(ctx) {
     },
   );
 }
-const search_products_default = defineTool3({
+var search_products_default = defineTool3({
   name: "search_products",
   title: "Search products",
   description:
@@ -221,10 +212,8 @@ const search_products_default = defineTool3({
 });
 
 // src/lib/mcp/index.ts
-const projectRef =
-  define_import_meta_env_default.VITE_SUPABASE_PROJECT_ID ??
-  "project-ref-unset";
-const mcp_default = defineMcp({
+var projectRef = "duturldzxmligtqhnzwx";
+var mcp_default = defineMcp({
   name: "nazra-erp-mcp",
   title: "Nazra ERP",
   version: "0.1.0",
