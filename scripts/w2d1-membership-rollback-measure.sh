@@ -168,9 +168,9 @@ fi
 # OID جديد، فالسطر بيتحرك لمكانه الجديد وردمه مطابق. اللي بيتطبّع هو الـOID وحده؛
 # نص التعليق (md5) بيفضل في المقارنة، فتعليق اتغيّر فعليًا لسه بيفشل.
 norm_fp() { sed -E 's/^(cmt\|fn\|)[0-9]+(\|)/\1\2/' "$1" | sort > "$2"; }
+SCHEMA_BACK=$(schema_fp /tmp/w2d1-mb-reapplied.txt)
 norm_fp /tmp/w2d1-mb-before.txt /tmp/w2d1-mb-before.norm.txt
 norm_fp /tmp/w2d1-mb-reapplied.txt /tmp/w2d1-mb-reapplied.norm.txt
-SCHEMA_BACK=$(schema_fp /tmp/w2d1-mb-reapplied.txt)
 if cmp -s /tmp/w2d1-mb-before.norm.txt /tmp/w2d1-mb-reapplied.norm.txt; then
   pass M12 "المخطط رجع للحالة اللي كانت قبل التراجع بالحرف (بعد تطبيع مفتاح OID في تعليقات الدوال) ($SCHEMA_BACK)"
 else
