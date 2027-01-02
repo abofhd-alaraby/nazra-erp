@@ -14,9 +14,16 @@
  *
  * Existing code still carries some of these, so the check runs against a
  * baseline (`design-tokens-baseline.json`): each file may keep the violations it
- * already had, and not one more. A file that drops below its baseline is fine;
- * run `node scripts/fitness/check-design-tokens.mjs --update-baseline` to lock the
- * improvement in and shrink the list.
+ * already had, and not one more.
+ *
+ * Shrinking the baseline is a hand edit, not a script run. `--update-baseline`
+ * rewrites every entry to whatever the code has at that moment, and a rise
+ * becoming the budget is the one move this file exists to refuse: so it refuses
+ * it. Any entry above its recorded budget makes the write fail and nothing is
+ * written. `--allow-raise` is the explicit signature for re-deriving the whole
+ * baseline from a tree someone has reviewed, and the diff still has to be read.
+ * The `_note` key (the reason for each recorded debt entry) is carried over, but
+ * the entries it explains may have changed under it.
  *
  * Exempt: token definitions (`src/ui/tokens/**`), the stylesheet, tests and demos.
  */
@@ -67,6 +74,89 @@ const RULES = [
   },
 ];
 
+/**
+ * Remove comments before matching, keeping strings intact.
+ *
+ * A comment that says "the partner's review of #101, item 5" is not a colour,
+ * but `#[0-9a-fA-F]{3,8}` read `#101` as `#110011` and failed the gate on a file
+ * whose colours are all tokens. That is the same class of bug as reading the
+ * baseline's `_note` as a file: a check that counts something other than what it
+ * says it counts.
+ *
+ * Comments go, string contents stay (a literal colour lives in a className, and
+ * `"https://…"` must not be read as the start of a comment), and a regex literal
+ * is copied whole so a quote inside `/["']/` cannot open a string and swallow the
+ * rest of the file.
+ */
+function stripComments(src) {
+  let out = "";
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    const c = src[i];
+    const next = src[i + 1];
+    if (c === "/" && next === "/") {
+      while (i < n && src[i] !== "\n") i++;
+      continue;
+    }
+    if (c === "/" && next === "*") {
+      i += 2;
+      while (i < n && !(src[i] === "*" && src[i + 1] === "/")) i++;
+      i += 2;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`") {
+      const quote = c;
+      out += c;
+      i++;
+      while (i < n) {
+        if (src[i] === "\\") {
+          out += src[i] + (src[i + 1] ?? "");
+          i += 2;
+          continue;
+        }
+        out += src[i];
+        if (src[i] === quote) {
+          i++;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    if (c === "/") {
+      const prev = out.replace(/\s+$/, "").slice(-1);
+      if (prev === "" || "(,=:[!&|?{};+-*%~^<>".includes(prev)) {
+        out += c;
+        i++;
+        let inClass = false;
+        while (i < n) {
+          const ch = src[i];
+          if (ch === "\\") {
+            out += ch + (src[i + 1] ?? "");
+            i += 2;
+            continue;
+          }
+          if (ch === "\n") break;
+          if (ch === "[") inClass = true;
+          else if (ch === "]") inClass = false;
+          else if (ch === "/" && !inClass) {
+            out += ch;
+            i++;
+            break;
+          }
+          out += ch;
+          i++;
+        }
+        continue;
+      }
+    }
+    out += c;
+    i++;
+  }
+  return out;
+}
+
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir)) {
     if (SKIP_DIRS.has(entry)) continue;
@@ -84,13 +174,68 @@ function walk(dir, out = []) {
 function countIn(file) {
   const rel = relative(ROOT, file);
   if (EXEMPT_PREFIXES.some((p) => rel.startsWith(p))) return null;
-  const text = readFileSync(file, "utf8");
+  const text = stripComments(readFileSync(file, "utf8"));
   const hits = {};
   for (const rule of RULES) {
     const found = text.match(rule.pattern);
     if (found) hits[rule.key] = found.length;
   }
   return Object.keys(hits).length ? hits : null;
+}
+
+// A self-test, because the failure this file keeps having is a counter that
+// measures something other than what it says. Run: --self-test.
+if (process.argv.includes("--self-test")) {
+  const count = (text, key) => {
+    const rule = RULES.find((r) => r.key === key);
+    return (stripComments(text).match(rule.pattern) || []).length;
+  };
+  const cases = [
+    [
+      "a comment naming a PR is not a colour",
+      count("// review of #101, item 5", "hex"),
+      0,
+    ],
+    ["a block comment is not a colour", count("/* #fff and #101 */", "hex"), 0],
+    [
+      "a comment is not a size",
+      count("// text-[13px] used to live here", "textpx"),
+      0,
+    ],
+    [
+      "a real hex outside a comment is still caught",
+      count('className="bg-[#ff0000]"', "colorUtil"),
+      1,
+    ],
+    [
+      "a real size outside a comment is still caught",
+      count('className="text-[13px]"', "textpx"),
+      1,
+    ],
+    [
+      "a url is not the start of a comment",
+      count('const u = "https://x.dev/a"; const c = "#00ff00";', "hex"),
+      1,
+    ],
+    [
+      "a quote inside a regex does not swallow the file",
+      count('const re = /["\']/g; const c = "#123456";', "hex"),
+      1,
+    ],
+  ];
+  let failed = 0;
+  for (const [name, got, want] of cases) {
+    if (got !== want) {
+      console.error(`self-test FAIL: ${name} — got ${got}, want ${want}`);
+      failed++;
+    }
+  }
+  if (failed) {
+    console.error(`self-test: ${failed} of ${cases.length} failed`);
+    process.exit(1);
+  }
+  console.log(`self-test: ok (${cases.length} cases)`);
+  process.exit(0);
 }
 
 const files = walk(SRC);
@@ -102,7 +247,7 @@ for (const file of files) {
   const rel = relative(ROOT, file).split(sep).join("/");
   current[rel] = hits;
   samples[rel] = {};
-  const text = readFileSync(file, "utf8");
+  const text = stripComments(readFileSync(file, "utf8"));
   for (const rule of RULES) {
     if (!hits[rule.key]) continue;
     samples[rel][rule.key] = [...new Set(text.match(rule.pattern) || [])].slice(
@@ -113,10 +258,49 @@ for (const file of files) {
 }
 
 if (process.argv.includes("--update-baseline")) {
+  // A rise is the one thing this file exists to refuse, so the write path has to
+  // refuse it too, not print a warning and write it anyway: the console line is
+  // read once and the committed file is forever. `--allow-raise` is the explicit
+  // signature for the one legitimate use, re-deriving the whole baseline from a
+  // tree someone has reviewed, and it has to be typed on purpose.
+  let prev = {};
+  try {
+    prev = JSON.parse(readFileSync(BASELINE, "utf8"));
+  } catch {
+    prev = {};
+  }
+  const raises = [];
+  for (const [file, hits] of Object.entries(current)) {
+    for (const [key, count] of Object.entries(hits)) {
+      const budget = (prev[file] || {})[key] || 0;
+      if (count > budget)
+        raises.push(`${file} (${key}: ${budget} -> ${count})`);
+    }
+  }
+  if (raises.length && !process.argv.includes("--allow-raise")) {
+    console.error(
+      "design-tokens: refusing to write a baseline that records a rise\n",
+    );
+    for (const r of raises) console.error(`  ${r}`);
+    console.error(
+      `\n${raises.length} entr(ies) above their recorded budget. Use a token, or pass` +
+        ` --allow-raise if you are re-deriving the whole baseline from a reviewed tree.`,
+    );
+    process.exit(1);
+  }
   const sorted = Object.fromEntries(
     Object.entries(current).sort(([a], [b]) => a.localeCompare(b)),
   );
-  writeFileSync(BASELINE, JSON.stringify(sorted, null, 2) + "\n");
+  // `_note` records why each debt entry exists. It is not a file, and the counts
+  // written below are the current ones, so a rise is recorded here as a budget.
+  let note;
+  try {
+    note = JSON.parse(readFileSync(BASELINE, "utf8"))._note;
+  } catch {
+    note = undefined;
+  }
+  const written = note ? { _note: note, ...sorted } : sorted;
+  writeFileSync(BASELINE, JSON.stringify(written, null, 2) + "\n");
   const total = Object.values(sorted).reduce(
     (sum, h) => sum + Object.values(h).reduce((a, b) => a + b, 0),
     0,
@@ -124,6 +308,12 @@ if (process.argv.includes("--update-baseline")) {
   console.log(
     `design-tokens baseline written: ${Object.keys(sorted).length} files, ${total} values`,
   );
+  if (raises.length) {
+    console.log(
+      `--allow-raise: ${raises.length} entr(ies) were written above their previous` +
+        " budget. Read `git diff` before committing.",
+    );
+  }
   process.exit(0);
 }
 
@@ -158,6 +348,12 @@ for (const [file, hits] of Object.entries(current)) {
 
 const fixed = [];
 for (const [file, hits] of Object.entries(baseline)) {
+  // The baseline is a map of file -> {rule: count}. `_note` breaks that shape:
+  // it is a string, and iterating it walked its characters and counted the digits
+  // inside it as entries that "can be tightened". Check the shape, not the name:
+  // anything that is not an object of counts is documentation and is skipped.
+  if (typeof hits !== "object" || hits === null) continue;
+  if (file.startsWith("_")) continue;
   for (const [key, budget] of Object.entries(hits)) {
     const now = (current[file] || {})[key] || 0;
     if (now < budget) fixed.push(`${file} (${key}: ${budget} → ${now})`);
