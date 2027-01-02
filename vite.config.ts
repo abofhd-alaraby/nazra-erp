@@ -87,5 +87,11 @@ export default defineConfig({
       __COMMIT_SHA__: JSON.stringify(COMMIT_SHA),
     },
     plugins: [prodKnowledgeStubPlugin(), versionJsonPlugin(), mcpPlugin()],
+    // mcpPlugin() regenerates supabase/functions/mcp/index.ts on every build and
+    // takes the OAuth issuer host from VITE_SUPABASE_PROJECT_ID; without it the
+    // plugin falls back to the neutral project_id in supabase/config.toml
+    // (nazra-local) and bakes a ref no project answers to. Build with the
+    // production ref set — `npm run postbuild` (scripts/check-mcp-generated.mjs)
+    // fails the build if a placeholder slips through. See docs/mcp/STATUS.md.
   },
 });

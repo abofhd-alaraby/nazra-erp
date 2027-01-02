@@ -56,6 +56,7 @@
     "tokens:export": "tsx scripts/build-token-json.mjs",
     "predev": "tsx scripts/generate-sitemap.ts",
     "prebuild": "tsx scripts/generate-sitemap.ts",
+    "postbuild": "node scripts/check-mcp-generated.mjs",
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
