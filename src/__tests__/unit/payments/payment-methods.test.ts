@@ -197,9 +197,13 @@ describe("resolveReceiptMethod trims like the database does", () => {
     if (!r.ok) expect(r.code).toBe("PAYMENT_METHOD_NOT_A_RECEIPT");
   });
 
-  it("refuses a value that is only spaces", () => {
-    const r = resolveReceiptMethod("   ");
-    expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.code).toBe("PAYMENT_METHOD_INVALID");
+  it("refuses a value that is only spaces with the database's code", () => {
+    // create_payment_posted: NULLIF(btrim(...),'') IS NULL ⇒ PAYMENT_METHOD_REQUIRED.
+    // INVALID هنا كان بيدي كود مختلف لنفس الحالة على الجانبين.
+    for (const v of ["   ", "", "\t\n"]) {
+      const r = resolveReceiptMethod(v);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.code).toBe("PAYMENT_METHOD_REQUIRED");
+    }
   });
 });

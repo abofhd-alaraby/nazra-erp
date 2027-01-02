@@ -68,6 +68,8 @@ export const PAYMENT_RECEIPT_OPTIONS: ReadonlyArray<{ value: PaymentReceiptMetho
   PAYMENT_RECEIPT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }));
 
 export const PAYMENT_METHOD_NOT_A_RECEIPT = 'PAYMENT_METHOD_NOT_A_RECEIPT';
+/** القيمة الفاضية أو المسافات فقط: القاعدة بترمي PAYMENT_METHOD_REQUIRED، فالـEdge بنفس الكود. */
+export const PAYMENT_METHOD_REQUIRED = 'PAYMENT_METHOD_REQUIRED';
 
 export function isPaymentReceiptMethod(value: unknown): value is PaymentReceiptMethod {
   return typeof value === 'string' && (PAYMENT_RECEIPT_METHODS as readonly string[]).includes(value);
@@ -86,6 +88,10 @@ export function resolveReceiptMethod(input: unknown): ReceiptResolution {
   // من غير trim هنا، نفس القيمة بتتقبل في القاعدة وتترفض في الـEdge — فرق تحقق مش موجود.
   const value = typeof input === 'string' ? input.trim() : input;
   if (isPaymentReceiptMethod(value)) return { ok: true, value };
+  // مسافات فقط أو سلسلة فاضية: القاعدة بترمي PAYMENT_METHOD_REQUIRED (بعد btrim)، مش INVALID.
+  if (value === '') {
+    return { ok: false, code: PAYMENT_METHOD_REQUIRED, received: '', allowed: PAYMENT_RECEIPT_METHODS };
+  }
   if (value === 'credit') {
     return { ok: false, code: PAYMENT_METHOD_NOT_A_RECEIPT, received: 'credit', allowed: PAYMENT_RECEIPT_METHODS };
   }
