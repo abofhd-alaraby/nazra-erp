@@ -74,6 +74,89 @@ const RULES = [
   },
 ];
 
+/**
+ * Remove comments before matching, keeping strings intact.
+ *
+ * A comment that says "the partner's review of #101, item 5" is not a colour,
+ * but `#[0-9a-fA-F]{3,8}` read `#101` as `#110011` and failed the gate on a file
+ * whose colours are all tokens. That is the same class of bug as reading the
+ * baseline's `_note` as a file: a check that counts something other than what it
+ * says it counts.
+ *
+ * Comments go, string contents stay (a literal colour lives in a className, and
+ * `"https://…"` must not be read as the start of a comment), and a regex literal
+ * is copied whole so a quote inside `/["']/` cannot open a string and swallow the
+ * rest of the file.
+ */
+function stripComments(src) {
+  let out = "";
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    const c = src[i];
+    const next = src[i + 1];
+    if (c === "/" && next === "/") {
+      while (i < n && src[i] !== "\n") i++;
+      continue;
+    }
+    if (c === "/" && next === "*") {
+      i += 2;
+      while (i < n && !(src[i] === "*" && src[i + 1] === "/")) i++;
+      i += 2;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`") {
+      const quote = c;
+      out += c;
+      i++;
+      while (i < n) {
+        if (src[i] === "\\") {
+          out += src[i] + (src[i + 1] ?? "");
+          i += 2;
+          continue;
+        }
+        out += src[i];
+        if (src[i] === quote) {
+          i++;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    if (c === "/") {
+      const prev = out.replace(/\s+$/, "").slice(-1);
+      if (prev === "" || "(,=:[!&|?{};+-*%~^<>".includes(prev)) {
+        out += c;
+        i++;
+        let inClass = false;
+        while (i < n) {
+          const ch = src[i];
+          if (ch === "\\") {
+            out += ch + (src[i + 1] ?? "");
+            i += 2;
+            continue;
+          }
+          if (ch === "\n") break;
+          if (ch === "[") inClass = true;
+          else if (ch === "]") inClass = false;
+          else if (ch === "/" && !inClass) {
+            out += ch;
+            i++;
+            break;
+          }
+          out += ch;
+          i++;
+        }
+        continue;
+      }
+    }
+    out += c;
+    i++;
+  }
+  return out;
+}
+
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir)) {
     if (SKIP_DIRS.has(entry)) continue;
@@ -91,13 +174,45 @@ function walk(dir, out = []) {
 function countIn(file) {
   const rel = relative(ROOT, file);
   if (EXEMPT_PREFIXES.some((p) => rel.startsWith(p))) return null;
-  const text = readFileSync(file, "utf8");
+  const text = stripComments(readFileSync(file, "utf8"));
   const hits = {};
   for (const rule of RULES) {
     const found = text.match(rule.pattern);
     if (found) hits[rule.key] = found.length;
   }
   return Object.keys(hits).length ? hits : null;
+}
+
+
+// A self-test, because the failure this file keeps having is a counter that
+// measures something other than what it says. Run: --self-test.
+if (process.argv.includes("--self-test")) {
+  const count = (text, key) => {
+    const rule = RULES.find((r) => r.key === key);
+    return (stripComments(text).match(rule.pattern) || []).length;
+  };
+  const cases = [
+    ["a comment naming a PR is not a colour", count("// review of #101, item 5", "hex"), 0],
+    ["a block comment is not a colour", count("/* #fff and #101 */", "hex"), 0],
+    ["a comment is not a size", count("// text-[13px] used to live here", "textpx"), 0],
+    ["a real hex outside a comment is still caught", count('className="bg-[#ff0000]"', "colorUtil"), 1],
+    ["a real size outside a comment is still caught", count('className="text-[13px]"', "textpx"), 1],
+    ["a url is not the start of a comment", count('const u = "https://x.dev/a"; const c = "#00ff00";', "hex"), 1],
+    ["a quote inside a regex does not swallow the file", count('const re = /["\']/g; const c = "#123456";', "hex"), 1],
+  ];
+  let failed = 0;
+  for (const [name, got, want] of cases) {
+    if (got !== want) {
+      console.error(`self-test FAIL: ${name} — got ${got}, want ${want}`);
+      failed++;
+    }
+  }
+  if (failed) {
+    console.error(`self-test: ${failed} of ${cases.length} failed`);
+    process.exit(1);
+  }
+  console.log(`self-test: ok (${cases.length} cases)`);
+  process.exit(0);
 }
 
 const files = walk(SRC);
@@ -109,7 +224,7 @@ for (const file of files) {
   const rel = relative(ROOT, file).split(sep).join("/");
   current[rel] = hits;
   samples[rel] = {};
-  const text = readFileSync(file, "utf8");
+  const text = stripComments(readFileSync(file, "utf8"));
   for (const rule of RULES) {
     if (!hits[rule.key]) continue;
     samples[rel][rule.key] = [...new Set(text.match(rule.pattern) || [])].slice(
