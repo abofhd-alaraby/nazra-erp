@@ -490,7 +490,14 @@ declare
   _out jsonb;
   _new uuid;
   _keys integer;
+  _pre uuid[];
 begin
+  -- The companies that exist before the impl runs. A row that is already here is not a row this
+  -- call created, whatever its created_at says: a client that can insert into public.tenants can
+  -- write created_at = now() in this same transaction and then ask to provision. Cost is one scan
+  -- of tenants per provisioning, which happens once per company.
+  select coalesce(array_agg(t.id), '{}'::uuid[]) into _pre from public.tenants t;
+
   _out := private.provision_tenant_core_impl(_uid, _company_name, _owner_full_name, _slug, _trial_days);
 
   -- The impl returns the provisioning report, not the id: tenant_id is in the report, and _tid is
@@ -520,23 +527,27 @@ begin
             hint = 'التجهيز بيكتب جوّا شركة؛ لازم يكون المستخدم عضوًا فيها قبل الكتابة، مش بعدها.';
   end if;
 
-  -- The company row itself, not the membership: tenants.created_at defaults to now(), which is the
-  -- transaction's start, so a row written in this transaction carries it and a row that existed
-  -- before does not. Measured: inside a subtransaction and in a plain transaction, a row inserted
-  -- in the same transaction reads created_at = now() (true), and an existing company reads false.
-  --
-  -- WHAT THIS PROVES, IN FULL: the row was written in the same transaction as this call. It does
-  -- not prove this call wrote it, and not that no earlier statement in the same transaction wrote
-  -- it. Nothing in SQL here can tell those apart, because the wrapper never sees a value the impl
-  -- could not have produced on its own.
-  --
-  -- WHAT WOULD PROVE IT, not built: an id the wrapper generates and passes into the impl, and the
-  -- impl writes onto the row it creates; the wrapper then compares. That makes the report's id and
-  -- the row's id the same value only if the impl used what the wrapper gave it. Not built because
-  -- it changes the impl's signature and body, which this file does not touch.
-  --
-  -- What it does not cover either way: a caller that inserts tenants with an explicit created_at in
-  -- the past is refused - the direction to fail in.
+  -- THREE THINGS, IN ORDER, AND WHAT EACH ONE PROVES.
+  --   1) The company was not in the snapshot taken before the impl ran: it did not exist when this
+  --      call started. A client that can insert into public.tenants can write created_at = now()
+  --      in this same transaction and then ask to provision; that row is in the snapshot and is
+  --      refused. Cost: one scan of public.tenants per provisioning, which happens once per
+  --      company, not on a hot path.
+  --   2) tenants.created_at is now(), the transaction's start, so the row was written in this
+  --      transaction. Measured: a row inserted in the same transaction reads created_at = now()
+  --      inside a subtransaction and in a plain transaction; an existing company reads false.
+  --   3) What is still not proved: that THIS call wrote the row rather than another statement in
+  --      the same transaction. Proving that needs an id the wrapper generates and passes into the
+  --      impl, which means replacing the impl's body - and this file deliberately does not: the
+  --      body stays whatever the published database holds.
+  -- Not covered either way: a caller that inserts tenants with an explicit created_at in the past
+  -- is refused - the direction to fail in.
+  if _new = any(_pre) then
+    raise exception 'PROVISION_NOT_CREATED: الشركة % كانت موجودة قبل النداء — التجهيز بيعمل شركة جديدة', _new
+      using errcode = '23514',
+            hint = 'الشركة موجودة في لقطة ما قبل النداء، فمفيش دليل إنها اتعملت في النداء ده.';
+  end if;
+
   if not exists (select 1 from public.tenants t
                   where t.id = _new and t.created_at = now()) then
     raise exception 'PROVISION_NOT_CREATED: الشركة % مش متعملة في المعاملة دي — التجهيز بيعمل شركة جديدة، مش بيرجّع قديمة', _new
