@@ -48,7 +48,19 @@ Deno.serve(async (req) => {
     }
     const userId = userData.user.id;
 
-    const body: LogPayload = await req.json();
+    let body: LogPayload;
+    try {
+      body = await req.json();
+    } catch {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Invalid JSON body",
+          code: "INVALID_JSON",
+        }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
 
     if (!body.level || !body.message) {
       return new Response(
