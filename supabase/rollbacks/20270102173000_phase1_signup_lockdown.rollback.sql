@@ -8,14 +8,25 @@
 --
 -- مفيش أي كتابة على المنشورة من الملف ده.
 
+-- الحارس بيقيس السلوك مش البصمة: بصمة مثبتة بترفض أي نسخة أحدث من الدالة المقفولة
+-- (زي 20270102233000 اللي بتضيف عمود provider)، والرفض هنا معناه إن التراجع بيتوقف
+-- على تغيير شرعي. المقبول: نص المنشورة، أو نص الحزمة، أو أي نص بيinsert في profiles
+-- ومابيعملش شركة ولا عضوية — وده اللي الحزمة نفسها بتضمنه.
 do $rollback_guard$
 declare
   v_md5 text;
+  v_def text;
 begin
   v_md5 := md5(pg_get_functiondef('public.handle_new_user()'::regprocedure));
+  v_def := lower(pg_get_functiondef('public.handle_new_user()'::regprocedure));
   raise notice 'ROLLBACK PHASE1: db=%, handle_new_user md5=%', current_database(), v_md5;
   if v_md5 not in ('672dc9c51f15e54770de0a4b42e91b7e', '8f3ce1db88da13ad3cec09116968cf03') then
-    raise exception 'ROLLBACK_GUARD: نص الدالة مش من الحزمة ولا من المنشورة (md5=%)', v_md5;
+    if not (position('insert into public.profiles' in v_def) > 0
+            and position('insert into public.tenants' in v_def) = 0
+            and position('user_tenants' in v_def) = 0) then
+      raise exception 'ROLLBACK_GUARD: نص الدالة مش من الحزمة ولا من المنشورة ولا نسخة مقفولة أحدث (md5=%)', v_md5;
+    end if;
+    raise notice 'ROLLBACK PHASE1: نسخة أحدث من الدالة المقفولة (md5=%) — مسموحة، والاستبدال هيرجّع نص المنشورة', v_md5;
   end if;
 end
 $rollback_guard$;
