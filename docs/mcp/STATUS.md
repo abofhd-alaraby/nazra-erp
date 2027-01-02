@@ -46,5 +46,9 @@ time.
 Vercel carries `VITE_SUPABASE_PROJECT_ID` for Production and Preview
 (checked 2026-01-02), so its builds are fine. A build run anywhere else
 must set it too. `npm run build` now ends with
-`scripts/check-mcp-generated.mjs`, which fails the build instead of
-letting a placeholder through.
+`scripts/check-mcp-generated.mjs`: it **fails** the build when the ref does
+not match `VITE_SUPABASE_PROJECT_ID`, and when a placeholder is generated
+on a deploy build (`VERCEL=1`). On a build with no expected ref — CI builds
+the app without the variable, and never commits these artifacts — it prints
+the same warning and does not fail, so the gate stays meaningful instead of
+turning every pull request red.
