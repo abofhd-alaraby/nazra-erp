@@ -125,6 +125,22 @@ jobs:
             echo "::notice::W2-D1: الاختبارات = $PASSED نجح · $SKIPPED متخطي · 0 فشل (وضع GATE=$GATE · $TOTAL نقطة تأكيد)"'
           bash scripts/w2d1-rollback-measure.sh
 
+      # (مراجعة الشريك على #101) قياس مستقل لضابط الاعتماد (`require_invoice_approve_permission`)
+      # على نفس القاعدة اللي البوابة بنتها وطبّقت عليها التجهيز. الفحوص كلها جوه معاملة
+      # بترجع، فمفيش أثر بعد التشغيل.
+      #
+      # **غير حاجزة مؤقتًا — بشرط معلن:** التجهيز الكامل معطّل دلوقتي (مفتاح
+      # `PURCHASE_DISCOUNT` في مكانين، وحزمة الإصلاح `20270102240000` لسه في الشغل).
+      # لو اتحوّلت حاجزة من دلوقتي، #101 يتقفل على عيب مش بتاعه.
+      # **بند متابعة مفتوح:** لما `20270102240000` ينزل، الخطوة دي تتحول حاجزة في
+      # كوميت لوحده (شيل `continue-on-error` وتغيّر الاسم).
+      - name: ضابط الاعتماد — قياس مستقل (non-blocking until provisioning fix 20270102240000 lands)
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          . /tmp/d1-dburl
+          W2D1_GUARD_DB="$DB_URL" bash scripts/w2d1-approval-guard-measure.sh
+
       - name: مخرجات لو فشلت
         if: failure()
         run: |

@@ -18,13 +18,27 @@ cd "$ROOT" || exit 2
 SCAFFOLD="${W2D1_SCAFFOLD:-/tmp/harness/supabase_scaffold.sql}"
 [ -f "$SCAFFOLD" ] || { echo "::error::W2-D1 guard: ملف السكافولد مش موجود: $SCAFFOLD"; exit 2; }
 
+FAILS=0
 TOKEN="guard$(date +%s)$$"
 DBNAME="w2d1_guard_$TOKEN"
-FAILS=0
 
-psql -q -c "create database \"$DBNAME\"" || { echo "::error::W2-D1 guard: مش قادر أعمل القاعدة"; exit 2; }
-trap 'psql -q -c "drop database if exists \"'"$DBNAME"'\"" >/dev/null 2>&1' EXIT
+# وضعان: (١) محلي — بيبني قاعدة من السكافولد والترحيلات والتجهيز. (٢) في الـCI —
+# `W2D1_GUARD_DB` بييجي من البوابة اللي بنت القاعدة وطبّقت التجهيز، والسكربت
+# بيقيس عليها بس، وكل الفحوص جوه معاملة بترجع (rollback)، فمفيش أثر بعد التشغيل.
+if [ -n "${W2D1_GUARD_DB:-}" ]; then
+  DB="$W2D1_GUARD_DB"
+  HAVE=$(psql "$DB" -X -q -tA -c "select count(*) from public.user_tenants where user_id in ('aaaaaaaa-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000002')" 2>&1)
+  if [ "$HAVE" != "2" ]; then
+    echo "::error::W2-D1 guard: التجهيز مش مطبَّق على القاعدة المعلنة (مستخدمين متوقعين = 2 · موجود = $HAVE)"
+    exit 2
+  fi
+  echo "MODE=attached-db"
+else
+  psql -q -c "create database \"$DBNAME\"" || { echo "::error::W2-D1 guard: مش قادر أعمل القاعدة"; exit 2; }
+  trap 'psql -q -c "drop database if exists \"'"$DBNAME"'\"" >/dev/null 2>&1' EXIT
+fi
 
+if [ -z "${W2D1_GUARD_DB:-}" ]; then
 psql -q -d "$DBNAME" -v ON_ERROR_STOP=1 -f "$SCAFFOLD" >/dev/null 2>&1 || { echo "::error::W2-D1 guard: السكافولد فشل"; exit 2; }
 # التجهيز بيتحقق إنه شغال على قاعدة هو اللي عملها (تعليق القاعدة + جدول التوكن).
 psql -q -d "$DBNAME" -c "do \$\$ begin execute format('comment on database %I is %L', current_database(), 'W2D1-FIXTURE-TARGET:$TOKEN'); end \$\$" || exit 2
@@ -39,7 +53,8 @@ psql -q -d "$DBNAME" -v ON_ERROR_STOP=1 -v fixture_target="$DBNAME" -v fixture_t
   -f scripts/w2d1-fixture.sql >/tmp/w2d1-guard-fixture.out 2>&1 \
   || { echo "::error::W2-D1 guard: التجهيز فشل"; tail -3 /tmp/w2d1-guard-fixture.out; exit 2; }
 
-DB="postgres://postgres@/$DBNAME?host=${PGHOST:-/tmp}&port=${PGPORT:-5432}"
+DB="${W2D1_GUARD_DB:-postgres://postgres@/$DBNAME?host=${PGHOST:-/tmp}&port=${PGPORT:-5432}}"
+fi
 TA=11111111-1111-1111-1111-111111111111
 ADMIN=aaaaaaaa-0000-0000-0000-000000000001   # admin في الشركة أ، عنده invoices.approve
 SALES=aaaaaaaa-0000-0000-0000-000000000002   # sales في الشركة أ، مالوش invoices.approve
