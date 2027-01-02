@@ -18,7 +18,7 @@ CREATE OR REPLACE FUNCTION public.nz_post_credit_note_inventory(_credit_note_id 
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare
   cn record;
@@ -92,7 +92,7 @@ CREATE OR REPLACE FUNCTION public.confirm_credit_note(p_credit_note_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_tenant uuid;
@@ -191,3 +191,12 @@ BEGIN
   );
 END;
 $function$
+
+;
+
+-- الصلاحيات: nz_post_credit_note_inventory كانت هتتولد على أي بناء جديد بـEXECUTE لـPUBLIC
+-- (افتراضي Postgres)، وحارسها بيتخطى فحص الشركة والصلاحية لما auth.uid() تكون NULL — يعني
+-- anon يكتب قيد مخزون لأي إشعار بأي معرّف. المنشورة عندها {postgres, service_role} بس،
+-- وده اللي بيتثبّت هنا صريح بدل الاعتماد على حالة قاعدة موجودة.
+revoke all on function public.nz_post_credit_note_inventory(uuid) from public, anon, authenticated;
+grant execute on function public.nz_post_credit_note_inventory(uuid) to service_role;
