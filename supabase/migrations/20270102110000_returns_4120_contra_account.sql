@@ -72,7 +72,6 @@ begin
       ('INVENTORY',        '1140',  'المخزون'),
       ('VAT_RECEIVABLE',   '1.1.6', 'ضريبة قيمة مضافة (مدخلات)'),
       ('GR_IR_CLEARING',   '2.1.5', 'بضاعة في الطريق (وسيط)'),
-      ('PURCHASE_DISCOUNT','4.2.2', 'خصم المشتريات المكتسب'),
       ('GR_IR',            '2.1.5', 'بضاعة في الطريق (وسيط)')
     ) as m(pkey, code, descr)
     join public.chart_of_accounts c on c.tenant_id = _tid and c.code = m.code
