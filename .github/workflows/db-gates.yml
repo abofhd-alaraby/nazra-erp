@@ -40,6 +40,14 @@ jobs:
         name: Migration versions are unique
         run: node scripts/db/check-migration-versions.mjs
 
+      # Static, no database. The selftest runs first, then the gate compares every function body
+      # against the lock.
+      - id: function-lock
+        name: Every function body is the body the lock records
+        run: |
+          node scripts/db/check-function-definition-lock.mjs --selftest
+          node scripts/db/check-function-definition-lock.mjs
+
       - id: init
         name: Local Supabase config
         run: |
@@ -169,6 +177,7 @@ jobs:
           O_RESET: ${{ steps.reset.outcome }}
           O_GUARD: ${{ steps.guard.outcome }}
           O_EXPENSE: ${{ steps.expense.outcome }}
+          O_FUNCTION_LOCK: ${{ steps.function-lock.outcome }}
           O_FINGERPRINT: ${{ steps.fingerprint.outcome }}
           O_TENANT_EVIDENCE: ${{ steps.tenant-evidence.outcome }}
           O_TENANT_GUARD: ${{ steps.tenant-guard.outcome }}
