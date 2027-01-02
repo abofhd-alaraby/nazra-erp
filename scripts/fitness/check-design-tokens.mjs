@@ -17,13 +17,13 @@
  * already had, and not one more.
  *
  * Shrinking the baseline is a hand edit, not a script run. `--update-baseline`
- * rewrites every entry to whatever the code has at that moment, so a file that
- * gained a violation is recorded as if it always had it: the raise becomes the
- * budget and the check reports ok. That is the one move this file exists to
- * refuse. Use it only to re-derive the whole baseline from a reviewed tree, and
- * read the diff before you commit it. The `_note` key (the reason for each
- * recorded debt entry) is carried over, but the entries it explains may have
- * changed under it, so the note is not a substitute for reading the diff.
+ * rewrites every entry to whatever the code has at that moment, and a rise
+ * becoming the budget is the one move this file exists to refuse: so it refuses
+ * it. Any entry above its recorded budget makes the write fail and nothing is
+ * written. `--allow-raise` is the explicit signature for re-deriving the whole
+ * baseline from a tree someone has reviewed, and the diff still has to be read.
+ * The `_note` key (the reason for each recorded debt entry) is carried over, but
+ * the entries it explains may have changed under it.
  *
  * Exempt: token definitions (`src/ui/tokens/**`), the stylesheet, tests and demos.
  */
@@ -258,6 +258,36 @@ for (const file of files) {
 }
 
 if (process.argv.includes("--update-baseline")) {
+  // A rise is the one thing this file exists to refuse, so the write path has to
+  // refuse it too, not print a warning and write it anyway: the console line is
+  // read once and the committed file is forever. `--allow-raise` is the explicit
+  // signature for the one legitimate use, re-deriving the whole baseline from a
+  // tree someone has reviewed, and it has to be typed on purpose.
+  let prev = {};
+  try {
+    prev = JSON.parse(readFileSync(BASELINE, "utf8"));
+  } catch {
+    prev = {};
+  }
+  const raises = [];
+  for (const [file, hits] of Object.entries(current)) {
+    for (const [key, count] of Object.entries(hits)) {
+      const budget = (prev[file] || {})[key] || 0;
+      if (count > budget)
+        raises.push(`${file} (${key}: ${budget} -> ${count})`);
+    }
+  }
+  if (raises.length && !process.argv.includes("--allow-raise")) {
+    console.error(
+      "design-tokens: refusing to write a baseline that records a rise\n",
+    );
+    for (const r of raises) console.error(`  ${r}`);
+    console.error(
+      `\n${raises.length} entr(ies) above their recorded budget. Use a token, or pass` +
+        ` --allow-raise if you are re-deriving the whole baseline from a reviewed tree.`,
+    );
+    process.exit(1);
+  }
   const sorted = Object.fromEntries(
     Object.entries(current).sort(([a], [b]) => a.localeCompare(b)),
   );
@@ -278,11 +308,12 @@ if (process.argv.includes("--update-baseline")) {
   console.log(
     `design-tokens baseline written: ${Object.keys(sorted).length} files, ${total} values`,
   );
-  console.log(
-    "WARNING: every entry now equals what the code has, so any violation that grew" +
-      " was written as its budget. Read `git diff` before committing: this command" +
-      " records the state, it does not judge it.",
-  );
+  if (raises.length) {
+    console.log(
+      `--allow-raise: ${raises.length} entr(ies) were written above their previous` +
+        " budget. Read `git diff` before committing.",
+    );
+  }
   process.exit(0);
 }
 
