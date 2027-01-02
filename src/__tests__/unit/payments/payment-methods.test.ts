@@ -184,3 +184,22 @@ describe('PAYMENT_RECEIPT_METHODS', () => {
     });
   }
 });
+
+describe("resolveReceiptMethod trims like the database does", () => {
+  it("accepts a value with surrounding spaces, because create_payment_posted btrims first", () => {
+    expect(resolveReceiptMethod("  cash  ")).toEqual({ ok: true, value: "cash" });
+    expect(resolveReceiptMethod("\tcash\n")).toEqual({ ok: true, value: "cash" });
+  });
+
+  it("still refuses credit after trimming", () => {
+    const r = resolveReceiptMethod(" credit ");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe("PAYMENT_METHOD_NOT_A_RECEIPT");
+  });
+
+  it("refuses a value that is only spaces", () => {
+    const r = resolveReceiptMethod("   ");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe("PAYMENT_METHOD_INVALID");
+  });
+});

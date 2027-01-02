@@ -6,6 +6,10 @@
 -- 20270102080000 فبياخد الآخر.
 --
 -- Rule applied:
+-- الوجهة = مكان الاستلام: صندوق ممرَّر ⇒ CASH (1110)، بلا صندوق ⇒ BANK (1120).
+-- الحد: كاتب حركة الخزنة على المنشورة بيتعامل مع الطريقة 'cash' بس، فتمرير صندوق لغير
+-- النقدي بيترفض بـREGISTER_NOT_ALLOWED بدل ما يكتب قيد نقدية بلا حركة خزنة.
+--
 --   cash            -> CASH (1110). On the published database the drawer movement follows, from
 --                      trg_sync_payment_cash_movement (AFTER INSERT OR DELETE ON payments →
 --                      sync_payment_cash_movement()). Measured there: cash_transactions carries
@@ -142,13 +146,22 @@ BEGIN
       USING ERRCODE = 'check_violation';
   END IF;
 
-  -- الخزنة: النقدي بس، ولازم تكون موجودة ونشطة ومن نفس الشركة
+  -- الخزنة: بتحدد مكان استلام الفلوس، فقواعدها مرتبطة بالطريقة:
+  --   cash            ⇒ الصندوق إلزامي (الفلوس نقدًا، فلازم يتحدد فين دخلت)
+  --   غير النقدي      ⇒ ممنوع تمرير صندوق. مش تفضيل: كاتب حركة الخزنة على المنشورة
+  --                      (sync_payment_cash_movement، AFTER INSERT ON payments) بيتعامل مع
+  --                      الطريقة 'cash' بس. تمرير صندوق لطريقة تانية بيكتب قيد CASH بلا
+  --                      حركة خزنة — قيد بيقول إن الدرج زاد والدرج ما اتلمسش. رفض صريح
+  --                      أحسن من صمت، لحد ما الكاتب ده يتسجّل في المستودع ويتوسّع.
   IF v_method = 'cash' THEN
     IF NULLIF(p_payload->>'cash_register_id','') IS NULL THEN
       RAISE EXCEPTION 'REGISTER_REQUIRED: الدفعة النقدية لازم يكون لها صندوق'
         USING ERRCODE = 'check_violation';
     END IF;
     PERFORM public._assert_cash_register(v_tenant, (p_payload->>'cash_register_id')::uuid);
+  ELSIF NULLIF(p_payload->>'cash_register_id','') IS NOT NULL THEN
+    RAISE EXCEPTION 'REGISTER_NOT_ALLOWED: الصندوق للنقدي بس — كاتب حركة الخزنة بيتعامل مع النقدي، فتمرير صندوق لطريقة % بيكتب قيد نقدية بلا حركة خزنة', v_method
+      USING ERRCODE = 'check_violation';
   END IF;
 
   RETURN public._payment_row_and_journal(
@@ -181,12 +194,13 @@ BEGIN
   -- حساب المدين = المكان اللي الفلوس دخلته فعلًا. مفيش ELSE: طريقة مش معروفة = استثناء.
   -- Debit account = where the money actually went: cash -> CASH; bank transfer, advance payment
   -- and instalment -> BANK. Credit has no money and is rejected above.
-  v_debit_key := CASE p_method
-                   WHEN 'cash'            THEN 'CASH'
-                   WHEN 'bank_transfer'   THEN 'BANK'
-                   WHEN 'advance_payment' THEN 'BANK'
-                   WHEN 'installment'     THEN 'BANK'
-                 END;
+  -- الوجهة = مكان استلام الفلوس، مش اسم الطريقة. تقسيط محصّل في الدرج مش بنك حتى لو اسمه «تقسيط».
+  -- المدين بيتحدد بوجود صندوق (الفلوس دخلت الدرج) مش بقيمة p_method.
+  v_debit_key := CASE WHEN p_register IS NOT NULL THEN 'CASH' ELSE 'BANK' END;
+  IF p_method = 'credit' THEN
+    RAISE EXCEPTION 'PAYMENT_METHOD_NOT_A_RECEIPT: «آجل» مش تحصيل — مفيش فلوس داخلة ومفيش مكان استلام.'
+      USING ERRCODE = 'check_violation';
+  END IF;
   IF v_debit_key IS NULL THEN
     RAISE EXCEPTION 'PAYMENT_METHOD_NOT_A_RECEIPT: طريقة الدفع % مالهاش حساب فلوس معلن — مفيش قيد.', p_method
       USING ERRCODE = 'check_violation';

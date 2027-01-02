@@ -82,14 +82,17 @@ export type ReceiptResolution =
  * 'credit' بيرجع NOT_A_RECEIPT برسالة مستقلة — مش INVALID: القيمة معروفة، بس مش دفعة.
  */
 export function resolveReceiptMethod(input: unknown): ReceiptResolution {
-  if (isPaymentReceiptMethod(input)) return { ok: true, value: input };
-  if (input === 'credit') {
+  // trim الأول: القاعدة بتعمل btrim قبل التحقق (create_payment_posted)، فـ'cash ' بتتقبل هناك.
+  // من غير trim هنا، نفس القيمة بتتقبل في القاعدة وتترفض في الـEdge — فرق تحقق مش موجود.
+  const value = typeof input === 'string' ? input.trim() : input;
+  if (isPaymentReceiptMethod(value)) return { ok: true, value };
+  if (value === 'credit') {
     return { ok: false, code: PAYMENT_METHOD_NOT_A_RECEIPT, received: 'credit', allowed: PAYMENT_RECEIPT_METHODS };
   }
   return {
     ok: false,
     code: PAYMENT_METHOD_INVALID,
-    received: typeof input === 'string' ? input : null,
+    received: typeof value === 'string' ? value : null,
     allowed: PAYMENT_RECEIPT_METHODS,
   };
 }

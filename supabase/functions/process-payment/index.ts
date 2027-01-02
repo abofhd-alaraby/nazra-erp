@@ -292,9 +292,33 @@ serve(async (req) => {
       );
     }
 
-    // 3. If invoice_id provided, validate invoice — TENANT-SCOPED
+    // 3. الفاتورة إلزامية: create_payment_posted بترفض أي دفعة بلا invoice_id (INVOICE_REQUIRED)،
+    // فالرفض هنا بنفس الكود بدل ما نوصل للقاعدة ونرجع برسالة تانية لنفس الحالة.
+    if (!paymentData.invoice_id) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "كل دفعة لازم تكون على فاتورة — invoice_id إلزامي",
+          code: "INVOICE_REQUIRED",
+        }),
+        { status: 400, headers: respHeaders },
+      );
+    }
+
+    // والمبلغ موجب: القاعدة بترفض <= 0 (INVALID_AMOUNT)، فبنرفض هنا بنفس الكود.
+    if (!(typeof paymentData.amount === "number") || !(paymentData.amount > 0)) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "مبلغ الدفعة لازم يكون أكبر من صفر",
+          code: "INVALID_AMOUNT",
+        }),
+        { status: 400, headers: respHeaders },
+      );
+    }
+
     let invoice = null;
-    if (paymentData.invoice_id) {
+    {
       console.log("[process-payment] Validating invoice...");
       const { data: invoiceData, error: invoiceError } = await supabaseAdmin
         .from("invoices")
@@ -319,7 +343,8 @@ serve(async (req) => {
       // Check if payment amount is valid
       const remainingAmount =
         (invoice.total_amount || 0) - (invoice.paid_amount || 0);
-      if (paymentData.amount > remainingAmount) {
+      // نفس سماحية السنت اللي في القاعدة: create_payment_posted بتقارن v_amount > v_due + 0.01.
+      if (paymentData.amount > remainingAmount + 0.01) {
         return new Response(
           JSON.stringify({
             success: false,
