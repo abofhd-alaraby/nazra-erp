@@ -64,7 +64,19 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const body = (await req.json()) as RenderRequest;
+    let body: RenderRequest;
+    try {
+      body = (await req.json()) as RenderRequest;
+    } catch {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Invalid JSON body",
+          code: "INVALID_JSON",
+        }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
     if (!body?.docType) {
       return new Response(JSON.stringify({ error: "docType is required" }), {
         status: 400,
