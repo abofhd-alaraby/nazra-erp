@@ -50,6 +50,13 @@ export const EXEMPTIONS = {
   user_offline_settings: "user-scoped (auth.uid)",
   user_preferences: "user-scoped (auth.uid)",
   user_sidebar_settings: "user-scoped (auth.uid)",
+  backup_runs: "operator record of a backup, above tenants",
+  field_catalog: "platform catalogue of field definitions, not tenant data",
+  field_permission_reasons: "platform catalogue: why a field is restricted",
+  migration_log: "runner's own log, written before any tenant exists",
+  ops_alerts: "operator alert queue, above tenants",
+  permission_catalog: "platform catalogue of permission keys",
+  role_section_baseline: "platform catalogue of section defaults per role",
 };
 
 const DB = process.env.SUPABASE_DB_URL || process.env.DB_URL;
@@ -127,6 +134,51 @@ const missingTenantColumn = q(
                         and not a.attisdropped)
    order by 1`),
 ).map((r) => r.table_name);
+
+// ------------------------------------------------------- declared table classes
+// Reviewed data, not a comment: see tenant-table-classes.json. Two classes change
+// what X-3/X-4 ask, and one changes what X-1 column accepts.
+const CLASSES = JSON.parse(
+  readFileSync(resolve(__dirname, "tenant-table-classes.json"), "utf8"),
+);
+const SYSTEM_WRITTEN = CLASSES.system_written ?? {};
+const NULLABLE_BY_DESIGN = CLASSES.tenant_nullable_by_design ?? {};
+
+// Every public table, not only the ones that carry a tenant_id: a table with no
+// tenant_id and RLS off is open to any client holding a grant, and the tenant
+// question never looks at it.
+const everyTable = q(
+  jsonWrap(`
+  select c.relname as table_name,
+         c.relrowsecurity as rls_enabled,
+         exists(select 1 from pg_attribute a
+                 where a.attrelid = c.oid and a.attname = 'tenant_id'
+                   and not a.attisdropped) as has_tenant_id,
+         (select coalesce(json_agg(a.attname), '[]'::json)
+            from pg_attribute a
+           where a.attrelid = c.oid and a.attnotnull and not a.attisdropped
+             and a.atttypid = 'bool'::regtype) as notnull_bools,
+         exists(select 1 from pg_policy p
+                 where p.polrelid = c.oid and p.polcmd in ('a','w','d')
+                   and (p.polroles = '{0}'::oid[]
+                        or 'authenticated'::regrole::oid = any(p.polroles)
+                        or 'anon'::regrole::oid = any(p.polroles))) as client_write_policy,
+         (has_table_privilege('authenticated', c.oid, 'INSERT')
+          or has_table_privilege('authenticated', c.oid, 'UPDATE')
+          or has_table_privilege('authenticated', c.oid, 'DELETE')
+          or has_table_privilege('anon', c.oid, 'INSERT')
+          or has_table_privilege('anon', c.oid, 'UPDATE')
+          or has_table_privilege('anon', c.oid, 'DELETE')) as client_write_grant
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'r'
+   order by 1`),
+);
+const TABLE_FACTS = Object.fromEntries(everyTable.map((t) => [t.table_name, t]));
+const PUBLIC_FUNCTIONS = new Set(
+  q(jsonWrap(`
+  select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public'`)).map((r) => r.proname),
+);
 
 // ------------------------------------------------------------------- X-5/X-6
 const tenantAuthority = q(
@@ -293,26 +345,66 @@ const probes = runProbes();
 const scoped = tables.filter((t) => t.table_name !== "user_tenants");
 const failures = [];
 for (const t of scoped) {
-  if (t.tenant_id_type !== "uuid" || !t.not_null)
+  const facts = TABLE_FACTS[t.table_name] ?? {};
+  const declared = SYSTEM_WRITTEN[t.table_name];
+  const explained = NULLABLE_BY_DESIGN[t.table_name];
+  const explainedOk =
+    Boolean(explained) &&
+    (facts.notnull_bools ?? []).includes(explained.explained_by);
+  if (t.tenant_id_type !== "uuid" || (!t.not_null && !explainedOk))
     failures.push(`${t.table_name}: X-1 column`);
   if (!t.has_fk) failures.push(`${t.table_name}: X-1 fk`);
   if (!t.has_index) failures.push(`${t.table_name}: X-1 index`);
   if (!t.rls_enabled) failures.push(`${t.table_name}: X-2 rls`);
-  if (!(
-    t.tenant_select &&
-    t.tenant_insert &&
-    t.tenant_update &&
-    t.tenant_delete
-  ))
-    failures.push(`${t.table_name}: X-3 verb coverage`);
-  if (!(
-    t.grant_auth_select &&
-    t.grant_auth_insert &&
-    t.grant_auth_update &&
-    t.grant_auth_delete &&
-    t.grant_service
-  ))
-    failures.push(`${t.table_name}: X-4 grants`);
+  if (declared) {
+    // Inverted: a declared system-written table must have NO client write path.
+    if (facts.client_write_policy)
+      failures.push(`${t.table_name}: X-3 client write policy`);
+    if (facts.client_write_grant)
+      failures.push(`${t.table_name}: X-4 client write grant`);
+  } else {
+    if (!(
+      t.tenant_select &&
+      t.tenant_insert &&
+      t.tenant_update &&
+      t.tenant_delete
+    ))
+      failures.push(`${t.table_name}: X-3 verb coverage`);
+    if (!(
+      t.grant_auth_select &&
+      t.grant_auth_insert &&
+      t.grant_auth_update &&
+      t.grant_auth_delete &&
+      t.grant_service
+    ))
+      failures.push(`${t.table_name}: X-4 grants`);
+  }
+}
+
+// A table with no tenant_id is outside the loop above. RLS off plus a client write
+// grant there is an open door, not a coverage gap: the tenant rules never ask it.
+const closedByRlsOnly = [];
+for (const t of everyTable) {
+  if (t.has_tenant_id) continue;
+  if (!t.rls_enabled) {
+    failures.push(`${t.table_name}: X-2 rls (no tenant_id)`);
+    if (t.client_write_grant)
+      failures.push(`${t.table_name}: X-7 client write (no tenant_id)`);
+  } else if (t.client_write_grant) {
+    closedByRlsOnly.push(t.table_name);
+  }
+}
+
+// The declared classes are data. Data drifts: an entry that names a table or a
+// writer that does not exist would quietly exempt nothing while looking reviewed.
+for (const [name, entry] of Object.entries(SYSTEM_WRITTEN)) {
+  if (!TABLE_FACTS[name])
+    failures.push(`${name}: classes entry points at no table`);
+  // Only a named public function can be checked here; an entry written by the
+  // service key alone names no function and is verified by the measured grant.
+  const writer = String(entry.writer ?? "").trim();
+  if (writer.startsWith("public.") && !PUBLIC_FUNCTIONS.has(writer.slice(7)))
+    failures.push(`${name}: classes writer not found`);
 }
 const unexplained = missingTenantColumn.filter((t) => !(t in EXEMPTIONS));
 for (const t of unexplained)
@@ -362,6 +454,7 @@ const report = {
     failures: failures.length,
   },
   tables: scoped,
+  closedByRlsOnly,
   exemptions: missingTenantColumn.map((t) => ({
     table: t,
     reason: EXEMPTIONS[t] ?? null,

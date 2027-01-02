@@ -98,13 +98,19 @@ for (const p of probes)
 // ── the ratchet: a number may fall, it may not grow ──────────────────────────
 const MEASURED = {
   tenantScopedTables: 99,
-  findings: 104,
-  "X-1 column": 38,
-  "X-1 fk": 28,
-  "X-1 index": 6,
-  "X-1 missing tenant_id without exemption": 10,
-  "X-3 verb coverage": 15,
-  "X-4 grants": 7,
+  findings: 84,
+  "X-1 column": 35,
+  "X-3 verb coverage": 12,
+  "X-1 fk": 25,
+  "X-1 index": 5,
+  "X-4 grants": 4,
+  "X-1 missing tenant_id without exemption": 3,
+  "X-2 rls (no tenant_id)": 0,
+  "X-7 client write (no tenant_id)": 0,
+  "X-3 client write policy": 0,
+  "X-4 client write grant": 0,
+  "classes entry points at no table": 0,
+  "classes writer not found": 0,
 };
 
 const ratchet = (label, actual, recorded) => {
