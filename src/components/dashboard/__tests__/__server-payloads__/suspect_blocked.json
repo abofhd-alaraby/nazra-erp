@@ -1,0 +1,50 @@
+{
+  "cash_balance": 0,
+  "current_period_invoices": 3,
+  "customers_count": 1,
+  "dso_days": 90,
+  "gross_margin_pct": null,
+  "gross_margin_value": null,
+  "integrity": {
+    "approval_state": "partial",
+    "basis_rows": 0,
+    "code": "DASHBOARD_DATA_INCOMPLETE",
+    "cross_tenant_rows": 0,
+    "estimated_fields": [
+      "gross_margin_value"
+    ],
+    "excluded_revenue": 0,
+    "margin_basis": "line_items",
+    "margin_rows": 2,
+    "margin_state": "suspect_rows",
+    "month_items_cancelled": 0,
+    "month_items_unapproved": 1,
+    "partial_fields": [
+      "gross_margin_value",
+      "gross_margin_pct"
+    ],
+    "suspect_rows": 1,
+    "unassigned_tenant_rows": 0,
+    "unknown_cost_rows": 1,
+    "unregistered_tenant_rows": 0
+  },
+  "invoices_count": 3,
+  "monthly_sales": [
+    {
+      "month": "YYYY-MM",
+      "sales": 20
+    }
+  ],
+  "mtd_revenue": 20,
+  "outstanding_ar": 20,
+  "overdue_ar": 0,
+  "pending_approvals": 1,
+  "previous_period_invoices": 0,
+  "products_count": 2,
+  "quotations_count": 0,
+  "tenant": {
+    "id": "11111111-1111-1111-1111-111111111111",
+    "name": "شركة أ"
+  },
+  "today_revenue": 20
+}

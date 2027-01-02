@@ -6,7 +6,21 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", ".output", ".vinxi", ".lovable"] },
+  {
+    ignores: [
+      "dist",
+      ".output",
+      ".vinxi",
+      ".lovable",
+      // (٢ يناير) حمولات الخادم المثبتة: مخرجات `scripts/w2d1-payload-dump.sh` (jq)،
+      // والبوابة بتقارنها **بايت ببايت** برد الخادم في كل تشغيل (`diff -r`).
+      // **ملحوظة:** eslint أصلًا مش بيلينت `.json` (`files` هنا `**/*.{ts,tsx}`)،
+      // فالسطر ده **حزام إضافي مش هو الحماية**. الحماية الحقيقية إن المسار مستثنى في
+      // `.prettierignore` — لأن `npm run format` = `prettier --write .` هو اللي كان
+      // بيعيد تنسيقها ويكسر المقارنة.
+      "src/components/dashboard/__tests__/__server-payloads__/**",
+    ],
+  },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],

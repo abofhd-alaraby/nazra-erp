@@ -51,6 +51,12 @@ interface DashboardChipProps {
   tone?: ChipTone;
   href?: string;
   trend?: number | null;
+  /** short state badge shown in the chip itself (e.g. «تقديري» / «ناقص») */
+  marker?: string;
+  /** full reason, carried as title + aria-label (tooltip + screen readers) */
+  hint?: string;
+  /** short reason rendered as a **visible second line** — a phone has no hover */
+  note?: string;
 }
 
 /**
@@ -64,6 +70,9 @@ export const DashboardChip = memo(function DashboardChip({
   tone = "primary",
   href,
   trend,
+  marker,
+  hint,
+  note,
 }: DashboardChipProps) {
   const navigate = useNavigate();
   const t = toneClasses[tone];
@@ -77,35 +86,56 @@ export const DashboardChip = memo(function DashboardChip({
       onMouseEnter={onHover}
       onTouchStart={onHover}
       className={cn(
-        "shrink-0 inline-flex items-center gap-1.5 px-3 h-9 rounded-lg text-xs font-medium border",
+        "shrink-0 inline-flex px-3 rounded-lg text-xs font-medium border",
         "text-foreground transition-all duration-200 active:scale-95",
+        // (مراجعة الشريك على PR 101، البند ٥) الشريحة اللي بتحمل سببًا مكتوبًا ليها
+        // **حد أقصى للعرض** والنص بيلفّ جوّاها. قبل كده الشريحة كانت بتتمدد على عرض
+        // النص، فسبب واحد طويل بيوسّع الشريط ويدفن باقي الشرائح برّه الشاشة.
+        note
+          ? "flex-col items-start justify-center gap-1 py-1.5 max-w-[16rem]"
+          : "items-center gap-1.5 h-9",
         t.bg,
       )}
-      aria-label={`${label}: ${value}`}
+      title={hint}
+      aria-label={`${label}: ${value}${marker ? ` (${marker})` : ""}${hint ? ` — ${hint}` : ""}`}
     >
-      <Icon className={cn("h-3.5 w-3.5 shrink-0", t.icon)} />
-      <span className="truncate max-w-[110px]">{label}</span>
-      <span
-        className={cn(
-          "text-3xs font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1.5 tabular-nums",
-          t.count,
-        )}
-      >
-        {value}
-      </span>
-      {trend !== null && trend !== undefined && (
+      <span className="inline-flex items-center gap-1.5 min-w-0 max-w-full flex-wrap">
+        <Icon className={cn("h-3.5 w-3.5 shrink-0", t.icon)} />
+        <span className="truncate max-w-[110px]">{label}</span>
         <span
           className={cn(
-            "inline-flex items-center gap-0.5 text-3xs tabular-nums",
-            trend >= 0 ? "text-success" : "text-destructive",
+            "text-3xs font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1.5 tabular-nums",
+            t.count,
           )}
         >
-          {trend >= 0 ? (
-            <TrendingUp className="h-2.5 w-2.5" />
-          ) : (
-            <TrendingDown className="h-2.5 w-2.5" />
-          )}
-          {formatPercent(Math.abs(trend) / 100, 0)}
+          {value}
+        </span>
+        {marker && (
+          <span className="text-3xs font-bold text-muted-foreground shrink-0">
+            {marker}
+          </span>
+        )}
+        {trend !== null && trend !== undefined && (
+          <span
+            className={cn(
+              "inline-flex items-center gap-0.5 text-3xs tabular-nums",
+              trend >= 0 ? "text-success" : "text-destructive",
+            )}
+          >
+            {trend >= 0 ? (
+              <TrendingUp className="h-2.5 w-2.5" />
+            ) : (
+              <TrendingDown className="h-2.5 w-2.5" />
+            )}
+            {formatPercent(Math.abs(trend) / 100, 0)}
+          </span>
+        )}
+      </span>
+      {note && (
+        // (البند ٥) السبب **نص ظاهر** بيلفّ على كذا سطر — مش تلميح محتاج وقوف مؤشر
+        // (الموبايل ماعندهوش hover)، وبخط ١١px مش ١٠px.
+        <span className="text-2xs text-muted-foreground leading-snug text-start whitespace-normal break-words max-w-full">
+          {note}
         </span>
       )}
     </button>

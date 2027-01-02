@@ -1,0 +1,178 @@
+name: W2-D1 gate
+
+# بوابة حزمة #96: بناء نضيف → بصمة → تطبيق ميجريشن D1 → بصمة →
+# اختبارات سلوكية على القاعدة اللي بعد الميجريشن (أثر إيجابي مقيس) → تراجع →
+# بصمة. الشرط: بعد التراجع **صفر أثر** (الجداول والقيود والمنح كلها ترجع)،
+# والتعريف يرجع بالـmd5، وجدول اللقطة يتشال.
+#
+# (مراجعة #96) البوابة كانت بتشتغل على PR أو push لـmain بس، فالشغل على فرع
+# مستقل ما كانش بيتقاس خالص لحد ما PR يتفتح. بقت بتشتغل على push لأي فرع
+# **ما عدا main**، وزي ما هي على PR.
+# main مستثنى بالقصد: البوابة دي بتقيس حزمة لسه في المراجعة، وفشلها على main
+# لسبب مالوش علاقة بالشغل بيضيف أحمر جديد على الفرع الأساسي.
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  d1:
+    name: W2-D1
+    runs-on: ubuntu-latest
+    # البوابة بتعمل `supabase start` (سحب صور Docker) + `db reset` على كل
+    # الترحيلات، وده بطيء. المهلة واسعة عشان الفشل يبان فشل فحص مش فشل مهلة؛
+    # ولو ضربت المهلة الرسالة بتقولها صريحة بدل ما تتلبس على فحص.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Local Supabase config
+        run: |
+          if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+
+      # (زي بوابة الموجة ٢) الميجريشن بيتنقل برّه **قبل** البناء: البناء بيطبّق كل
+      # الترحيلات، فلو D1 فضل مكانه اللقطة بتتعمل في البناء والخطوة اللي بعده
+      # بتحاول تطبّقه تاني — والحارس بيرفض (وده صح).
+      # (مراجعة #96) مصدر واحد: أي ترحيل أحدث بيعيد تعريف جسم اللوحة لازم يشيل
+      # علامات D1، وإلا الجسم النهائي مش جسم D1 — الفحص قبل البناء، بلا Docker.
+      - name: مصدر واحد لجسم اللوحة
+        run: |
+          bash scripts/w2d1-single-source.test.sh
+          node scripts/w2d1-single-source.mjs
+
+      - name: استبعاد ميجريشن D1 من البناء
+        run: |
+          mkdir -p /tmp/w2d1
+          mv supabase/migrations/20261231023000_w2_d1_dashboard_tenant_scope.sql /tmp/w2d1/
+          ls -la /tmp/w2d1/
+
+      - name: Build the database from this commit's migrations
+        run: bash scripts/w2-db-build.sh start+reset
+
+      # (مراجعة #101، البند ١) الهدف المؤقت بيتحدد إيجابيًا قبل أي كتابة: البوابة هي
+      # اللي بتبني القاعدة، فبتحط علامة «هدف تجهيز» على القاعدة، والتجهيز بيسلّم اسم
+      # الهدف المعلن. مفيش استنتاج من العنوان أو الشبكة.
+      # (مراجعة 101) الهدف المؤقت بيتعمل **جوّه التشغيل ده**: البوابة بتولّد توكن،
+      # وبتعمل قاعدة جديدة اسمها `w2d1_<التوكن>` من نسخة القاعدة المبنية، وبتعلّمها
+      # بنفس التوكن. حارس التجهيز بيشترط الاسم ده + العلامة، فقاعدة موجودة قبل كده
+      # مستحيل تعدّي. وكل القياس بعد كده بيشتغل على القاعدة الجديدة.
+      # (مراجعة 101) الهدف لازم يكون من التشغيل ده: البوابة بتولّد توكن، بتعلّم القاعدة
+      # بيه، وبتكتب صف «هدف التشغيل» بالتوكن ووقت إنشاء حديث. حارس التجهيز بيشترط
+      # التوكن + الصف + إن السيرفر بدأ في التشغيل ده (وقاعدة `supabase start` بتتعمل
+      # في الجوب نفسه) — فقاعدة من تشغيل قديم بترفض.
+      - name: تعليم هدف التشغيل
+        run: |
+          set -euo pipefail
+          DBU=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DBU" ]; then echo "::error::W2-D1: مقدرتش أقرا DB_URL"; exit 2; fi
+          TOKEN="${GITHUB_RUN_ID:-local}-$(date -u +%Y%m%dT%H%M%S)-${RANDOM}"
+          TARGET=$(psql "$DBU" -X -At -c "select current_database()")
+          psql "$DBU" -X -q -v ON_ERROR_STOP=1 -c "do \$\$ begin execute format('comment on database %I is %L', current_database(), 'W2D1-FIXTURE-TARGET:' || '$TOKEN'); end \$\$"
+          psql "$DBU" -X -q -v ON_ERROR_STOP=1 -c "create table public.w2d1_run_target(token text primary key, created_at timestamptz not null default now())" -c "insert into public.w2d1_run_target(token) values ('$TOKEN')"
+          { echo "DB_URL=$DBU"; echo "W2D1_TOKEN=$TOKEN"; } > /tmp/d1-dburl
+          if ! psql "$DBU" -X -q -v ON_ERROR_STOP=1 -v fixture_target="$TARGET" -v fixture_token="$TOKEN" -f scripts/w2d1-fixture.sql > /tmp/d1-fixture.txt 2>&1; then
+            echo "::error::W2-D1: بيانات الاختبار فشلت — $(grep -i error /tmp/d1-fixture.txt | head -2 | tr '\n' ' ' | cut -c1-600)"
+            exit 1
+          fi
+          tail -2 /tmp/d1-fixture.txt
+          echo "::notice::W2-D1: هدف التشغيل = $TARGET · التوكن مثبت على القاعدة"
+
+      - name: الحزمة والتراجع — قياس من برّه
+        run: |
+          set -euo pipefail
+          . /tmp/d1-dburl
+          export DB="$DB_URL"
+          export W2D1_BETWEEN='set -euo pipefail
+            bash scripts/w2d1-effective-definition.sh
+            # (مراجعة الشريك على #101، البند ٣) حمولات الواجهة بتتفَرّغ من **رد الخادم
+            # الحقيقي** في التشغيل ده، وبتتقارن بالملفات المثبتة اللي اختبار الواجهة
+            # بيقراها. أي فرق = اختبار الواجهة شغّال على حمولة مش من الخادم ⇒ فشل.
+            rm -rf /tmp/d1-payloads
+            DB="$DB" bash scripts/w2d1-payload-dump.sh /tmp/d1-payloads
+            if ! diff -r /tmp/d1-payloads src/components/dashboard/__tests__/__server-payloads__; then
+              echo "::error::W2-D1: حمولات الواجهة المثبتة مش مطابقة لرد الخادم في التشغيل ده"
+              exit 1
+            fi
+            echo "::notice::W2-D1: حمولات الواجهة = رد الخادم بالحرف (١٠ حالات)"
+            DB="$DB" bash scripts/w2d1-tests.sh > /tmp/d1-tests.txt 2>&1 || true
+            cat /tmp/d1-tests.txt
+            GATE=$(grep -m1 "^GATE=" /tmp/d1-tests.txt | cut -d= -f2)
+            # عدد نقاط التأكيد من السكربت نفسه: أي تأكيد بيتشال بصمت بيخلّي
+            # المجموع (نجح + متخطي) أقل من العدد الثابت ⇒ فشل صريح.
+            # (مراجعة الشريك، البند ٦) العدد **مثبّت هنا** كعقد: عدّ التأكيدات من نفس
+            # الملف جرد مشتق من نفسه، مش تغطية. أي تأكيد يتشال أو يتضاف لازم يتغيّر
+            # الرقم ده في الـworkflow — وده تغيير بيتشاف في المراجعة.
+            EXPECTED=90
+            TOTAL=$(grep -cE "^[[:space:]]*expect_(eq|out) " scripts/w2d1-tests.sh)
+            if [ "$TOTAL" != "$EXPECTED" ]; then
+              echo "::error::W2-D1: عدد نقاط التأكيد في السكربت $TOTAL مش العدد المثبّت $EXPECTED — تحديث العقد لازم يكون مقصود"
+              exit 1
+            fi
+            LINE=$(grep -m1 "^== النتيجة:" /tmp/d1-tests.txt)
+            PASSED=$(printf "%s" "$LINE" | sed -E "s/.*نجح ([0-9]+).*/\1/")
+            FAILED=$(printf "%s" "$LINE" | sed -E "s/.*فشل ([0-9]+).*/\1/")
+            SKIPPED=$(printf "%s" "$LINE" | sed -E "s/.*متخطي ([0-9]+).*/\1/")
+            if [ -z "$PASSED" ] || [ -z "$FAILED" ]; then echo "::error::W2-D1: مفيش سطر نتيجة في مخرجات الاختبارات"; exit 1; fi
+            if [ "$FAILED" != "0" ]; then echo "::error::W2-D1: الاختبارات فيها $FAILED فشل (وضع GATE=$GATE)"; exit 1; fi
+            if [ "$((PASSED + SKIPPED))" != "$TOTAL" ]; then
+              echo "::error::W2-D1: نجح+متخطي = $((PASSED + SKIPPED)) مش $TOTAL نقطة تأكيد — تأكيد ضاع أو اتخطى بلا عدّ"
+              exit 1
+            fi
+            echo "::notice::W2-D1: الاختبارات = $PASSED نجح · $SKIPPED متخطي · 0 فشل (وضع GATE=$GATE · $TOTAL نقطة تأكيد)"'
+          bash scripts/w2d1-rollback-measure.sh
+
+      # (مراجعة الشريك على #101) قياس مستقل لضابط الاعتماد (`require_invoice_approve_permission`)
+      # على نفس القاعدة اللي البوابة بنتها وطبّقت عليها التجهيز. الفحوص كلها جوه معاملة
+      # بترجع، فمفيش أثر بعد التشغيل.
+      #
+      # **غير حاجزة مؤقتًا — بشرط معلن:** التجهيز الكامل معطّل دلوقتي (مفتاح
+      # `PURCHASE_DISCOUNT` في مكانين). حزمة `20270102240000` **اتلغت** (الفرضية
+      # اتثبت إنها غلط)، فمش هي الشرط. حزمة التثبيت الحقيقية هي
+      # `20270103090000_posting_keys_wired` (فرع `fix/posting-keys-wired` · PR #139 ·
+      # رأس `8eaf48d0`). لو اتحوّلت حاجزة من دلوقتي، #101 يتقفل على عيب مش بتاعه.
+      #
+      # **بند متابعة مفتوح:** لما `20270103090000` ينزل على `main`، شيل
+      # `continue-on-error` في **كوميت لوحده** وأثبت إن الخطوة بقت حاجزة بكسر متعمد
+      # (شيل تريجرين الضابط ⇒ G1/G3/G4 يفشلوا ⇒ البوابة تحمرّ). الضبط السالب ده هو
+      # الدليل اللي بيتحط في كوميت التحويل.
+      - name: ضابط الاعتماد — قياس مستقل (non-blocking until posting-keys-wired 20270103090000 lands on main)
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          . /tmp/d1-dburl
+          # الخطوة دي بعد التراجع، فالحزمة مش مثبَّتة. بنثبّتها من نفس الملف اللي
+          # اتنقل في «استبعاد ميجريشن D1 من البناء» قبل القياس، عشان القياس يبقى
+          # على الحالة اللي الحزمة فيها شغالة (ومش على جسم الأساس).
+          if ! psql "$DB_URL" -X -tA -c "select pg_get_functiondef(to_regprocedure('public.get_dashboard_overview()'))" 2>/dev/null | grep -q margin_state; then
+            psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -f /tmp/w2d1/20261231023000_w2_d1_dashboard_tenant_scope.sql >/tmp/guard-install.out 2>&1 || { tail -3 /tmp/guard-install.out; exit 1; }
+          fi
+          W2D1_GUARD_DB="$DB_URL" bash scripts/w2d1-approval-guard-measure.sh
+
+      # (مراجعة الشريك على #101) سحب الجلسة على الخادم: هل الخادم بيرفض يرجّع بيانات
+      # لحساب موقوف حتى لو العميل ما سحبش الجلسة؟ نفس شرط التعطيل المؤقت فوق
+      # (`20270103090000_posting_keys_wired` · PR #139).
+      - name: سحب الجلسة على الخادم — قياس مستقل (non-blocking until posting-keys-wired 20270103090000 lands on main)
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          . /tmp/d1-dburl
+          # نفس السبب: الحزمة بترجع التثبيت قبل القياس (الخطوة بعد التراجع).
+          if ! psql "$DB_URL" -X -tA -c "select pg_get_functiondef(to_regprocedure('public.get_dashboard_overview()'))" 2>/dev/null | grep -q margin_state; then
+            psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -f /tmp/w2d1/20261231023000_w2_d1_dashboard_tenant_scope.sql >/tmp/inactive-install.out 2>&1 || { tail -3 /tmp/inactive-install.out; exit 1; }
+          fi
+          W2D1_INACTIVE_DB="$DB_URL" bash scripts/w2d1-inactive-session-measure.sh
+
+      - name: مخرجات لو فشلت
+        if: failure()
+        run: |
+          for f in /tmp/d1-tests.txt; do
+            if [ -f "$f" ]; then echo "=== $f"; tail -40 "$f"; fi
+          done
+
+      - name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true

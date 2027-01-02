@@ -7379,6 +7379,10 @@ export type Database = {
           user_count: number;
         }[];
       };
+      ensure_default_tenant: {
+        Args: { _dry_run?: boolean };
+        Returns: Json;
+      };
       get_approval_chain: {
         Args: { _amount: number; _entity_type: string };
         Returns: string;
