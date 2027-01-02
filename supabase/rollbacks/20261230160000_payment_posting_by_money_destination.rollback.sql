@@ -1,12 +1,16 @@
--- ملف تراجع: بيتشنّط بالإيد بـ `psql -f`، مش بالرانر. الرانر بيرفض التحكم في المعاملة
--- (scripts/deploy/run_package.sh)، لكن أي ملف تراجع تحت supabase/ بيتدفع بين BEGIN; وCOMMIT;
--- (scripts/deploy/self-check.sh)، ومفيش سكربت في المستودع بيشنّط مجلد rollbacks/. فالغلاف مطلوب
--- هنا: من غيره كل سطر بيمشي في معاملة لوحده، ولو سطر فشل التراجع بيوقف نصّه.
-BEGIN;
+-- ملف تراجع: مفيش تحكم في المعاملة هنا — المشغّل بيملكها.
+-- القاعدة من scripts/deploy/run_package.sh سطر ٣٦: أي سطر مطابق لـ
+-- `^\s*(begin|start transaction|commit|abort|rollback)\s*;` بيوقف الحزمة،
+-- والملف بيتنفّذ بـ `psql --single-transaction -v ON_ERROR_STOP=1`، فأي خطأ في أي سطر
+-- بيرجّع المعاملة كلها. الغلاف هنا كان بيكرر اللي المشغّل بيعمله، وبيمنع الملف من المرور
+-- على نفس المسار المعتمد اللي بتمر عليه الميجريشن.
+--
+-- للتنفيذ بالإيد على قاعدة معزولة، الغلاف من برّه:
+--   psql --single-transaction -v ON_ERROR_STOP=1 -f <هذا الملف>
 -- R-PAY-03 · التراجع: رجوع الدالتين لتعريفهما المنشور بالحرف.
 -- الميجريشن مش بتنشئ أي كائن (لا حساب ولا مفتاح ولا قيد)، فالتراجع = الدالتان فقط.
 
-SET LOCAL lock_timeout = '5s';
+SET lock_timeout = '5s';
 CREATE OR REPLACE FUNCTION public.create_payment_posted(p_payload jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -114,9 +118,7 @@ BEGIN
     NULLIF(p_payload->>'cash_register_id','')::uuid
   );
 END;
-$function$
-
-;
+$function$;
 CREATE OR REPLACE FUNCTION public._payment_row_and_journal(p_tenant uuid, p_invoice_id uuid, p_amount numeric, p_method text, p_payment_date date, p_reference text, p_notes text, p_register uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -192,7 +194,4 @@ BEGIN
     'journal_id', v_journal
   );
 END;
-$function$
-
-;
-COMMIT;
+$function$;

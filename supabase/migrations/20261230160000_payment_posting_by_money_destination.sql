@@ -1,7 +1,13 @@
 -- Payment posting by destination of the money.
 --
 -- Rule applied:
---   cash            -> CASH (1110) + a cash-register movement (already the existing behaviour)
+--   cash            -> CASH (1110). NOT followed by a cash-register movement: measured on this
+--                      head through create_payment_posted, a cash receipt writes the payment row
+--                      and the journal and NOTHING in cash_transactions, and
+--                      cash_registers.current_balance does not move (0 -> 0). The earlier wording
+--                      here said "already the existing behaviour" and that was wrong: no path
+--                      writes a drawer movement for a payment. Recorded as an open item, not
+--                      changed here: it moves the drawer balance, which is a separate decision.
 --   bank_transfer   -> BANK (1120): the money reached the bank
 --   advance_payment -> BANK (1120): real money received earlier that no path had recorded
 --   installment     -> BANK (1120): each instalment is collected at the moment it is recorded
@@ -18,7 +24,7 @@
 -- حد معروف: النظام مابيسجّلش «أنهي بنك» — `payments` مالهاش `bank_account_id` وجدول `bank_accounts` فاضي.
 -- فـ1120 حساب بنك تجميعي، والتفصيل محتاج حقل جديد (بند منفصل، مش جزء من الميجريشن دي).
 
-SET LOCAL lock_timeout = '5s';
+SET lock_timeout = '5s';
 
 -- ١) create_payment_posted: لا افتراضي، وآجل مرفوض كدفعة
 CREATE OR REPLACE FUNCTION public.create_payment_posted(p_payload jsonb)
