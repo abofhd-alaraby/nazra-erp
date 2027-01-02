@@ -4,20 +4,20 @@
 
 الرأس: الكوميت اللي الملف ده جزء منه · الأب: `3b63d70f4b3e86044dbbd4238d726be31cbc404e`
 آخر كوميت كود قبل البيان: `1a97e25c03c37685570b9341a0be17ce05bca7d3`. الكوميت ده واللي قبله ملفات `docs/` بس، فالكود واحد فيهم.
-**قاعدة القياس: `7ae8403453ca1be8c22bf5e8729fac78b190cd99`** — `origin/main` وقت القياس. البناء = ٣٤٩ ميجريشن من القاعدة دي + ملف الحزمة كسطر ٣٥٠.
+**قاعدة القياس: `7ae8403453ca1be8c22bf5e8729fac78b190cd99`** — `origin/main` وقت القياس. البناء = ٣٤٨ ميجريشن من القاعدة دي + ملف واحد مش في المستودع + ملف الحزمة = ٣٥٠ سطر (التفصيل في ٣).
 بصمة الملف ده نفسه مكتوبة في رسالة التسليم (ملف مابيقدرش يحمل بصمته).
 
 ## ١) نسخة القاعدة اللي اتقاس عليها
 ```
 PostgreSQL 16.16 (Ubuntu 16.16-1.pgdg22.04+1) — سيرفر مستخرج من حزمة apt على الصندوق، مش سيرفر Supabase.
-بناء كامل: ٣٤٩ ميجريشن، ٣٢٩ عدّوا، ٢٠ فشلوا (القايمة والرسائل في الدليل).
+بناء كامل: ٣٤٩ ملف اتطبق (٣٤٨ من main + ١ مش في المستودع)، ٣٢٩ عدّوا، ٢٠ فشلوا (القايمة والرسائل في الدليل).
 مش مثبت: deno (deno check لم يُشغَّل) · pg_cron · سكيما storage · publication supabase_realtime.
 ```
 
 ## ٢) جدول الأرقام — كل رقم ومصدره
 
 **كل صف: الرقم · على أي بناء اتحسب · على أي فيكستشر · السكربت اللي أنتجه · نوع الدليل.**
-البناء `nazra_m83` = `main@7ae84034` + ملف الحزمة، مرفوع على Postgres 16.16 محلي. «المنشورة» = قاعدة المشروع الحقيقية (duturldz)، قراءة فقط.
+البناء `nazra_m83` = نفس الـ٣٥٠ سطر (٣٤٨ من `main@7ae84034` + ١ مش في المستودع + ملف الحزمة)، على Postgres 16.16 محلي. «المنشورة» = قاعدة المشروع الحقيقية (duturldz)، قراءة فقط.
 
 | الرقم | البناء | الفيكستشر | السكربت | نوع الدليل |
 |---|---|---|---|---|
@@ -28,7 +28,7 @@ PostgreSQL 16.16 (Ubuntu 16.16-1.pgdg22.04+1) — سيرفر مستخرج من �
 | مسافات القاعدة: `''` · `' '` · `'\t\n'` · NBSP · `' cash '` | `nazra_m83` | `fixture_supabase_scaffold.sql` | `measure_whitespace.sql` | قياس |
 | مسافات الـEdge: نفس الخمسة بنفس الأكواد | مش قاعدة — الموديول المشترك مباشرة | لا فيكستشر | `edge_probe.mts` (بيستورد بمسار مطلق `/tmp/j6/…`؛ لازم يتعدّل لمسار الشيك أوت) | قياس |
 | ٣٧ اختبار وحدة ناجح | مش قاعدة | لا فيكستشر | `vitest run src/__tests__/unit/payments/payment-methods.test.ts` | قياس |
-| البناء الكامل: ٣٤٩ ميجريشن، ٣٢٩ عدّوا، ٢٠ فشلوا | `postgres` (بناء من الصفر) | `fixture_supabase_scaffold.sql` + stubs لـ`pg_cron` و`storage` | `build_full.sh` | قياس |
+| البناء الكامل: ٣٤٩ ملف اتطبق، ٣٢٩ عدّوا، ٢٠ فشلوا | `postgres` (بناء من الصفر) | `fixture_supabase_scaffold.sql` + stubs لـ`pg_cron` و`storage` | `build_full.sh` | قياس |
 | ١٤٦ صف `payments` · صفر بلا قيد · ١٣٣ نقدي · ١٣ تحويل بنكي · `cash_transactions` ١٣٣ صف `payment` = ٦٬٠٢١٬٠٦٣٫٢٦ | **المنشورة** | لا فيكستشر — بيانات حقيقية | قراءة فقط على المنشورة، استعلام مباشر غير محفوظ | قياس |
 | فحص المبلغ والفاتورة على الـEdge (`amount > remaining + 0.01` · `INVOICE_REQUIRED`) | — | — | قراءة `supabase/functions/process-payment/index.ts` | **قراءة كود، مش قياس** |
 
@@ -37,7 +37,39 @@ PostgreSQL 16.16 (Ubuntu 16.16-1.pgdg22.04+1) — سيرفر مستخرج من �
 
 ## ٣) الميجريشنات اللي دخلت البناء — بترتيب التطبيق
 
-**ملاحظة على حالة الفرع:** شجرة الفرع فيها ٣٣٢ ملف `.sql` في `supabase/migrations/` (منهم ملف الحزمة)؛ `main@7ae84034` فيها ٣٤٩. الفرق **١٨ ملف `.sql`** لسه مش في الفرع، منهم `20270102080000_payment_posting_functions.sql`. فالبناء المقيس = `main` + ملف الحزمة، مش شجرة الفرع لوحدها. الدمج بيجيب الـ١٨، وملف الحزمة بيفضل آخر واحد لأن رقمه `20270102200000` أكبر من `20270102080000`.
+**حالة الفرع مقابل `main@7ae84034` — `comm` على مسارات `supabase/migrations/*.sql`:**
+
+```
+main:   348 ملف .sql
+الفرع:  332 ملف .sql   =  331 من main  +  ملف الحزمة
+
+comm -23  (في main ومش في الفرع):  17 ملف
+  20261230110000_post_goods_receipt_posting_log_status.sql
+  20270101120000_expense_decision_actor_audit.sql
+  20270101130000_settle_invoices_atomic_repo_sync.sql
+  20270101130100_expense_decision_guard_hardening.sql
+  20270101131000_cancel_credit_note_repo_sync.sql
+  20270101132000_dec9_cancel_credit_note_stock.sql
+  20270101140000_expense_decision_effect_site.sql
+  20270101150000_expense_decision_eligibility_everywhere.sql
+  20270101160000_expense_decision_import_delete_loud.sql
+  20270101170000_expense_decision_attempt_id.sql
+  20270101180000_expense_decision_single_path.sql
+  20270101190000_expense_decision_column_privileges.sql
+  20270101200000_expense_decision_grants_and_loader.sql
+  20270101210000_expense_decision_entrypoints_and_effects.sql
+  20270101211500_provision_all_posting_keys.sql
+  20270101230000_expense_decision_paths_and_integrity.sql
+  20270102080000_payment_posting_functions.sql
+
+comm -13  (في الفرع ومش في main):  1 ملف
+  20270102200000_payment_posting_by_money_destination.sql
+```
+
+**الحساب:** الغايب ١٧ · الزايد ١ · الفرق الصافي ٣٤٨ − ٣٣١ = **١٧** (٣٤٩ − ٣٣٢ = ١٧ كمان، بس ده فرق صافي مش عدد الغايبين).
+**الـworkflow حكاية منفصلة، مش `.sql`:** `.github/workflows/db-gates.yml` موجود على `main` ومش على الفرع.
+
+**وعيب في القايمة لازم يتقال:** الـ٣٥٠ سطر = ٣٤٨ من `main` + سطر واحد **مش موجود في المستودع** (`20261230201000_cancel_credit_note_stock_guard.sql`، سطر ٣٣٣) + ملف الحزمة. الملف ده مش في أي مرجع من ٣١٩ مرجع على الريموت — كان ملفًا غير متعقَّب في الشيك أوت اللي اتبنى عليه. يعني البناء المقيس = ٣٤٩ ملف، ٣٤٨ منهم من `main` وواحد مش في المستودع، ومحتواه مش متاح دلوقتي. **فالبناء مش قابل لإعادة الإنتاج من المستودع بحروفه لحد ما الملف ده يتشال من القايمة ويتبنى من جديد، أو يتضاف للمستودع. مش قرار هنا.**
 
 ```
 001 3e4fd9798cdbb3408a2f5118d03ccb31ce7f75e4995009a4c1584b498eff9eac  20251224113132_45851229-ef2f-4fec-81c0-21bfd56e0b5d.sql

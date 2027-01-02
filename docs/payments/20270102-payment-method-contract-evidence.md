@@ -102,7 +102,7 @@ $ ./node_modules/.bin/vitest run src/__tests__/unit/payments/payment-methods.tes
 ## ٧) اللي لسه محتاج CI
 
 - **`deno check` لم يُشغَّل.** `deno` مش مثبت على الصندوق اللي بشتغل عليه، **والرأس ده مش مثبت عليه فحص أنواع للـEdge**. مطلوب على CI.
-- **البناء الكامل من الصفر مش ناجح بالكامل:** بنى **٣٢٩ من ٣٤٩** ميجريشن، و**٢٠ فشلوا** (١٨ فشل محرّك بسبب سكيما Supabase ومصدّرات مش موجودة على سيرفر عادي · ٢ بوابة قبول). **فالجملة الصح: الحزمة اتركبت على بناء وصل لـ٣٢٩ ميجريشن، مش على بناء ناجح ١٠٠٪.**
+- **البناء الكامل من الصفر مش ناجح بالكامل:** بنى **٣٢٩ من ٣٤٩** ملف اتطبق (٣٤٨ من `main` + ملف واحد مش في المستودع — التفصيل في البيان §٣)، و**٢٠ فشلوا** (١٨ فشل محرّك بسبب سكيما Supabase ومصدّرات مش موجودة على سيرفر عادي · ٢ بوابة قبول). **فالجملة الصح: الحزمة اتركبت على بناء وصل لـ٣٢٩ ميجريشن، مش على بناء ناجح ١٠٠٪.**
 
 ## ٨) النوع في الـEdge توثيق، مش تحقق
 
@@ -127,7 +127,7 @@ $ ./node_modules/.bin/vitest run src/__tests__/unit/payments/payment-methods.tes
 `create_payment_posted` بتعمل `NULLIF(btrim(p_payload->>'payment_method'), '')` قبل التحقق (سطر ٩٠). مسار الفاتورة بيعمل cast خام للـenum من غير أي تطبيع: `COALESCE((p_header->>'payment_method')::payment_method, 'cash'::payment_method)` (`20261205230000_cash_invoice_register_link.sql` سطر ١٠٧)، و`(p_header->>'payment_method')::payment_method IS DISTINCT FROM v_stored_method` (سطر ٧٨). يعني `' cash '` بتتقبل في الدفعة وفي الفاتورة ترمي `22P02`، و`''` في الفاتورة ترمي خطأ enum مش كود مفهوم. **الحزمة دي مابتلمسش دومين الفاتورة.**
 
 **ج) الحارس مش مربوط في الـworkflows اللي على الفرع.**
-`scripts/db/check-migration-versions.mjs` مربوط فعلًا في `.github/workflows/db-gates.yml` سطر ٤١ — **بس على `main`**. الفرع متأخر بـ١٨ ملف `.sql`، و`db-gates.yml` مش في شجرته أصلًا، فالمفحوص على الـPR هو `ci.yml` · `ux2a-exit-gate.yml` · `ux3a-wave1-gate.yml` بس، ومفيش فيهم الحارس.
+`scripts/db/check-migration-versions.mjs` مربوط فعلًا في `.github/workflows/db-gates.yml` سطر ٤١ — **بس على `main`**. و`db-gates.yml` نفسه مش على الفرع (والفرع ناقص ١٧ ملف `.sql` من `main` — القايمة في البيان §٣)، فالمفحوص على الـPR هو `ci.yml` · `ux2a-exit-gate.yml` · `ux3a-wave1-gate.yml` بس، ومفيش فيهم الحارس.
 `npm run check:grants` (`scripts/check-function-grants.sh`) — مفيش أي workflow بينده عليه، لا على `main` ولا على الفرع.
 ومفيش job بيشغّل سكربتات قياس الحزمة (`docs/payments/measurement/`) ولا بيقارن جسم رسالة القاعدة بجسم رسالة الـEdge.
 **الربط محتاج كوميت على الـworkflows + دمج `main`، مش كوميت مستندات.**
