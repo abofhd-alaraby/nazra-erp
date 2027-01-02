@@ -41,9 +41,16 @@ jobs:
         run: node scripts/fitness/run-all.mjs
       - name: Architecture Drift Report
         run: node scripts/audits/architecture-drift-report.mjs
+      # The builder takes <phase> <seq>; called with no arguments it exits 2 every
+      # run, and `|| true` turned that into a green step that built nothing. With
+      # the documented tag it also needs the output directory, which the script
+      # does not create. Both are fixed here and the failure is no longer hidden:
+      # if the baseline cannot be built, this step fails and the integrity check
+      # does not run on a baseline of unknown origin.
       - name: Baseline tag — build + integrity
         run: |
-          node scripts/audits/build-baseline-tag.mjs || true
+          mkdir -p scripts/audits/output
+          node scripts/audits/build-baseline-tag.mjs UX3A 001
           node scripts/fitness/check-baseline-tag-integrity.mjs
       - name: Upload drift + baseline artifacts
         if: always()
