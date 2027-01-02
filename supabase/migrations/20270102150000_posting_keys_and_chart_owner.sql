@@ -258,7 +258,7 @@ end;
 $fn$;
 
 comment on function private.posting_accounts_chart(uuid) is
-  'Adds the fourteen ROOT accounts the fifteen keys name when the chart does not carry them: 1110, 1120, 1130, 1140, 1.1.6, 2110, 2120, 2.1.5, 4100, 4110, 4120, 4.2.2, 5100, 5900. It does not build a chart: no parents (1000, 2000, 4000, 5000 are not created or linked), no account outside that list, no name_en. A company created by provision_tenant_core gets the 33-account chart with its hierarchy from the standard chart and this helper adds nothing to it; a company created by any other path gets these fourteen roots and fifteen keys, which is what the posting keys need and not a full chart. Never touches an account that already exists and never deletes one.';
+  'Adds the fourteen ROOT accounts the fifteen keys name when the chart does not carry them: 1110, 1120, 1130, 1140, 1.1.6, 2110, 2120, 2.1.5, 4100, 4110, 4120, 4.2.2, 5100, 5900. It does not build a chart: no parents (1000, 2000, 4000, 5000 are not created or linked), no account outside that list, no name_en. Measured on a build, with the trigger off so what the impl writes could be counted alone: provision_tenant_core_impl seeds 31 accounts and five keys, and this helper then adds exactly two of them - 4110 and 4120 - for 33 accounts and fifteen keys. So it is not decoration on the provisioning path either: it is what gives a provisioned company its sales-discount and sales-returns accounts. A company created by any other path gets these fourteen roots and fifteen keys - what the posting keys need, and not a chart. Measured: such a company ends with exactly these fourteen codes, none with parent_id, and none of 1000, 2000, 4000, 5000. Never touches an account that already exists and never deletes one.';
 
 revoke all on function private.posting_accounts_chart(uuid) from public, anon, authenticated, service_role;
 
@@ -521,13 +521,22 @@ begin
   end if;
 
   -- The company row itself, not the membership: tenants.created_at defaults to now(), which is the
-  -- transaction's start, so a row created by this transaction carries it and a row that existed
+  -- transaction's start, so a row written in this transaction carries it and a row that existed
   -- before does not. Measured: inside a subtransaction and in a plain transaction, a row inserted
-  -- in the same transaction reads created_at = now() (true) and an existing company reads false.
-  -- What this proves is the row was created in this transaction - not that this wrapper created it,
-  -- and not that no other call in the same transaction created it first. What it does not cover: a
-  -- caller that inserts tenants with an explicit created_at in the past is refused, which is the
-  -- direction to fail in.
+  -- in the same transaction reads created_at = now() (true), and an existing company reads false.
+  --
+  -- WHAT THIS PROVES, IN FULL: the row was written in the same transaction as this call. It does
+  -- not prove this call wrote it, and not that no earlier statement in the same transaction wrote
+  -- it. Nothing in SQL here can tell those apart, because the wrapper never sees a value the impl
+  -- could not have produced on its own.
+  --
+  -- WHAT WOULD PROVE IT, not built: an id the wrapper generates and passes into the impl, and the
+  -- impl writes onto the row it creates; the wrapper then compares. That makes the report's id and
+  -- the row's id the same value only if the impl used what the wrapper gave it. Not built because
+  -- it changes the impl's signature and body, which this file does not touch.
+  --
+  -- What it does not cover either way: a caller that inserts tenants with an explicit created_at in
+  -- the past is refused - the direction to fail in.
   if not exists (select 1 from public.tenants t
                   where t.id = _new and t.created_at = now()) then
     raise exception 'PROVISION_NOT_CREATED: الشركة % مش متعملة في المعاملة دي — التجهيز بيعمل شركة جديدة، مش بيرجّع قديمة', _new
