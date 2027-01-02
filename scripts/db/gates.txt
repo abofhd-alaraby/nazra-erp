@@ -1,0 +1,14 @@
+# Every gate that must run in a workflow. One path per line, relative to the repository root.
+#
+# check-gate-wiring reads this file, its sibling helpers.txt, and the workflows:
+#   · a gate listed here that no workflow executes is a gate nobody runs -> FAIL
+#   · a script under scripts/db/ in neither this file nor helpers.txt -> FAIL, so the list
+#     cannot fall behind the directory it describes
+#   · a gate listed here that does not exist in the tree -> FAIL
+scripts/db/check-migration-versions.mjs
+# listed before they land: chore/function-definition-lock and
+# chore/migration-rollback-coverage merge first, this one is the last in.
+scripts/db/check-function-definition-lock.mjs
+scripts/db/check-migration-rollback-coverage.mjs
+scripts/db/main-identity-check.sh
+scripts/db/check-gate-wiring.mjs

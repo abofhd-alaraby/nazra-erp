@@ -32,6 +32,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # origin/main must be in the clone, or main-identity-check cannot measure
 
       # Fails before Docker starts, and names the files that share a version.
       # `supabase db reset` fails on a duplicate version with only the version
@@ -39,6 +41,23 @@ jobs:
       - id: versions
         name: Migration versions are unique
         run: node scripts/db/check-migration-versions.mjs
+
+      # --expect is the point: without a SHA fixed OUTSIDE the repository, the check compares the
+      # mirror to itself and passes on an old mirror. pull_request.base.sha is main as GitHub saw
+      # it when the event fired; on a push to main, github.sha is main.
+      - id: main-identity
+        name: main is the commit GitHub says it is
+        env:
+          EXPECT_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          [ -n "$EXPECT_SHA" ] || { echo "main-identity: no canonical SHA in the event — COULD NOT MEASURE."; exit 2; }
+          bash scripts/db/main-identity-check.sh --repo . --expect "$EXPECT_SHA"
+
+      - id: gate-wiring
+        name: Every gate is wired, and every script is classified
+        run: |
+          node scripts/db/check-gate-wiring.mjs --selftest
+          node scripts/db/check-gate-wiring.mjs
 
       - id: init
         name: Local Supabase config
@@ -169,6 +188,8 @@ jobs:
           O_RESET: ${{ steps.reset.outcome }}
           O_GUARD: ${{ steps.guard.outcome }}
           O_EXPENSE: ${{ steps.expense.outcome }}
+          O_MAIN_IDENTITY: ${{ steps.main-identity.outcome }}
+          O_GATE_WIRING: ${{ steps.gate-wiring.outcome }}
           O_FINGERPRINT: ${{ steps.fingerprint.outcome }}
           O_TENANT_EVIDENCE: ${{ steps.tenant-evidence.outcome }}
           O_TENANT_GUARD: ${{ steps.tenant-guard.outcome }}
