@@ -310,8 +310,9 @@ ERROR: relation "supabase_migrations.schema_migrations" does not exist
 | 19 | `20270101050000_dn_stock_deduction_fix` | `…dn_stock_deduction_fix.rollback.sql` |
 | 20 | `20270101060000_tenant_isolation_stock_path` | `…tenant_isolation_stock_path.rollback.sql` |
 | 21 | `20270101070000_acl_baseline` | `…acl_baseline.rollback.sql` |
+| 22 | `20270102164000_h08_restore_invoice_approval_gates` | `…h08_restore_invoice_approval_gates.rollback.sql` |
 
-**21 ميجريشن · 17 ملف رجوع · الفرق 4، كلهم مذكورين فوق بتغطيتهم.**
+**22 ميجريشن · 18 ملف رجوع · الفرق 4، كلهم مذكورين فوق بتغطيتهم.**
 <!-- END GENERATED ROLLBACK COVERAGE -->
 
 ---
@@ -692,6 +693,7 @@ a8d6c221e040494767264a14a0f23cc502e90398434a6eee21caa665a05b113a  supabase/migra
 8e27c672401ef5123b3674acfd180ce2a666eceda63d1c59fb6623c6d5228640  supabase/migrations/20270101050000_dn_stock_deduction_fix.sql
 1d3c00c7a32ca304322000ff2e65fd4e59687fcd2972bf7c995b11b0ca41cc19  supabase/migrations/20270101060000_tenant_isolation_stock_path.sql
 0f12cd1e33cb0cac78146286fcb99f846534029b754c3e566cb3934c2bfc3071  supabase/migrations/20270101070000_acl_baseline.sql
+236a787421e782c4c14831141d7cb2c528d161bff2e11b4f2e4ea8efbc379457  supabase/migrations/20270102164000_h08_restore_invoice_approval_gates.sql
 8f774af973d516228e750e313699ed97a10afbf40c9a691aa21f211547dfb55f  supabase/rollbacks/20261205000600_document_numbering_counters.rollback.sql
 64c837be14088f6344a63a8b752c59437cf5ef5aa19873b7016f20958a32e41d  supabase/rollbacks/20261205000700_document_numbering_triggers.rollback.sql
 84c54c8129271aa072eb858c9eae2855c3b42ab9ff291e037abb9d8393d08668  supabase/rollbacks/20261205000800_doc_number_uniqueness_per_tenant.rollback.sql
@@ -741,6 +743,7 @@ c094c652fc5324632093399eb0f9ee2ff30b4e1cac50d888076aa88e351d37ef  supabase/rollb
 efcd49d6bd44d668af0ebe1ff79e9b506264808d287c2db43c22c1978485c2dd  supabase/rollbacks/20270101050000_dn_stock_deduction_fix.rollback.sql
 34d52587865ea2d9335bc568b6974579501a221f8dd0f23b13de210e54ff0eff  supabase/rollbacks/20270101060000_tenant_isolation_stock_path.rollback.sql
 278d9c3f2a6eb9cfae192328f24b1d8c4e822649dbdce58dd45738b8f1bbab18  supabase/rollbacks/20270101070000_acl_baseline.rollback.sql
+92d0bb23cf4151ea71407a8845336c6667183e7b9fcf4fad0fbf07911899c775  supabase/rollbacks/20270102164000_h08_restore_invoice_approval_gates.rollback.sql
 95930414dd19d7e3be89e687f743c46ff2583742ccd30c8c633c43a1d7887ce5  supabase/verification/00-prerequisites/README.md
 e79d5205106d7a300446a54a216fb015497e0eb36adc0ab19fc560d9a0577abe  supabase/verification/00-prerequisites/apply-package.sh
 03d329a0d0b423e76176633a0b63549f474d9f227d6da050fe94ea949bed9110  supabase/verification/00-prerequisites/prove_order.sh
@@ -755,12 +758,14 @@ f3f8c133c1574c4a1fa2b324c8bd54408809d7b896bf74b9990ed3717b7be55a  supabase/verif
 0ae79648e87ac13bd072a03267a8b38216a4be816a5b9157ffdd5b8ed3cfdf7b  supabase/verification/01-invoices-core/acl_legacy_migration_test.sh
 0128ffaf7e523781c27d13cf11b9fc32aadc0e3f908cf6894188448542bcfdf7  supabase/verification/01-invoices-core/acl_run_log.sh
 467c2f8cbc224da53d5e6d49ec9d469078119c09ef3a1089dcc9c8c3a23a6b8c  supabase/verification/01-invoices-core/deadlock_8x4.sh
+e5709ee87a9525cd7860cb5cf1467949100d3a57fe0942903447608eef069988  supabase/verification/01-invoices-core/h08_pinned_run.sh
 2074659aaba51ea06d280720624b6aa22620cff097aa58887f97073955747718  supabase/verification/01-invoices-core/lostupdate_test.sh
 c1c4d25d00154bf73babe0bbba8814fe1d6c6f2823a560253953f31a8a804cf3  supabase/verification/01-invoices-core/new_recompute.sql
 f116cad3313fc430f1305d20c2adcaa35190895deed81fa0034d5457e4c7954a  supabase/verification/01-invoices-core/new_sync.sql
 6f8319ad9039d98c2ac7c942d5c64a7f41cae41011bdaafa5dd07d0b5a64a8bd  supabase/verification/01-invoices-core/orig_recompute.sql
 931300bb43e3eadec874fd9da22091cd4812d57764f828814db6efa244e66798  supabase/verification/01-invoices-core/orig_sync.sql
 dc73d093a76f0dfa959910bb9ac48247bb6f213d9f1abbb95c4f83af3fa70a7b  supabase/verification/01-invoices-core/orig_void_invoice.sql
+f23923ab5516e9ed47722e6384626a22386041c20c2d06238fdba114b7783d58  supabase/verification/01-invoices-core/test_invoice_approval_gates.sh
 7150f2681d56f26d306fdce13da8dc8bec741c0cbe8ce173eab7dc201344aff1  supabase/verification/01-invoices-core/void_race3.sh
 148824b8b6a3820c7d229e8799d2e2d45d1064328c8e8af242de4c7baa250624  supabase/verification/01-invoices-core/writers.md
 c1bfa17599a3ed246d061af8074366d5a68536f2f57542b929fc5a5699d761b0  supabase/verification/01-invoices-core/writers_enumerated.sql
@@ -827,6 +832,7 @@ CREATE CONSTRAINT TRIGGER trg_nz_stock_balance
 الرجوع بيتنفّذ **بترتيب معاكس للتطبيق**، ملف واحد في المرة، وبنفس الجلسة:
 
 ```
+18. supabase/rollbacks/20270102164000_h08_restore_invoice_approval_gates.rollback.sql
 17. supabase/rollbacks/20270101070000_acl_baseline.rollback.sql
 16. supabase/rollbacks/20270101060000_tenant_isolation_stock_path.rollback.sql
 15. supabase/rollbacks/20270101050000_dn_stock_deduction_fix.rollback.sql
@@ -851,6 +857,6 @@ CREATE CONSTRAINT TRIGGER trg_nz_stock_balance
 | الدالة | ملفات الرجوع اللي بتعرّفها (بترتيب التطبيق) | لازم تتراجع الأول |
 |---|---|---|
 | `apply_dn_stock_on_post` | `20270101020000_doc01_owner` · `20270101050000_dn_stock_deduction_fix` · `20270101060000_tenant_isolation_stock_path` | **16** — `20270101060000_tenant_isolation_stock_path` |
-| `approve_invoice_posted` | `20261231121000_cogs_invoice_cost` · `20270101020000_doc01_owner` | **14** — `20270101020000_doc01_owner` |
+| `approve_invoice_posted` | `20261231121000_cogs_invoice_cost` · `20270101020000_doc01_owner` · `20270102164000_h08_restore_invoice_approval_gates` | **18** — `20270102164000_h08_restore_invoice_approval_gates` |
 
 <!-- END GENERATED ROLLBACK ORDER -->

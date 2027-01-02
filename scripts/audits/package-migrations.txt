@@ -29,3 +29,4 @@
 20270101050000_dn_stock_deduction_fix.sql
 20270101060000_tenant_isolation_stock_path.sql
 20270101070000_acl_baseline.sql
+20270102164000_h08_restore_invoice_approval_gates.sql
