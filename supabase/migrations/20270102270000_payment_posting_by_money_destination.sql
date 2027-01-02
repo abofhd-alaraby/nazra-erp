@@ -1,16 +1,42 @@
--- ملف تراجع: مفيش تحكم في المعاملة هنا — المشغّل بيملكها.
--- القاعدة من scripts/deploy/run_package.sh سطر ٣٦: أي سطر مطابق لـ
--- `^\s*(begin|start transaction|commit|abort|rollback)\s*;` بيوقف الحزمة،
--- والملف بيتنفّذ بـ `psql --single-transaction -v ON_ERROR_STOP=1`، فأي خطأ في أي سطر
--- بيرجّع المعاملة كلها. الغلاف هنا كان بيكرر اللي المشغّل بيعمله، وبيمنع الملف من المرور
--- على نفس المسار المعتمد اللي بتمر عليه الميجريشن.
+-- Payment posting by destination of the money.
 --
--- للتنفيذ بالإيد على قاعدة معزولة، الغلاف من برّه:
---   psql --single-transaction -v ON_ERROR_STOP=1 -f <هذا الملف>
--- R-PAY-03 · التراجع: رجوع الدالتين لتعريفهما المنشور بالحرف.
--- الميجريشن مش بتنشئ أي كائن (لا حساب ولا مفتاح ولا قيد)، فالتراجع = الدالتان فقط.
+-- رقم الملف 20270102270000 مقصود: 20270102080000_payment_posting_functions على main بيعيد
+-- تعريف نفس الدالتين بالسلوك القديم. أي بناء بيرتّب المصادر بالتاريخ كان هيطبّق القديم
+-- بعد الجديد لو التغيير ده فضل في 20261230160000 — والإصلاح بيتمسح بصمت. الملف ده بعد
+-- 20270102080000 فبياخد الآخر.
+--
+-- Rule applied:
+--   cash            -> CASH (1110). On the published database the drawer movement follows, from
+--                      trg_sync_payment_cash_movement (AFTER INSERT OR DELETE ON payments →
+--                      sync_payment_cash_movement()). Measured there: cash_transactions carries
+--                      133 rows with reference_type='payment' totalling 6,021,063.26, one for each
+--                      of the 133 cash payments.
+--
+--                      On a build from this repository the movement does NOT happen, and that is
+--                      not this migration's doing: sync_payment_cash_movement() and its trigger
+--                      exist only on the published database and in no migration here. So the same
+--                      cash receipt writes a drawer movement in production and writes none in a
+--                      build. Recorded as an open item: versioning that writer is its own change.
+--
+--   bank_transfer   -> BANK (1120): the money reached the bank
+--   advance_payment -> BANK (1120): real money received earlier that no path had recorded
+--   installment     -> BANK (1120): each instalment is collected at the moment it is recorded
+--   credit          -> no journal at all: no money is received. The function rejects it as a receipt.
+--
+-- No new account and no new posting key. Account 2140 and the CUSTOMER_CREDIT key that an earlier
+-- draft of this package introduced are withdrawn for a measured reason, not a policy decision:
+-- no path records money received before an invoice exists. create_payment_posted refuses any
+-- payment without invoice_id, and _payment_row_and_journal is the only writer of payments and
+-- takes invoice_id as required. So there is no moment at which a liability account could be debited.
+-- A "receipt before invoice" path (which would credit such a liability) is an open question with
+-- the product owner and is not part of this migration.
+--
+-- حد معروف: النظام مابيسجّلش «أنهي بنك» — `payments` مالهاش `bank_account_id` وجدول `bank_accounts` فاضي.
+-- فـ1120 حساب بنك تجميعي، والتفصيل محتاج حقل جديد (بند منفصل، مش جزء من الميجريشن دي).
 
 SET lock_timeout = '5s';
+
+-- ١) create_payment_posted: لا افتراضي، وآجل مرفوض كدفعة
 CREATE OR REPLACE FUNCTION public.create_payment_posted(p_payload jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -55,7 +81,21 @@ BEGIN
     RAISE EXCEPTION 'INVALID_AMOUNT: مبلغ الدفعة لازم يكون أكبر من صفر' USING ERRCODE = 'check_violation';
   END IF;
 
-  v_method := COALESCE(NULLIF(p_payload->>'payment_method',''), 'cash');
+  -- طريقة الدفع: مفيش افتراضي. الفاضية تترفض، والمجهولة ترفض.
+  -- 'credit' is not a receipt: it means no money is received and the invoice stays on the customer.
+  v_method := NULLIF(btrim(p_payload->>'payment_method'), '');
+  IF v_method IS NULL THEN
+    RAISE EXCEPTION 'PAYMENT_METHOD_REQUIRED: طريقة الدفع إلزامية — مفيش قيمة افتراضية'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF v_method = 'credit' THEN
+    RAISE EXCEPTION 'PAYMENT_METHOD_NOT_A_RECEIPT: «آجل» مش طريقة تحصيل — مفيش فلوس داخلة. سجّل شروط الدفع على الفاتورة، ومتسجّلش دفعة.'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF v_method NOT IN ('cash', 'bank_transfer', 'advance_payment', 'installment') THEN
+    RAISE EXCEPTION 'PAYMENT_METHOD_INVALID: طريقة الدفع % غير معروفة. المقبول: cash · bank_transfer · advance_payment · installment', v_method
+      USING ERRCODE = 'check_violation';
+  END IF;
   v_payment_date := COALESCE(NULLIF(p_payload->>'payment_date','')::date, CURRENT_DATE);
   v_payload_customer := NULLIF(p_payload->>'customer_id','')::uuid;
 
@@ -119,6 +159,8 @@ BEGIN
   );
 END;
 $function$;
+
+-- ٢) _payment_row_and_journal: الحساب = مكان الفلوس، وآجل بلا قيد
 CREATE OR REPLACE FUNCTION public._payment_row_and_journal(p_tenant uuid, p_invoice_id uuid, p_amount numeric, p_method text, p_payment_date date, p_reference text, p_notes text, p_register uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -136,7 +178,19 @@ DECLARE
   v_new_paid numeric(15,2);
   v_new_status public.payment_status;
 BEGIN
-  v_debit_key := CASE WHEN p_method = 'cash' THEN 'CASH' ELSE 'BANK' END;
+  -- حساب المدين = المكان اللي الفلوس دخلته فعلًا. مفيش ELSE: طريقة مش معروفة = استثناء.
+  -- Debit account = where the money actually went: cash -> CASH; bank transfer, advance payment
+  -- and instalment -> BANK. Credit has no money and is rejected above.
+  v_debit_key := CASE p_method
+                   WHEN 'cash'            THEN 'CASH'
+                   WHEN 'bank_transfer'   THEN 'BANK'
+                   WHEN 'advance_payment' THEN 'BANK'
+                   WHEN 'installment'     THEN 'BANK'
+                 END;
+  IF v_debit_key IS NULL THEN
+    RAISE EXCEPTION 'PAYMENT_METHOD_NOT_A_RECEIPT: طريقة الدفع % مالهاش حساب فلوس معلن — مفيش قيد.', p_method
+      USING ERRCODE = 'check_violation';
+  END IF;
 
   INSERT INTO public.payments (
     invoice_id, customer_id, amount, payment_method, payment_date,
@@ -195,3 +249,10 @@ BEGIN
   );
 END;
 $function$;
+
+-- الصلاحيات: صريحة، مش موروثة من حالة قاعدة موجودة.
+-- نفس الكتلة اللي في 20270102080000 — من غيرها CREATE OR REPLACE بيحافظ على الـACL القديم،
+-- والدالة الداخلية تفضل مكشوفة لأدوار ما المفروض توصلهاش.
+revoke all on function public.create_payment_posted(jsonb) from public, anon, authenticated;
+revoke all on function public._payment_row_and_journal(uuid, uuid, numeric, text, date, text, text, uuid) from public, anon, authenticated;
+grant execute on function public.create_payment_posted(jsonb) to authenticated;
