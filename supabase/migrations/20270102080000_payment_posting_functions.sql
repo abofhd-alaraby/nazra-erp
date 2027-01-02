@@ -9,6 +9,11 @@
 -- يعني أي قاعدة مبنية من المستودع كانت كل دفعة فيها بتفشل: الدالة مش موجودة.
 -- التعريفات متسحبة من المنشورة بـpg_get_functiondef، مش مكتوبة من الذاكرة.
 --
+-- الصلاحيات: الدالتين الداخليتين كانتا هتتولد على أي بناء جديد بـEXECUTE لـPUBLIC
+-- (ده الافتراضي في Postgres)، يعني anon و authenticated يقدروا ينادوهم عبر
+-- PostgREST ويتخطّوا كل فحوصات create_payment_posted. القسم الأخير بيقفل ده صريح
+-- بدل ما يعتمد على حالة قاعدة موجودة.
+--
 -- لا BEGIN/COMMIT هنا: الرانر بيملك المعاملة.
 
 CREATE OR REPLACE FUNCTION public._assert_cash_register(p_tenant uuid, p_register uuid)
@@ -55,6 +60,14 @@ DECLARE
   v_new_paid numeric(15,2);
   v_new_status public.payment_status;
 BEGIN
+  -- حارس تبعية: الدالة دي بتكتب على فاتورة، ومش بتاخد المستأجر من الجلسة.
+  -- create_payment_posted بتتحقق قبلها، والحارس هنا يمنع أي نداء داخلي مستقبلي
+  -- إنه يكتب على فاتورة شركة تانية بمعرّف شركة غلط.
+  IF (SELECT i.tenant_id FROM public.invoices i WHERE i.id = p_invoice_id) IS DISTINCT FROM p_tenant THEN
+    RAISE EXCEPTION 'INVOICE_TENANT_MISMATCH: الفاتورة مش تابعة للشركة الممرّرة'
+      USING ERRCODE = '42501';
+  END IF;
+
   v_debit_key := CASE WHEN p_method = 'cash' THEN 'CASH' ELSE 'BANK' END;
 
   INSERT INTO public.payments (
@@ -135,7 +148,7 @@ BEGIN
   PERFORM set_config('app.writer', 'create_payment_posted', true);
 
   IF auth.uid() IS NULL THEN
-    RAISE EXCEPTION 'SERVICE_ROLE_ONLY: create_payment_posted تحتاج هوية مستخدم — مفيش تسجيل بلا فاعل'
+    RAISE EXCEPTION 'AUTH_REQUIRED: create_payment_posted بتحتاج هوية مستخدم — مفيش تسجيل بلا فاعل'
       USING ERRCODE = '42501';
   END IF;
 
@@ -193,7 +206,9 @@ BEGIN
   IF v_due <= 0 THEN
     RAISE EXCEPTION 'INVOICE_PAID: الفاتورة مسددة بالكامل' USING ERRCODE = 'check_violation';
   END IF;
-  IF v_amount > v_due + 0.01 THEN
+  -- مقارنة تامة: مفيش تسامح سنت. أي زيادة بتخلّي paid_amount يعدّي total_amount،
+  -- والفرق بيظهر بعدين كرصيد دائن مش مبرَّر على الفاتورة.
+  IF v_amount > v_due THEN
     RAISE EXCEPTION 'AMOUNT_EXCEEDS_DUE: المبلغ أكبر من المتبقي على الفاتورة (المتبقي %)', v_due
       USING ERRCODE = 'check_violation';
   END IF;
@@ -208,12 +223,16 @@ BEGIN
       USING ERRCODE = 'check_violation';
   END IF;
 
-  -- الخزنة: النقدي بس، ولازم تكون موجودة ونشطة ومن نفس الشركة
+  -- الخزنة: النقدي لازم صندوق نشط من نفس الشركة.
+  -- وغير النقدي: لو اتبعت صندوق، لازم يكون من نفس الشركة برضه — من غير كده
+  -- دفعة بنكية تقدر تشاور على صندوق شركة تانية.
   IF v_method = 'cash' THEN
     IF NULLIF(p_payload->>'cash_register_id','') IS NULL THEN
       RAISE EXCEPTION 'REGISTER_REQUIRED: الدفعة النقدية لازم يكون لها صندوق'
         USING ERRCODE = 'check_violation';
     END IF;
+    PERFORM public._assert_cash_register(v_tenant, (p_payload->>'cash_register_id')::uuid);
+  ELSIF NULLIF(p_payload->>'cash_register_id','') IS NOT NULL THEN
     PERFORM public._assert_cash_register(v_tenant, (p_payload->>'cash_register_id')::uuid);
   END IF;
 
@@ -228,3 +247,10 @@ $function$
 
 ;
 
+-- الصلاحيات: صريحة، مش موروثة من حالة قاعدة موجودة.
+-- create_payment_posted بتنادَيها من process-payment بجلسة المستخدم، فبتفضل لـauthenticated.
+-- الدالتين الداخليتين مفيش حد برّه القاعدة بيسطدعهم.
+revoke all on function public.create_payment_posted(jsonb) from public, anon, authenticated;
+revoke all on function public._payment_row_and_journal(uuid, uuid, numeric, text, date, text, text, uuid) from public, anon, authenticated;
+revoke all on function public._assert_cash_register(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.create_payment_posted(jsonb) to authenticated;
