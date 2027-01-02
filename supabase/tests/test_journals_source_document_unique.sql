@@ -3,7 +3,10 @@
 -- قبل الميجريشن: الكتابة التانية لنفس المستند بتنجح، فالاختبار بيفشل عند أول تأكيد.
 -- بعدها: بترمي unique_violation (23505)، والقيد اليدوي (source_id فاضي) بيتكرر عادي.
 --
--- التشغيل: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/test_journals_source_document_unique.sql
+-- التشغيل (التوقع من قراءة pg_indexes قبل التطبيق، مش بعده):
+--   psql "$DB_URL" -v ON_ERROR_STOP=1 \
+--        -c "select set_config('nazra.expect_expense_source_idx','no',false)" \
+--        -f supabase/tests/test_journals_source_document_unique.sql
 
 begin;
 
@@ -37,6 +40,7 @@ declare
   j        uuid;
   idx      text;
   caught   text;
+  expect   text;
 begin
   -- فهرس موجود بالتعريف الصح؟
   select indexdef into idx from pg_indexes
@@ -56,18 +60,36 @@ begin
     raise exception 'فشل: idx_journals_source لسه موجود، والميجريشن المفروض يشيله';
   end if;
 
-  -- الحارس الجزئي القديم ما اتلمسش. الشرط مش «موجود» — ممكن يكون مش موجود أصلًا
-  -- (المنشورة قبل ميجريشنات مسار القرار مفيهاش الفهرست ده). الشرط إنه لو موجود،
-  -- يبقى بتعريفه الجزئي زي ما هو، مش متبدّل ولا متشال.
-  if exists (select 1 from pg_indexes
-              where schemaname='public' and tablename='journals'
-                and indexname='ux_journals_expense_source')
-     and not exists (select 1 from pg_indexes
-                      where schemaname='public' and tablename='journals'
-                        and indexname='ux_journals_expense_source'
-                        and indexdef ilike '%UNIQUE%'
-                        and indexdef ilike '%WHERE%') then
-    raise exception 'فشل: ux_journals_expense_source موجود لكن تعريفه اتغيّر';
+  -- الحارس الجزئي القديم: التوقع بيتحدد من برّه، من قراءة pg_indexes *قبل* التطبيق.
+  -- قراءة الحالة الحالية مش دليل: «مش موجود» بعد التطبيق معناها إما «ما كانش موجود»
+  -- أو «الميجريشن حذفه» — والاتنين مش زي بعض.
+  expect := nullif(current_setting('nazra.expect_expense_source_idx', true), '');
+  if expect is null then
+    raise exception 'فشل: التوقع مش متحدد. مرّر set_config(''nazra.expect_expense_source_idx'', ''yes''|''no'', false) قبل تشغيل الاختبار — القيمة من pg_indexes قبل التطبيق';
+  end if;
+  if expect not in ('yes', 'no') then
+    raise exception 'فشل: التوقع لازم يكون yes أو no، وجاني: %', expect;
+  end if;
+
+  if expect = 'yes' then
+    if not exists (select 1 from pg_indexes
+                    where schemaname='public' and tablename='journals'
+                      and indexname='ux_journals_expense_source') then
+      raise exception 'فشل: التوقع إن ux_journals_expense_source كان موجود قبل التطبيق، ومش موجود بعده — يعني الميجريشن حذفه';
+    end if;
+    if not exists (select 1 from pg_indexes
+                    where schemaname='public' and tablename='journals'
+                      and indexname='ux_journals_expense_source'
+                      and indexdef ilike '%UNIQUE%'
+                      and indexdef ilike '%WHERE%') then
+      raise exception 'فشل: ux_journals_expense_source موجود لكن تعريفه الجزئي-الفريد اتغيّر';
+    end if;
+  else
+    if exists (select 1 from pg_indexes
+                where schemaname='public' and tablename='journals'
+                  and indexname='ux_journals_expense_source') then
+      raise exception 'فشل: التوقع إن ux_journals_expense_source ما كانش موجود قبل التطبيق، وهو موجود بعده — يعني الميجريشن أنشأه';
+    end if;
   end if;
 
   -- الفترة المالية: اللي بتغطي 2027-01-02 لو موجودة، وإلا الأحدث. وتاريخ القيد بيتحسب
