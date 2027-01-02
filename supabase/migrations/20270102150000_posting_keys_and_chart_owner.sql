@@ -37,8 +37,8 @@
 --
 -- WHAT IT DOES NOT DO, deliberately, because each is a separate accounting decision:
 --   * it does not re-point an existing key: a company whose SALES_DISCOUNT sits on 4100 keeps it
---     on 4100, and INVENTORY stays on 1.1.4. Moving either changes where money posts for companies
---     that are already trading.
+--     on 4100, and one whose INVENTORY sits on 1.1.4 keeps it there. Moving either changes where
+--     money posts for companies already trading. The list below names what a NEW company gets.
 --   * it deletes no account and moves no balance.
 --   * it does not touch ensure_logistics_posting_accounts or the provisioning body.
 --
@@ -52,10 +52,14 @@
 -- the guard on public.posting_account_map reads it, the chart helper reads it, the seed reads it,
 -- the assert reads it.
 --
--- Fifteen keys, thirteen account codes. Two codes carry two keys each, both inherited from the
--- seed this file follows rather than invents: 4100 (REVENUE and SALES_RETURNS - a contra-revenue
--- line that posts against revenue) and 2.1.5 (GR_IR and GR_IR_CLEARING - the same transit account
--- seen from two sides). The assert names those two shares and refuses any other.
+-- Fifteen keys, fourteen account codes. One code carries two keys: 2.1.5 (GR_IR and
+-- GR_IR_CLEARING - the same transit account seen from two sides). The assert names that share and
+-- refuses any other.
+--
+-- TWO MAPPINGS FOLLOW main, NOT THE FIRST DRAFT OF THIS FILE: INVENTORY on 1140 (the inventory
+-- account the standard chart carries) and SALES_RETURNS on 4120 (its own contra-revenue account,
+-- which 20270101211500 re-points it to). The first draft named 1.1.4 and 4100; measured on a clean
+-- build it gave every company a second inventory account and posted sales returns to revenue.
 --
 -- private.provision_tenant_core is RENAMED to private.provision_tenant_core_impl - the body,
 -- whatever the published database says it is, stays exactly as it is - and a thin wrapper takes
@@ -133,11 +137,11 @@ insert into private.posting_key_account (posting_key, account_code) values
   ('AP',                '2110'),
   ('REVENUE',           '4100'),
   ('VAT_PAYABLE',       '2120'),
-  ('SALES_RETURNS',     '4100'),
+  ('SALES_RETURNS',     '4120'),
   ('COGS',              '5100'),
   ('EXPENSE_DEFAULT',   '5900'),
   ('SALES_DISCOUNT',    '4110'),
-  ('INVENTORY',         '1.1.4'),
+  ('INVENTORY',         '1140'),
   ('VAT_RECEIVABLE',    '1.1.6'),
   ('GR_IR_CLEARING',    '2.1.5'),
   ('PURCHASE_DISCOUNT', '4.2.2'),
@@ -166,11 +170,18 @@ $fn$;
 
 revoke all on function private.posting_key_guard() from public, anon, authenticated, service_role;
 
-alter table public.posting_account_map drop constraint if exists posting_account_map_key_chk;
-drop trigger if exists trg_posting_key_guard on public.posting_account_map;
-create trigger trg_posting_key_guard
-  before insert or update of posting_key on public.posting_account_map
-  for each row execute function private.posting_key_guard();
+do $guard$
+begin
+  -- Trigger first, constraint second, in one block. The other order leaves
+  -- public.posting_account_map with no guard at all for the length of one statement, and this
+  -- file is applied by a runner that owns the transaction, not by the file itself.
+  drop trigger if exists trg_posting_key_guard on public.posting_account_map;
+  create trigger trg_posting_key_guard
+    before insert or update of posting_key on public.posting_account_map
+    for each row execute function private.posting_key_guard();
+  alter table public.posting_account_map drop constraint if exists posting_account_map_key_chk;
+end
+$guard$;
 
 -- ---------------------------------------------------------------------------
 -- 2. The chart the keys point at
@@ -192,11 +203,12 @@ begin
   insert into public.chart_of_accounts (tenant_id, code, name, account_type, normal_balance, is_active)
   select _tid, v.code, v.name, v.atype::public.account_type, v.nbal::public.balance_type, true
     from (values
-      ('1.1.4','المخزون',                   'asset',     'debit'),
+      ('1140', 'المخزون',                   'asset',     'debit'),
       ('1.1.6', 'ضريبة قيمة مضافة (مدخلات)', 'asset',     'debit'),
       ('2.1.5', 'بضاعة في الطريق (وسيط)',    'liability', 'credit'),
       ('4.2.2', 'خصم المشتريات المكتسب',     'revenue',   'credit'),
-      ('4110',  'خصم مبيعات مسموح به',       'revenue',   'credit')
+      ('4110',  'خصم مبيعات مسموح به',       'revenue',   'credit'),
+      ('4120',  'مرتجع مبيعات (حساب مقابل)',  'revenue',   'debit')
     ) as v(code, name, atype, nbal)
    where not exists (select 1 from public.chart_of_accounts c
                       where c.tenant_id = _tid and c.code = v.code);
@@ -207,7 +219,7 @@ end;
 $fn$;
 
 comment on function private.posting_accounts_chart(uuid) is
-  'Adds the accounts the seed names when the chart does not carry them: 1.1.4 inventory, 1.1.6 input VAT, 2.1.5 goods in transit, 4.2.2 purchase discount, 4110 sales discount. Never touches an account that already exists, never deletes one. A provisioned company already has all of these from the standard chart; this covers a company created without it.';
+  'Adds the accounts the seed names when the chart does not carry them: 1140 inventory, 1.1.6 input VAT, 2.1.5 goods in transit, 4.2.2 purchase discount, 4110 sales discount, 4120 sales returns. Never touches an account that already exists, never deletes one. A provisioned company already has all of these from the standard chart; this covers a company created without it.';
 
 revoke all on function private.posting_accounts_chart(uuid) from public, anon, authenticated, service_role;
 
@@ -215,7 +227,7 @@ revoke all on function private.posting_accounts_chart(uuid) from public, anon, a
 -- 3. Seed every key the code calls, on the account the list names
 -- ---------------------------------------------------------------------------
 
-create or replace function private.seed_posting_accounts_v2(_tid uuid)
+create or replace function private.seed_posting_accounts_v2(_tid uuid, _repoint boolean default false)
 returns integer
 language plpgsql
 security definer
@@ -232,9 +244,23 @@ begin
     join public.chart_of_accounts c on c.tenant_id = _tid and c.code = k.account_code
   on conflict (tenant_id, posting_key) do nothing;
 
-  -- No UPDATE here on purpose. A key this company already maps stays where it is, even when the
-  -- list names a different code: moving it changes where money posts for a company that is already
-  -- trading, and that decision is not provisioning's to make.
+  -- A key this company already maps stays where it is unless the caller says _repoint, which only
+  -- the creation paths do: provision_tenant_core right after the impl, and the tenant trigger.
+  -- Moving a key changes where money posts, and that decision is not provisioning's to make for a
+  -- company that is already trading. For a company being created there is nothing to disturb, and
+  -- leaving it is not neutral: provision_tenant_core_impl (20261228210000, lines 886 and 890) still
+  -- seeds INVENTORY on 1.1.4 and SALES_RETURNS on 4100, so without the re-point every new company
+  -- posts inventory to a second inventory account and returns to revenue - the two defects
+  -- 20270101211500 re-points only for companies that already existed.
+  if _repoint then
+    update public.posting_account_map m
+       set account_id = c.id
+      from private.posting_key_account k
+      join public.chart_of_accounts c on c.tenant_id = _tid and c.code = k.account_code
+     where m.tenant_id = _tid
+       and m.posting_key = k.posting_key
+       and m.account_id is distinct from c.id;
+  end if;
 
   select count(*) into _mapped
     from public.posting_account_map m
@@ -245,10 +271,10 @@ begin
 end;
 $fn$;
 
-comment on function private.seed_posting_accounts_v2(uuid) is
-  'Inserts every key in private.posting_key_account that this company does not already map, onto the account the list names, and returns the number of keys that resolve to an account of this tenant. Existing rows are never changed.';
+comment on function private.seed_posting_accounts_v2(uuid, boolean) is
+  'Inserts every key in private.posting_key_account that this company does not already map, onto the account the list names, and returns the number of keys that resolve to an account of this tenant. Existing rows are moved only when the caller passes _repoint, which the creation paths do.';
 
-revoke all on function private.seed_posting_accounts_v2(uuid) from public, anon, authenticated, service_role;
+revoke all on function private.seed_posting_accounts_v2(uuid, boolean) from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- 4. The guard: every key, its account, and the two declared shares
@@ -262,6 +288,7 @@ set search_path to 'public', 'pg_temp'
 as $fn$
 declare
   _missing text;
+  _wrong   text;
   _orphan  text;
   _shared  text;
   _expected integer;
@@ -281,6 +308,22 @@ begin
       using errcode = '23514';
   end if;
 
+  -- Every key sits on the account the list names, not merely on some account. Presence alone
+  -- passes a company whose INVENTORY points at a second inventory account: the key is there, the
+  -- count is 15, and the money posts somewhere else. Measured before this check existed: pointing
+  -- INVENTORY at 1.1.4 by hand still returned 15.
+  select string_agg(k.posting_key || ' على ' || c.code || ' بدل ' || k.account_code, ', '
+                    order by k.posting_key) into _wrong
+    from private.posting_key_account k
+    join public.posting_account_map m on m.tenant_id = _tid and m.posting_key = k.posting_key
+    join public.chart_of_accounts c on c.id = m.account_id and c.tenant_id = _tid
+   where c.code <> k.account_code;
+
+  if _wrong is not null then
+    raise exception 'POSTING_KEY_WRONG_ACCOUNT: الشركة % بتوجّه مفاتيح لحساب غير اللي القايمة بتسميه: %', _tid, _wrong
+      using errcode = '23514';
+  end if;
+
   -- Every mapped account is a code this company's chart carries.
   select string_agg(m.posting_key, ', ') into _orphan
     from public.posting_account_map m
@@ -293,11 +336,12 @@ begin
       using errcode = '23514';
   end if;
 
-  -- Two shares are the design, not a defect, and each carries its reason:
-  --   * REVENUE + SALES_RETURNS on 4100 - a sales return is a contra-revenue line that posts
-  --     against the same revenue account on purpose (20270101211500 seeds it that way);
+  -- One share is the design, not a defect, and it carries its reason:
   --   * GR_IR + GR_IR_CLEARING on 2.1.5 - one goods-in-transit clearing balance, reached from
   --     two keys by nature.
+  -- SALES_RETURNS is not a share: it posts to its own contra-revenue account 4120, where
+  -- 20270101211500 re-points it and where a return belongs. Sharing 4100 with REVENUE raised
+  -- revenue on a return instead of lowering it.
   -- Anything else on one account is a mapping that would net two lines into one and read as
   -- correct, which is how three keys sat on the revenue account unnoticed.
   select string_agg(shared.code || ' ← ' || shared.keys, '; ') into _shared
@@ -308,7 +352,6 @@ begin
        where m.tenant_id = _tid
        group by c.code
       having count(*) > 1
-         and not (c.code = '4100' and array_agg(m.posting_key order by m.posting_key) = array['REVENUE','SALES_RETURNS'])
          and not (c.code = '2.1.5' and array_agg(m.posting_key order by m.posting_key) = array['GR_IR','GR_IR_CLEARING'])
     ) shared;
 
@@ -322,9 +365,39 @@ end;
 $fn$;
 
 comment on function private.assert_posting_keys_v2(uuid) is
-  'Raises unless every key in private.posting_key_account resolves to an account of this tenant, every mapped account is a code in its chart, and no two keys share an account except the two declared shares (REVENUE+SALES_RETURNS on 4100, GR_IR+GR_IR_CLEARING on 2.1.5).';
+  'Raises unless every key in private.posting_key_account resolves to the account code the list names, every mapped account is a code in its chart, and no two keys share an account except the one declared share (GR_IR+GR_IR_CLEARING on 2.1.5).';
 
 revoke all on function private.assert_posting_keys_v2(uuid) from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- 4b. A company created by any other path
+-- ---------------------------------------------------------------------------
+-- provision_tenant_core is not the only way a row lands in public.tenants. Without this, a
+-- company created by a platform-admin path, a test fixture or a future caller gets zero posting
+-- keys and nothing says so until a sales invoice fails. A constraint trigger deferred to commit,
+-- because the chart is created after the tenant row in the same transaction.
+
+create or replace function private.posting_keys_on_tenant_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public', 'pg_temp'
+as $fn$
+begin
+  perform private.seed_posting_accounts_v2(NEW.id, true);
+  perform private.assert_posting_keys_v2(NEW.id);
+  return NEW;
+end;
+$fn$;
+
+revoke all on function private.posting_keys_on_tenant_insert() from public, anon, authenticated, service_role;
+
+drop trigger if exists trg_posting_keys_on_tenant_insert on public.tenants;
+create constraint trigger trg_posting_keys_on_tenant_insert
+  after insert on public.tenants
+  deferrable initially deferred
+  for each row
+  execute function private.posting_keys_on_tenant_insert();
 
 -- ---------------------------------------------------------------------------
 -- 5. The call site: rename, then wrap. No body is replaced.
@@ -373,7 +446,7 @@ begin
   -- the fallback when a live definition reports something else. Both are read, neither assumed.
   _new := coalesce(nullif(_out ->> 'tenant_id', '')::uuid, _uid);
 
-  perform private.seed_posting_accounts_v2(_new);
+  perform private.seed_posting_accounts_v2(_new, true);
   perform private.assert_posting_keys_v2(_new);
 
   select count(*) into _keys from public.posting_account_map where tenant_id = _new;
