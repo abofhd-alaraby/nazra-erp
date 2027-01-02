@@ -19,8 +19,12 @@
 --      control statements."
 --
 -- So the file must NOT carry BEGIN/COMMIT: a COMMIT inside the file turns off the implicit
--- transaction and commits early, which is the opposite of atomicity. The earlier split into two
--- migrations was the mid-state problem; this file is one unit, and the runner wraps it.
+-- transaction and commits early, which is the opposite of atomicity. Whether this file is applied
+-- as one transaction is the runner's decision and this file cannot check it: the CLI batch is
+-- implicitly transactional, `psql -f` without `-1` is not. The file makes no cross-file atomicity
+-- claim. The one place it claims no gap is the guard block in section 1, where the trigger and the
+-- constraint drop are one statement - that holds on any runner. Between statements, the gap is the
+-- runner's.
 --
 -- WHAT WAS MEASURED LOCALLY, AND WHAT WAS NOT: atomicity was measured with `psql
 -- --single-transaction`, a local client that owns the transaction - it is not the CLI and it is
@@ -66,13 +70,14 @@
 --     whole file rolls back. Check which one you have before applying; the file cannot check it.
 --
 --   * EVERY INSERT INTO public.tenants IS COMPLETED NOW. The deferred constraint trigger seeds the
---     fifteen keys and, through private.posting_accounts_chart, the fourteen accounts those keys
---     name. A company inserted by any path ends with the fifteen keys on the accounts the list
---     names, and the assert verifies that at commit. Any fixture, test or migration that inserts a
---     company will see a fourteen-account chart and fifteen map rows it did not create, and any
---     test that compares an account count or a map count will see different numbers. A company
---     that inserts its own chart keeps its own accounts: the helper adds only the codes it does
---     not find, never moves or deletes one, and never sets parent_id.
+--     fifteen keys and, through private.posting_accounts_chart, the fourteen ROOT accounts those
+--     keys name. It does not build a chart: no hierarchy, no parent links, nothing beyond those
+--     fourteen codes. A company inserted by any path ends with the fifteen keys on the accounts the
+--     list names, and the assert verifies that at commit. Any fixture, test or migration that
+--     inserts a company will see fourteen accounts and fifteen map rows it did not create, and any
+--     test that compares an account count or a map count will see different numbers. A company that
+--     inserts its own chart keeps its own accounts: the helper adds only the codes it does not
+--     find, never moves or deletes one, and never sets parent_id.
 --
 -- ONE LIST. The fifteen pairs live in private.posting_key_account and nowhere else in this file:
 -- the guard on public.posting_account_map reads it, the chart helper reads it, the seed reads it,
@@ -253,7 +258,7 @@ end;
 $fn$;
 
 comment on function private.posting_accounts_chart(uuid) is
-  'Adds the fourteen accounts the fifteen keys name when the chart does not carry them: 1110, 1120, 1130, 1140, 1.1.6, 2110, 2120, 2.1.5, 4100, 4110, 4120, 4.2.2, 5100, 5900. Never touches an account that already exists, never deletes one, and never sets parent_id: a company with no standard chart gets the accounts the keys need, with no hierarchy, which is what a bare chart can honestly hold. A provisioned company already has all of these from the standard chart; this covers a company created without it.';
+  'Adds the fourteen ROOT accounts the fifteen keys name when the chart does not carry them: 1110, 1120, 1130, 1140, 1.1.6, 2110, 2120, 2.1.5, 4100, 4110, 4120, 4.2.2, 5100, 5900. It does not build a chart: no parents (1000, 2000, 4000, 5000 are not created or linked), no account outside that list, no name_en. A company created by provision_tenant_core gets the 33-account chart with its hierarchy from the standard chart and this helper adds nothing to it; a company created by any other path gets these fourteen roots and fifteen keys, which is what the posting keys need and not a full chart. Never touches an account that already exists and never deletes one.';
 
 revoke all on function private.posting_accounts_chart(uuid) from public, anon, authenticated, service_role;
 
@@ -453,18 +458,19 @@ begin
                   where n.nspname = 'private' and p.proname = 'provision_tenant_core') then
     drop function private.provision_tenant_core(uuid, text, text, text, integer);
   end if;
+
+  execute 'revoke all on function private.provision_tenant_core_impl(uuid, text, text, text, integer)
+             from public, anon, authenticated, service_role';
 end $rename$;
 
--- A rename carries the function's ACL with it, so whatever the published database granted on the
--- old name is now held on the impl's name - the body that writes a company, a membership and a
--- chart, with no wrapper in front of it. The revoke is restated rather than assumed: on a clean
--- build the old name was already owner-only (measured: proacl = {postgres=X/postgres}, and
--- authenticated calling it directly gets "permission denied for function
--- provision_tenant_core_impl"), but that is a fact about one database. A grant made outside the
--- migrations would survive the rename unseen. The wrapper below is revoked too, and is reached
--- only through public.provision_tenant, which is SECURITY DEFINER and granted to authenticated.
-revoke all on function private.provision_tenant_core_impl(uuid, text, text, text, integer)
-  from public, anon, authenticated, service_role;
+-- The revoke is inside the block above, in the same statement as the rename: a rename carries the
+-- function's ACL with it, so a grant made on the old name outside the migrations would land on the
+-- body that writes a company, a membership and a chart with no wrapper in front of it, and leaving
+-- even one statement between the rename and the revoke leaves that window open. `revoke ... from
+-- public` is what covers a role the file has never heard of: PUBLIC's default EXECUTE is held by
+-- every role, so removing it removes the third role, not just the three named ones. Measured after
+-- the file, for every non-system role in pg_roles: has_function_privilege(... 'EXECUTE') is false
+-- everywhere but the owner, and pg_default_acl holds no entry for schema private.
 
 -- Same parameter names and defaults as the impl it wraps. A wrapper that changes the signature
 -- is not transparent: a call with three arguments stopped resolving the moment the fifth argument
@@ -484,16 +490,7 @@ declare
   _out jsonb;
   _new uuid;
   _keys integer;
-  _held_before uuid[];
 begin
-  -- The memberships this user already holds, read before the impl runs. The check after the
-  -- report uses it: membership alone proves the user belongs to the company, not that this call is
-  -- what put them there, and a report naming an old company of theirs would pass on membership
-  -- alone. Only a company the user did not belong to before the call is a company this call made.
-  select coalesce(array_agg(ut.tenant_id), '{}'::uuid[]) into _held_before
-    from public.user_tenants ut
-   where ut.user_id = _uid;
-
   _out := private.provision_tenant_core_impl(_uid, _company_name, _owner_full_name, _slug, _trial_days);
 
   -- The impl returns the provisioning report, not the id: tenant_id is in the report, and _tid is
@@ -523,10 +520,19 @@ begin
             hint = 'التجهيز بيكتب جوّا شركة؛ لازم يكون المستخدم عضوًا فيها قبل الكتابة، مش بعدها.';
   end if;
 
-  if _new = any(_held_before) then
-    raise exception 'PROVISION_NOT_CREATED: الشركة % كان المستخدم عضوًا فيها قبل النداء — التجهيز بيعمل شركة جديدة، مش بيرجّع قديمة', _new
+  -- The company row itself, not the membership: tenants.created_at defaults to now(), which is the
+  -- transaction's start, so a row created by this transaction carries it and a row that existed
+  -- before does not. Measured: inside a subtransaction and in a plain transaction, a row inserted
+  -- in the same transaction reads created_at = now() (true) and an existing company reads false.
+  -- What this proves is the row was created in this transaction - not that this wrapper created it,
+  -- and not that no other call in the same transaction created it first. What it does not cover: a
+  -- caller that inserts tenants with an explicit created_at in the past is refused, which is the
+  -- direction to fail in.
+  if not exists (select 1 from public.tenants t
+                  where t.id = _new and t.created_at = now()) then
+    raise exception 'PROVISION_NOT_CREATED: الشركة % مش متعملة في المعاملة دي — التجهيز بيعمل شركة جديدة، مش بيرجّع قديمة', _new
       using errcode = '23514',
-            hint = 'العضوية كانت موجودة قبل ما الـimpl تشتغل، فمفيش دليل إن الشركة دي اتعملت في النداء ده.';
+            hint = 'صف الشركة created_at مش وقت المعاملة، يعني الشركة كانت موجودة قبل النداء.';
   end if;
 
   perform private.seed_posting_accounts_v2(_new, true);
