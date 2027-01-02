@@ -1,4 +1,4 @@
--- 20270102150000_stock_tenant_consistency
+-- 20270102160000_stock_tenant_consistency
 --
 -- The hole: a delivery-note item in company A could take stock from a product, a
 -- warehouse or a variant that belongs to company B. Nothing in the schema connected the
