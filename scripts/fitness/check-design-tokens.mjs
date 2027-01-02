@@ -158,6 +158,10 @@ for (const [file, hits] of Object.entries(current)) {
 
 const fixed = [];
 for (const [file, hits] of Object.entries(baseline)) {
+  // `_note` documents the reasons. It is a string, not a file: iterating it
+  // walked its characters and counted the digits in it as entries that "can be
+  // tightened", so the number this prints was wrong.
+  if (file.startsWith("_")) continue;
   for (const [key, budget] of Object.entries(hits)) {
     const now = (current[file] || {})[key] || 0;
     if (now < budget) fixed.push(`${file} (${key}: ${budget} → ${now})`);
