@@ -12,6 +12,7 @@ import { customerRepository } from "@/lib/repositories/customerRepository";
 import { customerSearchRepo } from "@/lib/repositories/customerSearchRepo";
 import type { SortConfig } from "@/hooks/useTableSort";
 import type { ColumnFilters } from "@/components/ui/column-filter";
+import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
 
 interface UseCustomerListOptions {
   debouncedSearch: string;
@@ -45,6 +46,10 @@ export function useCustomerList(options: UseCustomerListOptions) {
     columnFilters = {},
   } = options;
 
+  // Money is a field permission: without it the query must not carry the two
+  // money columns at all, so the answer is part of the query identity.
+  const { canSeeCustomerMoney } = useMoneyVisibility();
+
   const columnFiltersKey = JSON.stringify(columnFilters);
   const filterKey = [
     debouncedSearch,
@@ -76,6 +81,7 @@ export function useCustomerList(options: UseCustomerListOptions) {
       pageSize,
       sortConfig.key,
       sortConfig.direction,
+      canSeeCustomerMoney,
     ],
     placeholderData: keepPreviousData,
     queryFn: () =>
@@ -96,6 +102,7 @@ export function useCustomerList(options: UseCustomerListOptions) {
           direction: sortConfig.direction,
         },
         { page: currentPage, pageSize },
+        { includeMoney: canSeeCustomerMoney },
       ),
   });
 

@@ -6,6 +6,7 @@ import type { ExportOptions } from "@/components/customers/dialogs/CustomerExpor
 import { customerRepository } from "@/lib/repositories/customerRepository";
 import { customerSearchRepo } from "@/lib/repositories/customerSearchRepo";
 import { formatNumber } from "@/lib/format";
+import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
 
 interface UseCustomerExportParams {
   filters: {
@@ -43,6 +44,9 @@ export function useCustomerExport({
   filters,
   sortConfig,
 }: UseCustomerExportParams) {
+  // The export prints the balance column, so it asks for it only when the field
+  // permission allows it; otherwise the column is absent from the rows and blank.
+  const { canSeeCustomerMoney } = useMoneyVisibility();
   const handleExport = useCallback(
     async (options: ExportOptions) => {
       const hasPermission = await verifyPermissionOnServer("customers", "view");
@@ -90,6 +94,7 @@ export function useCustomerExport({
               direction: sortConfig.direction,
             },
             { page: 1, pageSize: 5000 },
+            { includeMoney: canSeeCustomerMoney },
           );
           data = result.data || [];
         } else {

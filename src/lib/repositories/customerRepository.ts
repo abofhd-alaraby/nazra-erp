@@ -151,6 +151,7 @@ export const customerRepository = {
     filters: CustomerFilters,
     sort: CustomerSort,
     pagination: CustomerPagination,
+    options?: { includeMoney?: boolean },
   ): Promise<{ data: Customer[]; count: number }> {
     // العمودين الماليين مسحوبين الصلاحية: الترتيب بيهم بيرمي permission denied.
     const sortColumn =
@@ -172,7 +173,33 @@ export const customerRepository = {
 
     const { data, count, error } = await query;
     if (error) throw error;
-    return { data: (data || []) as Customer[], count: count || 0 };
+
+    const rows = (data || []) as Customer[];
+    // current_balance and credit_limit are not in CUSTOMER_SELECT. A caller that may
+    // see money asks for them here, from the masked view, and only then are they part
+    // of the response: a caller without the field permission gets rows that do not
+    // carry the columns at all, so the screen cannot print a zero it did not read.
+    if (options?.includeMoney && rows.length > 0) {
+      const { data: money } = await supabase
+        .from("customers_safe")
+        .select("id, current_balance, credit_limit")
+        .in(
+          "id",
+          rows.map((row) => row.id),
+        );
+      const byId = new Map(
+        (money || []).map((m) => [m.id, m] as const),
+      );
+      for (const row of rows) {
+        const m = byId.get(row.id);
+        if (m) {
+          row.current_balance = m.current_balance;
+          row.credit_limit = m.credit_limit;
+        }
+      }
+    }
+
+    return { data: rows, count: count || 0 };
   },
 
   async findById(id: string): Promise<Customer | null> {
