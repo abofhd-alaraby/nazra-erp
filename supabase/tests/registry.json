@@ -1,0 +1,61 @@
+{
+  "$comment": "Every file in supabase/tests is listed here. class=gate runs in CI through scripts/db/run-sql-tests.mjs on the database db-gates.yml builds from this commit's migrations. class=measurement is not run by CI and must say why. class=runner is a shell wrapper that runs registered gates. scripts/db/check-sql-test-registry.mjs fails when a file is missing from this list, when a listed file is gone, or when any file sets ON_ERROR_STOP off.",
+  "tests": [
+    {
+      "file": "accept_measurement_copy.sql",
+      "class": "measurement",
+      "reason": "It measures the H01 acceptance package on a copy of a database that already has three existing auth users who are members of no company, and its expectations are the printed lines of an acceptance run a human reads. It cannot run on a database built from migrations alone because those three users do not exist there, and creating them would change what it measures. It now fails loudly instead of continuing: ON_ERROR_STOP on, an abort when u1/u2/u3 are not passed, and the stated expectations are assertions.",
+      "nextStep": "To make it a gate, give it its own three users as fixtures and turn the remaining printed expectations into assertions - then move it to class=gate."
+    },
+    {
+      "file": "expense_decision_gate.sql",
+      "class": "gate",
+      "asserts": "no grant reachable by anon or authenticated lets a decision on an expense be written"
+    },
+    {
+      "file": "run_expense_decision_checks.sh",
+      "class": "runner",
+      "runs": [
+        "expense_decision_gate.sql",
+        "test_expense_decision_actor.sql"
+      ]
+    },
+    {
+      "file": "test_expense_decision_actor.sql",
+      "class": "gate",
+      "asserts": "the approve and reject paths record the verified actor, the creator cannot decide their own expense, a failed audit write takes the decision with it, and decide_expense is service-role only"
+    },
+    {
+      "file": "test_invoice_posting_idempotency.sql",
+      "class": "measurement",
+      "reason": "Converted from a probe (it set ON_ERROR_STOP off, used a fake identity and a document that does not exist, and exited 0 while failing with 'Not authenticated'). It is now a real assertion test, but it does not pass on a database built from migrations alone: posting a purchase invoice needs a company whose posting_account_map carries INVENTORY, VAT_RECEIVABLE, GR_IR_CLEARING and PURCHASE_DISCOUNT, and provision_tenant on this build maps 5 keys while private.seed_posting_accounts maps 15 - measured 2027-01-02 on a clean build, JOURNAL_FAILED: missing_account_mapping. That is a provisioning defect, not a test defect, and the test is what found it.",
+      "nextStep": "Fix provisioning so a new company gets all fifteen keys (test_provision_posting_keys asserts the seed maps them; provision_tenant still reports posting_keys: 5), then move this file to class=gate."
+    },
+    {
+      "file": "test_new_user_role.sql",
+      "class": "gate",
+      "asserts": "a brand-new signup becomes admin of the company it provisions, and an invited user who already has a default company is not given admin"
+    },
+    {
+      "file": "test_payment_idempotency.sql",
+      "class": "measurement",
+      "reason": "Converted from a probe (it printed counts and two calls that both returned null, and exited 0). Making it an assertion test needs a supplier and a cash register in a company whose posting map resolves, and the same provisioning gap that blocks test_invoice_posting_idempotency blocks it: on a clean build the journal for a supplier payment cannot resolve its accounts, so the test would assert a behaviour the build cannot produce for a reason unrelated to idempotency.",
+      "nextStep": "Same prerequisite as test_invoice_posting_idempotency: a company provisioned with all fifteen posting keys. Then assert one payment row and one journal for two calls with the same reference, and move it to class=gate."
+    },
+    {
+      "file": "test_payment_posting_functions.sql",
+      "class": "gate",
+      "asserts": "the payment posting functions exist and behave: a cash payment writes a payment row and a two-line journal and moves invoices.paid_amount, and each refusal path returns its own code"
+    },
+    {
+      "file": "test_provision_posting_keys.sql",
+      "class": "gate",
+      "asserts": "a freshly provisioned company has an account for every posting key the code calls"
+    },
+    {
+      "file": "test_role_matrix.sql",
+      "class": "gate",
+      "asserts": "with a real session per role, every role reads only its own company's rows, an admin session reads the rows that exist (the positive control that makes the zeros mean something), and a user with no membership reads nothing"
+    }
+  ]
+}

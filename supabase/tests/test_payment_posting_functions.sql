@@ -10,11 +10,53 @@
 -- التشغيل: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/test_payment_posting_functions.sql
 
 begin;
+\set ON_ERROR_STOP on
 
 -- log_activity()/guard_tenant_write() بيحوّلوا current_setting لـjson، والاتصال المباشر
 -- بيسيب القيم فاضية فالتحويل بيرمي. الاختبار مش بيقيس العيب ده.
 select set_config('request.headers', '{}', true);
-select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
+-- الهوية: مستخدم حقيقي في الشركة الافتراضية بدور admin. الهوية الوهمية 1111… كانت بتوقف
+-- الاختبار عند حارس الحساب قبل أول تأكيد، فالفشل مكانش عن الدفع.
+do $$
+declare
+  t uuid := 'a0000000-0000-0000-0000-000000000001';
+  u uuid;
+begin
+  if not exists (select 1 from public.tenants where id = t) then
+    raise exception 'FIXTURE FAILED: الشركة الافتراضية % مش موجودة على القاعدة دي', t;
+  end if;
+  select ut.user_id into u from public.user_tenants ut where ut.tenant_id = t and ut.is_default limit 1;
+  if u is null then
+    u := 'b0000000-0000-4000-8000-000000000001';
+    insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data, created_at, updated_at)
+    values (u, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+            'sql-test-payment@nazra-test.local', 'x', now(), '{"full_name":"مستخدم اختبار الدفع"}', now(), now());
+    insert into public.profiles (id, full_name, is_active) values (u, 'مستخدم اختبار الدفع', true)
+      on conflict (id) do update set is_active = true;
+    insert into public.user_tenants (user_id, tenant_id, role, is_default) values (u, t, 'admin', true);
+    insert into public.user_roles (user_id, role, tenant_id) values (u, 'admin', t);
+  end if;
+  -- مفاتيح الترحيل: الشركة الافتراضية على بناء من الريبو مالهاش الحسابات اللي الترحيل
+  -- بيحلها (INVENTORY · VAT_RECEIVABLE · GR_IR_CLEARING · PURCHASE_DISCOUNT)، فالاختبار
+  -- كان بيوقف بـNOT_FOUND جوه approve_invoice_posted قبل أول تأكيد — عيب مالهوش دعوة بالدفع.
+  -- بنزرع الحسابات الناقصة ثم المفاتيح، زي ما تجهيز شركة بيعمل.
+  insert into public.chart_of_accounts (tenant_id, code, name, account_type, normal_balance)
+  select t, v.code, v.name, v.atype::public.account_type, v.nb::public.balance_type
+    from (values
+      ('1110','النقدية','asset','debit'), ('1120','البنك','asset','debit'),
+      ('1130','ذمم العملاء','asset','debit'), ('1140','المخزون','asset','debit'),
+      ('2110','ذمم الموردين','liability','credit'), ('2120','ضريبة مستحقة','liability','credit'),
+      ('4100','إيرادات','revenue','credit'), ('4110','خصم مبيعات مسموح به','revenue','debit'),
+      ('5100','تكلفة المبيعات','expense','debit'), ('5900','مصروفات أخرى','expense','debit'),
+      ('1.1.6','ضريبة قيمة مضافة (مدخلات)','asset','debit'),
+      ('2.1.5','بضاعة في الطريق','asset','debit'),
+      ('4.2.2','خصم المشتريات المكتسب','revenue','credit')
+    ) as v(code, name, atype, nb)
+   where not exists (select 1 from public.chart_of_accounts c where c.tenant_id = t and c.code = v.code);
+  perform private.seed_posting_accounts(t);
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', u::text, true);
+end $$;
 
 do $$
 declare
@@ -22,10 +64,22 @@ declare
   t2 uuid;
   c uuid; p uuid; reg uuid; reg_off uuid; reg2 uuid;
   inv uuid; inv_draft uuid; inv2 uuid;
+  jdate date;
   r jsonb; pay uuid; j uuid;
   paid_before numeric; paid_after numeric; st public.payment_status;
   ok boolean;
 begin
+  -- تاريخ الحركة: جوّه فترة مالية مفتوحة. التاريخ الثابت بيسقط لما السنة المالية تتغيّر،
+  -- وتريجر enforce_fiscal_period_open بيرفض أي تاريخ برّا الفترات.
+  select least(greatest(p.start_date, current_date), p.end_date) into jdate
+    from public.fiscal_periods p
+   where p.tenant_id = t and p.status = 'open'
+   order by (p.start_date <= current_date and p.end_date >= current_date) desc, p.start_date desc
+   limit 1;
+  if jdate is null then
+    raise exception 'FIXTURE FAILED: مفيش فترة مالية مفتوحة للشركة %', t;
+  end if;
+
   select id into c from public.customers where tenant_id = t limit 1;
   if c is null then insert into public.customers(tenant_id,name) values (t,'عميل') returning id into c; end if;
   select id into p from public.products where tenant_id = t limit 1;
@@ -42,7 +96,7 @@ begin
 
   -- ===== 1) المسار السليم: دفعة نقدية على فاتورة معتمدة =====
   insert into public.invoices(tenant_id,invoice_number,customer_id,invoice_date,status,approval_status,total_amount,subtotal,paid_amount)
-    values (t,'E2E-INV-1',c,current_date,'draft','pending',200,200,0) returning id into inv;
+    values (t,'E2E-INV-1',c,jdate,'draft','pending',200,200,0) returning id into inv;
   insert into public.invoice_items(tenant_id,invoice_id,product_id,quantity,unit_price,total_price)
     values (t,inv,p,2,100,200);
   perform public.approve_invoice_posted(inv);
@@ -50,7 +104,7 @@ begin
 
   r := public.create_payment_posted(jsonb_build_object(
         'invoice_id', inv, 'customer_id', c, 'amount', 100, 'payment_method', 'cash',
-        'payment_date', current_date, 'cash_register_id', reg, 'reference_number','E2E-1','notes','اختبار'));
+        'payment_date', jdate, 'cash_register_id', reg, 'reference_number','E2E-1','notes','اختبار'));
   pay := (r->>'payment_id')::uuid; j := (r->>'journal_id')::uuid;
 
   if pay is null then raise exception 'ASSERTION FAILED: create_payment_posted ما رجّعتش payment_id'; end if;
@@ -82,7 +136,7 @@ begin
   begin
     perform public.create_payment_posted(jsonb_build_object(
       'invoice_id', inv, 'amount', 100.01, 'payment_method', 'cash',
-      'payment_date', current_date, 'cash_register_id', reg));
+      'payment_date', jdate, 'cash_register_id', reg));
   exception when others then
     if sqlerrm like 'AMOUNT_EXCEEDS_DUE%' then ok := true; else raise exception 'ASSERTION FAILED: متوقع AMOUNT_EXCEEDS_DUE وطلع: %', sqlerrm; end if;
   end;
@@ -94,12 +148,12 @@ begin
 
   -- ===== 3) سلبي: فاتورة مش معتمدة =====
   insert into public.invoices(tenant_id,invoice_number,customer_id,invoice_date,status,approval_status,total_amount,subtotal,paid_amount)
-    values (t,'E2E-INV-DRAFT',c,current_date,'draft','pending',50,50,0) returning id into inv_draft;
+    values (t,'E2E-INV-DRAFT',c,jdate,'draft','pending',50,50,0) returning id into inv_draft;
   ok := false;
   begin
     perform public.create_payment_posted(jsonb_build_object(
       'invoice_id', inv_draft, 'amount', 10, 'payment_method', 'cash',
-      'payment_date', current_date, 'cash_register_id', reg));
+      'payment_date', jdate, 'cash_register_id', reg));
   exception when others then
     if sqlerrm like 'INVOICE_NOT_APPROVED%' then ok := true; else raise exception 'ASSERTION FAILED: متوقع INVOICE_NOT_APPROVED وطلع: %', sqlerrm; end if;
   end;
@@ -111,7 +165,7 @@ begin
   begin
     perform public.create_payment_posted(jsonb_build_object(
       'invoice_id', inv, 'amount', 10, 'payment_method', 'cash',
-      'payment_date', current_date, 'cash_register_id', reg_off));
+      'payment_date', jdate, 'cash_register_id', reg_off));
   exception when others then
     if sqlerrm like 'REGISTER_INACTIVE%' then ok := true; else raise exception 'ASSERTION FAILED: متوقع REGISTER_INACTIVE وطلع: %', sqlerrm; end if;
   end;
@@ -135,14 +189,14 @@ begin
   perform set_config('request.jwt.claims',
     json_build_object('sub','11111111-1111-1111-1111-111111111111','role','authenticated','tenant_id',t2)::text, true);
   insert into public.invoices(tenant_id,invoice_number,customer_id,invoice_date,status,approval_status,total_amount,subtotal,paid_amount)
-    values (t2,'E2E-INV-T2',c,current_date,'draft','pending',50,50,0) returning id into inv2;
+    values (t2,'E2E-INV-T2',c,jdate,'draft','pending',50,50,0) returning id into inv2;
   perform set_config('request.jwt.claims',
     json_build_object('sub','11111111-1111-1111-1111-111111111111','role','authenticated','tenant_id',t)::text, true);
   ok := false;
   begin
     perform public.create_payment_posted(jsonb_build_object(
       'invoice_id', inv2, 'amount', 10, 'payment_method', 'cash',
-      'payment_date', current_date, 'cash_register_id', reg));
+      'payment_date', jdate, 'cash_register_id', reg));
   exception when others then
     if sqlerrm like 'NOT_FOUND%' then ok := true; else raise exception 'ASSERTION FAILED: متوقع NOT_FOUND وطلع: %', sqlerrm; end if;
   end;
@@ -163,7 +217,7 @@ begin
   begin
     perform public.create_payment_posted(jsonb_build_object(
       'invoice_id', inv, 'amount', 10, 'payment_method', 'bank_transfer',
-      'payment_date', current_date, 'cash_register_id', reg2));
+      'payment_date', jdate, 'cash_register_id', reg2));
   exception when others then
     if sqlerrm like 'REGISTER_TENANT_MISMATCH%' then ok := true; else raise exception 'ASSERTION FAILED: متوقع REGISTER_TENANT_MISMATCH وطلع: %', sqlerrm; end if;
   end;
@@ -175,7 +229,7 @@ begin
   begin
     perform public.create_payment_posted(jsonb_build_object(
       'invoice_id', inv, 'amount', 'abc', 'payment_method', 'cash',
-      'payment_date', current_date, 'cash_register_id', reg));
+      'payment_date', jdate, 'cash_register_id', reg));
   exception when others then
     if sqlerrm like 'INVALID_AMOUNT%' then ok := true;
     else raise exception 'ASSERTION FAILED: متوقع INVALID_AMOUNT وطلع: %', sqlerrm; end if;
@@ -187,7 +241,7 @@ begin
   begin
     perform public.create_payment_posted(jsonb_build_object(
       'invoice_id', inv, 'amount', 10, 'payment_method', 'crypto',
-      'payment_date', current_date, 'cash_register_id', reg));
+      'payment_date', jdate, 'cash_register_id', reg));
   exception when others then
     if sqlerrm like 'INVALID_PAYMENT_METHOD%' then ok := true;
     else raise exception 'ASSERTION FAILED: متوقع INVALID_PAYMENT_METHOD وطلع: %', sqlerrm; end if;
@@ -200,7 +254,7 @@ begin
   begin
     perform public.create_payment_posted(jsonb_build_object(
       'invoice_id', 'not-a-uuid', 'amount', 10, 'payment_method', 'cash',
-      'payment_date', current_date, 'cash_register_id', reg));
+      'payment_date', jdate, 'cash_register_id', reg));
   exception when others then
     if sqlerrm like 'INVALID_INVOICE_ID%' then ok := true;
     else raise exception 'ASSERTION FAILED: متوقع INVALID_INVOICE_ID وطلع: %', sqlerrm; end if;
@@ -222,7 +276,7 @@ begin
   begin
     perform public.create_payment_posted(jsonb_build_object(
       'invoice_id', inv, 'amount', 10, 'payment_method', 'cash',
-      'payment_date', current_date, 'cash_register_id', reg, 'customer_id', 'not-a-uuid'));
+      'payment_date', jdate, 'cash_register_id', reg, 'customer_id', 'not-a-uuid'));
   exception when others then
     if sqlerrm like 'INVALID_CUSTOMER_ID%' then ok := true;
     else raise exception 'ASSERTION FAILED: متوقع INVALID_CUSTOMER_ID وطلع: %', sqlerrm; end if;
@@ -233,7 +287,7 @@ begin
   begin
     perform public.create_payment_posted(jsonb_build_object(
       'invoice_id', inv, 'amount', 10, 'payment_method', 'cash',
-      'payment_date', current_date, 'cash_register_id', 'not-a-uuid'));
+      'payment_date', jdate, 'cash_register_id', 'not-a-uuid'));
   exception when others then
     if sqlerrm like 'INVALID_CASH_REGISTER_ID%' then ok := true;
     else raise exception 'ASSERTION FAILED: متوقع INVALID_CASH_REGISTER_ID وطلع: %', sqlerrm; end if;
