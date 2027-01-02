@@ -1,0 +1,38 @@
+# مقتطف جاهز للصق في .github/workflows/ci.yml داخل جوب `w2d1-guard`، بعد خطوة
+# «عدد نقاط تأكيد الحزمة» وقبل `tenant-guard:`.
+# السبب إنه مش على الفرع: التوكن بلا صلاحية Workflows، وجيت هب بيرفض تعديل
+# أي ملف تحت .github/workflows.
+#
+# السلوك: بتشغّل بوابات #105 الأربع **لما تبقى موجودة على الشجرة**، وبتعلن
+# الغياب صريح قبل كده. أول ما #105 ينزل، البوابة الحمرا على #101 معناها
+# «الترحيلين مش معلنين» — إشارة حقيقية مش عطل.
+
+      # (٢ يناير) التعايش مع #105: بواباته الأربع (ثبات الترحيل المطبَّق · أوامر psql
+      # الممنوعة · بصمات الحُرّاس · نمط DROP+CREATE بلا REVOKE) مش على main لسه.
+      # الخطوة بتشغّلها **لما تبقى موجودة**، وبتعلن الغياب صريح بدل ما تفشل على فرع
+      # مش بتاعها. أول ما #105 ينزل، البوابات بتشتغل هنا تلقائيًا — وشرط التعايش
+      # المكتوب في تقرير #101: ترحيلات #101 الجديدة لازم تتعلن في
+      # `scripts/db/migrations-declared-new.txt` على #105.
+      - name: التعايش مع بوابات #105 (بتشتغل لما تنزل على main)
+        run: |
+          set -uo pipefail
+          found=0
+          missing=""
+          for c in check-migration-immutability check-migration-meta-commands check-guard-fingerprints check-drop-function-revoke-pattern; do
+            if [ ! -f "scripts/db/$c.mjs" ]; then missing="$missing $c"; continue; fi
+            if [ "$c" = "check-migration-immutability" ] && [ -f .git/shallow ]; then
+              git fetch --unshallow --no-tags --quiet || true
+              if [ -f .git/shallow ]; then
+                echo "::notice::$c متخطاة: النسخة shallow والتاريخ الكامل مش متاح"
+                continue
+              fi
+            fi
+            found=$((found + 1))
+            echo "== $c"
+            node "scripts/db/$c.mjs" || exit 1
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "::notice::بوابات #105 لسه مش على الشجرة:$missing — التعايش مقيس في تقرير #101 ومتسجل كشرط على #105"
+          else
+            echo "::notice::اتشغّل $found من 4 بوابات #105"
+          fi
