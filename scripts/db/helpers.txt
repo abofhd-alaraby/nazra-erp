@@ -1,0 +1,4 @@
+# Scripts under scripts/db/ that are not gates: build helpers a workflow runs for the database
+# itself, and modules gates import. Listed here so "everything in scripts/db/ is classified" stays
+# a fact rather than a guess.
+scripts/db/build-local-db.mjs
