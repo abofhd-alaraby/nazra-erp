@@ -215,7 +215,13 @@ jobs:
   # القرار جوه خطوة مش `paths` على الـjob: الـjob المتخطي بيطلع check بحالة skipped،
   # والـcheck المتخطي المطلوب على main بيمنع الدمج. كده الـcheck بيرجّع نتيجة على كل PR.
   phase1a-measurement:
-    name: Phase 1a measurement
+    # The name carries the state. The measurement script
+    # (supabase/tests/measure_phase1_signup_lockdown.sql) is not on main yet, so on a
+    # commit without it this job reports success after doing nothing but printing a
+    # notice. A green check called "Phase 1a measurement" reads as "the measurement
+    # passed" when nothing was measured, so the label says what it is: informational,
+    # not a gate. Rename it back the day the script lands and the job actually runs.
+    name: Phase 1a measurement [informational]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
