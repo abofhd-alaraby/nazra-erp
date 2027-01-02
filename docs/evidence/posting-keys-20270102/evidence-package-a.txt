@@ -1,0 +1,80 @@
+=== [1] clean build from 53d740a9, no package
+migrations: 342 applied, 5 declared exceptions, 0 undeclared
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+                     check_name                     |  measured   | expected | verdict |                                                                   why                                                                    
+----------------------------------------------------+-------------+----------+---------+------------------------------------------------------------------------------------------------------------------------------------------
+ chart_of_accounts بلا مالك                         | 27          | 0        | FAIL    | كل حساب لازم يكون مملوك لشركة
+ posting_account_map بيشاور على حساب مش بتاع الشركة | 10          | 0        | FAIL    | مفتاح ترحيل على حساب شركة تانية
+ posting_account_map بيشاور على حساب مش موجود       | 0           | 0        | PASS    | مفتاح بيشاور على حساب محذوف
+ دوال بتستخدم مفتاح مش في القائمة المسموحة          | NO_KEY_LIST | 0        | FAIL    | مفتاح مش في private.posting_key_account — NO_KEY_LIST: الشرط المسبق للفحص مش موجود، فمفيش قياس (مش نجاح)
+ مفاتيح على كود حساب مخالف للقائمة                  | NO_KEY_LIST | 0        | FAIL    | وجود المفتاح مش إثبات إن كوده صح — الفحص ده بيقارن الكود بالقائمة — NO_KEY_LIST: الشرط المسبق للفحص مش موجود، فمفيش قياس (مش نجاح)
+ الحارس على posting_account_map                     | NO_GUARD    | PASS     | FAIL    | مفتاح مخترع لازم يترفض، ومفتاح شرعي لازم يعدي — تجربة فعلية مش قراءة تعريف — NO_GUARD: الشرط المسبق للفحص مش موجود، فمفيش قياس (مش نجاح)
+ أرصدة حسابات مش مساوية لمجموع سطور القيود المرحّلة  | SKIPPED     | 0        | SKIPPED | current_balance مش متساوي مع الدفاتر — مفيش قيود مرحّلة على البناء ده، فالفحص ما اتشغّلش (مش نجاح)
+(7 rows)
+
+
+=== [2] apply the single-file package
+psql:supabase/migrations/20270103080000_posting_keys_and_chart_owner.sql:81: NOTICE:  CHART_OWNER ownerless_before=27
+psql:supabase/migrations/20270103080000_posting_keys_and_chart_owner.sql:81: NOTICE:  CHART_OWNER filled=27 onto=a0000000-0000-0000-0000-000000000001 ownerless_after=0
+psql:supabase/migrations/20270103080000_posting_keys_and_chart_owner.sql:147: NOTICE:  trigger "trg_posting_key_guard" for relation "public.posting_account_map" does not exist, skipping
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+                     check_name                     | measured | expected | verdict |                                               why                                                
+----------------------------------------------------+----------+----------+---------+--------------------------------------------------------------------------------------------------
+ chart_of_accounts بلا مالك                         | 0        | 0        | PASS    | كل حساب لازم يكون مملوك لشركة
+ posting_account_map بيشاور على حساب مش بتاع الشركة | 0        | 0        | PASS    | مفتاح ترحيل على حساب شركة تانية
+ posting_account_map بيشاور على حساب مش موجود       | 0        | 0        | PASS    | مفتاح بيشاور على حساب محذوف
+ دوال بتستخدم مفتاح مش في القائمة المسموحة          | 0        | 0        | PASS    | مفتاح مش في private.posting_key_account
+ مفاتيح على كود حساب مخالف للقائمة                  | 1        | 0        | FAIL    | وجود المفتاح مش إثبات إن كوده صح — الفحص ده بيقارن الكود بالقائمة
+ الحارس على posting_account_map                     | PASS     | PASS     | PASS    | مفتاح مخترع لازم يترفض، ومفتاح شرعي لازم يعدي — تجربة فعلية مش قراءة تعريف
+ أرصدة حسابات مش مساوية لمجموع سطور القيود المرحّلة  | SKIPPED  | 0        | SKIPPED | current_balance مش متساوي مع الدفاتر — مفيش قيود مرحّلة على البناء ده، فالفحص ما اتشغّلش (مش نجاح)
+(7 rows)
+
+--- the failing row itself (check 5):
+MISMATCH tenant=a0000000-0000-0000-0000-000000000001 key=SALES_DISCOUNT actual=4100 expected=4110
+
+=== [3] provision a new company
+"posting_keys": 15
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+                     check_name                     | measured | expected | verdict |                                               why                                                
+----------------------------------------------------+----------+----------+---------+--------------------------------------------------------------------------------------------------
+ chart_of_accounts بلا مالك                         | 0        | 0        | PASS    | كل حساب لازم يكون مملوك لشركة
+ posting_account_map بيشاور على حساب مش بتاع الشركة | 0        | 0        | PASS    | مفتاح ترحيل على حساب شركة تانية
+ posting_account_map بيشاور على حساب مش موجود       | 0        | 0        | PASS    | مفتاح بيشاور على حساب محذوف
+ دوال بتستخدم مفتاح مش في القائمة المسموحة          | 0        | 0        | PASS    | مفتاح مش في private.posting_key_account
+ مفاتيح على كود حساب مخالف للقائمة                  | 1        | 0        | FAIL    | وجود المفتاح مش إثبات إن كوده صح — الفحص ده بيقارن الكود بالقائمة
+ الحارس على posting_account_map                     | PASS     | PASS     | PASS    | مفتاح مخترع لازم يترفض، ومفتاح شرعي لازم يعدي — تجربة فعلية مش قراءة تعريف
+ أرصدة حسابات مش مساوية لمجموع سطور القيود المرحّلة  | SKIPPED  | 0        | SKIPPED | current_balance مش متساوي مع الدفاتر — مفيش قيود مرحّلة على البناء ده، فالفحص ما اتشغّلش (مش نجاح)
+(7 rows)
+
+NEW_COMPANY_MISMATCHES=0
+
+=== [4] atomicity: forced failure after all writes, before COMMIT
+migrations: 342 applied, 5 declared exceptions, 0 undeclared
+psql:/tmp/forced_failure.sql:367: ERROR:  FORCED_FAILURE_AFTER_ALL_WRITES
+ownerless=27
+key_table=NULL guard=0 constraint=1
+--- verify-rollback gate on pkgb (rolled back; exit 0 expected):
+psql:/downloads/verify-rollback.sql:33: NOTICE:  ROLLBACK_CHECK key_table_absent=t guard_absent=t constraint_present=t ownerless=27 (expected 27)
+psql:/downloads/verify-rollback.sql:33: NOTICE:  ROLLBACK_CHECK_PASS
+exit=0
+--- verify-rollback gate on pkga (applied; non-zero exit expected):
+psql:/downloads/verify-rollback.sql:33: NOTICE:  ROLLBACK_CHECK key_table_absent=f guard_absent=f constraint_present=f ownerless=0 (expected 27)
+psql:/downloads/verify-rollback.sql:33: ERROR:  ROLLBACK_CHECK_FAILED: private.posting_key_account still exists · trg_posting_key_guard still exists · posting_account_map_key_chk was not restored · ownerless=0, expected 27
+exit=3
+
+=== [5] test suite on pkga (8 files)
+done
+
+=== [6] forced defect: a guard that accepts everything (the check must fail AND leave no row)
+guard_rows_before=10
+ الحارس على posting_account_map | ACCEPTED_BOGUS | PASS | FAIL | مفتاح مخترع لازم يترفض، ومفتاح شرعي لازم يعدي — تجربة فعلية مش قراءة تعريف
+bogus_rows_after=0
+guard_rows_after=10
+--- restore the real guard on pkgd and re-run:
+ الحارس على posting_account_map | PASS | PASS | PASS | مفتاح مخترع لازم يترفض، ومفتاح شرعي لازم يعدي — تجربة فعلية مش قراءة تعريف
