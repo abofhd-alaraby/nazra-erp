@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "reviewed": "2027-01-02",
+  "note": "Reviewed data, one entry per table, with the reason and the writer. `system_written`: the table has no client write path by design, so the audit asks for the absence of one (X-3 policy, X-4 grant) instead of asking for four tenant-asserting policies — the only way an audit log satisfies the old question is by handing clients write access to it. `tenant_nullable_by_design`: tenant_id may be NULL because the row records an event that happens before a company resolves; the row must then carry a NOT NULL boolean column that says so, named in `explained_by`. A NULL with no explanation is still a finding.",
+  "system_written": {
+    "app_denial_log": {
+      "writer": "public.nz_app_record_denial",
+      "writer_migration": "supabase/migrations/20261227120000_app_denial_log.sql",
+      "reason": "Records a write the database refused. A client that could write the table could erase or forge its own denial.",
+      "client_write_path": "none measured: authenticated holds SELECT only; the only policy, app_denial_log_select_admin, is SELECT"
+    },
+    "invite_redemption_attempts": {
+      "writer": "public.redeem_invite",
+      "writer_migration": "supabase/migrations/20261228160000_h04_invites_and_overrides_audit.sql",
+      "reason": "Records every invite redemption attempt, including rejected ones. A client write path would let the attempt log be shaped by the client it is meant to catch.",
+      "client_write_path": "none measured: authenticated holds SELECT only; the only policy, invite_attempts_admin_read, is SELECT"
+    },
+    "repair_metrics_snapshot": {
+      "writer": "service_role (no public function writes it)",
+      "writer_migration": "supabase/migrations/20261229011000_repair_metrics_snapshot.sql",
+      "reason": "before/after measurements of a repair, written by the repair tooling under the service key. A client that could write it could fake a repair result.",
+      "client_write_path": "none measured: authenticated and anon hold no privilege on the table"
+    }
+  },
+  "tenant_nullable_by_design": {
+    "app_denial_log": {
+      "explained_by": "tenant_unresolved",
+      "how": "written column, NOT NULL, set by the writer to (tenant_id is null)"
+    },
+    "invite_redemption_attempts": {
+      "explained_by": "tenant_unresolved",
+      "how": "generated column, NOT NULL, always (tenant_id is null)"
+    },
+    "repair_metrics_snapshot": {
+      "explained_by": "tenant_unresolved",
+      "how": "generated column, NOT NULL, always (tenant_id is null)"
+    }
+  }
+}
