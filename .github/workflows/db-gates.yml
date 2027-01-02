@@ -40,6 +40,13 @@ jobs:
         name: Migration versions are unique
         run: node scripts/db/check-migration-versions.mjs
 
+      # Static, no database. The selftest runs first, then the gate reads the migrations.
+      - id: rollback-coverage
+        name: A migration that removes a component-called function ships a rollback
+        run: |
+          node scripts/db/check-migration-rollback-coverage.mjs --selftest
+          node scripts/db/check-migration-rollback-coverage.mjs
+
       - id: init
         name: Local Supabase config
         run: |
