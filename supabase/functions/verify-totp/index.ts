@@ -215,7 +215,19 @@ Deno.serve(async (req) => {
     }
 
     // Parse request body
-    const body: VerifyRequest = await req.json();
+    let body: VerifyRequest;
+    try {
+      body = await req.json();
+    } catch {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Invalid JSON body",
+          code: "INVALID_JSON",
+        }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
     const { action, totp_code, backup_code } = body;
 
     console.log(`[verify-totp] User ${userId} action: ${action}`);

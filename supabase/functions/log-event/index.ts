@@ -48,7 +48,48 @@ Deno.serve(async (req) => {
     }
     const userId = userData.user.id;
 
-    const body: LogPayload = await req.json();
+    // Rate limit: telemetry is high-volume by design, so the ceiling is generous but bounded.
+    // Without it an authenticated caller can inflate slow_queries_log without limit.
+    // 1s ceiling: this runs before the body is read, so a slow check would stall every call.
+    const { data: rateLimitAllowed, error: rateLimitError } = await supabase
+      .rpc("check_rate_limit", { _user_id: userId, _endpoint: "log-event" })
+      .abortSignal(AbortSignal.timeout(1000));
+    // Fail closed: a guard that falls through on error is worse than no guard.
+    if (rateLimitError) {
+      console.error("[log-event] check_rate_limit failed:", rateLimitError.message);
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Rate limit check failed",
+          code: "RATE_LIMIT_UNAVAILABLE",
+        }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+    if (rateLimitAllowed === false) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Rate limit exceeded",
+          code: "RATE_LIMITED",
+        }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    let body: LogPayload;
+    try {
+      body = await req.json();
+    } catch {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Invalid JSON body",
+          code: "INVALID_JSON",
+        }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
 
     if (!body.level || !body.message) {
       return new Response(

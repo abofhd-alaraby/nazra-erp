@@ -100,7 +100,19 @@ Deno.serve(async (req) => {
     }
 
     // Parse request body
-    const body: ApproveInvoiceRequest = await req.json();
+    let body: ApproveInvoiceRequest;
+    try {
+      body = await req.json();
+    } catch {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Invalid JSON body",
+          code: "INVALID_JSON",
+        }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
     const { invoice_id, action, rejection_reason } = body;
 
     console.log(

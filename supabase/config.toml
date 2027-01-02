@@ -1,37 +1,34 @@
 project_id = "nazra-local"
 
 [functions.validate-invoice]
-verify_jwt = false
+verify_jwt = true
 
 [functions.process-payment]
-verify_jwt = false
+verify_jwt = true
 
 [functions.approve-expense]
-verify_jwt = false
+verify_jwt = true
 
 [functions.stock-movement]
-verify_jwt = false
+verify_jwt = true
 
 [functions.approve-invoice]
-verify_jwt = false
+verify_jwt = true
 
 [functions.create-journal]
-verify_jwt = false
+verify_jwt = true
 
 [functions.verify-totp]
-verify_jwt = false
-
-[functions.event-dispatcher]
-verify_jwt = false
+verify_jwt = true
 
 [functions.log-event]
 verify_jwt = false
 
 [functions.restore-backup]
-verify_jwt = false
+verify_jwt = true
 
 [functions.rollback-restore]
-verify_jwt = false
+verify_jwt = true
 
 [functions.og-image]
 verify_jwt = false
