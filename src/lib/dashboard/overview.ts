@@ -198,7 +198,9 @@ export function describeTenantRepairError(
   return {
     retry: false,
     error: new Error(outcome.message ?? "", {
-      cause: { status: status ?? null, payload: details ?? null },
+      // `details` هو رد الإصلاح **المتحلّل** اللي العميل قراه (الفلاج `profile_active_null`
+      // والحالة)، مش رد الخادم الخام — الاسم بيقول اللي هو.
+      cause: { status: status ?? null, details: details ?? null },
     }),
   };
 }

@@ -77,14 +77,13 @@ if [ "$ROWS" -lt 1 ]; then
 fi
 echo "MODE=attached-db · user_tenants rows=$ROWS · migration=$(basename "$MIG")"
 
-data_fp() {
-  psql "$DB" -X -At -c "
-    select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (
+# نص واحد للبصمة: الضبط السالب (M4b) والقياس (M4/M8) لازم يقيسوا **نفس التعبير**.
+# لو اتكتب مرتين، تعديل في واحد بيسيب التاني بيقيس نسخة قديمة ويقول «الضبط شغّال».
+DATA_SQL="select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (
       select 'ut:' || t::text as x from public.user_tenants t
       union all
-      select 'pf:' || p::text from public.profiles p
-    ) s" 2>/dev/null
-}
+      select 'pf:' || p::text from public.profiles p) s"
+data_fp() { psql "$DB" -X -At -c "$DATA_SQL" 2>/dev/null; }
 schema_fp() {
   psql "$DB" -X -At -f scripts/w2-schema-fingerprint.sql 2>/dev/null | sort > "$1"
   echo "lines=$(wc -l < "$1") md5=$(md5sum < "$1" | cut -d' ' -f1)"
@@ -125,16 +124,12 @@ DATA_BEFORE=$(data_fp)
 # ثابتة وM8 بتعدّي كذب.
 NEG=$(psql "$DB" -X -At -c "
 begin;
-select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (
-  select 'ut:' || t::text as x from public.user_tenants t
-  union all select 'pf:' || p::text from public.profiles p) z;
+$DATA_SQL;
 update public.user_tenants
    set is_default = case when is_default then false else true end
  where (user_id, tenant_id) = (select user_id, tenant_id from public.user_tenants
                                 order by user_id, tenant_id limit 1);
-select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (
-  select 'ut:' || t::text as x from public.user_tenants t
-  union all select 'pf:' || p::text from public.profiles p) z;
+$DATA_SQL;
 rollback;" 2>/dev/null)
 # بس سطور الـmd5: `psql -At` بيطبع كمان وسوم الأوامر (`BEGIN` · `UPDATE 1` ·
 # `ROLLBACK`)، وأول نسخة من الفحص ده قارنت «BEGIN» بـmd5 — عدّت وهي مش قايسة حاجة.

@@ -143,8 +143,12 @@ describe("مسار إصلاح العضوية الافتراضية", () => {
       "utf8",
     );
     const fromJson = [...sql.matchAll(/'status',\s*'([a-z_]+)'/g)].map((m) => m[1]);
-    // آخر حالة بتتولد من CASE مش من حرف ثابت
-    const fromCase = [...sql.matchAll(/(?:then|else)\s+'(repaired|ok)'/g)].map(
+    // آخر حالة بتتولد من CASE مش من حرف ثابت. (مراجعة ٢ يناير) القايمة البيضا
+    // `'(repaired|ok)'` كانت بتخلي أي حالة جديدة تطلع من فرع `CASE` (زي
+    // `then 'skipped'`) تفوت الاتنين: `'status',` متبوع بـ`case` مش بنص، والحالة
+    // الجديدة مش في القايمة — فالمجموعة تفضل تساوي القايمة والاختبار يعدّي.
+    // النمط بقى أي حرف صغير بعد then/else، فالحالة الجديدة بتفشل بصوت عالي.
+    const fromCase = [...sql.matchAll(/(?:then|else)\s+'([a-z_]+)'/g)].map(
       (m) => m[1],
     );
     const server = [...new Set([...fromJson, ...fromCase])].sort();
