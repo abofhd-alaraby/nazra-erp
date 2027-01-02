@@ -1,0 +1,105 @@
+name: W2-D1 gate
+
+# بوابة حزمة #96 على أي PR: بناء نضيف → بصمة → تطبيق ميجريشن D1 → بصمة →
+# اختبارات سلوكية على القاعدة اللي بعد الميجريشن (أثر إيجابي مقيس) → تراجع →
+# بصمة. الشرط: بعد التراجع **صفر أثر** (الجداول والقيود والمنح كلها ترجع)،
+# والتعريف يرجع بالـmd5، وجدول اللقطة يتشال.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  d1:
+    name: W2-D1
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Local Supabase config
+        run: |
+          if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+
+      # (زي بوابة الموجة ٢) الميجريشن بيتنقل برّه **قبل** البناء: البناء بيطبّق كل
+      # الترحيلات، فلو D1 فضل مكانه اللقطة بتتعمل في البناء والخطوة اللي بعده
+      # بتحاول تطبّقه تاني — والحارس بيرفض (وده صح).
+      - name: استبعاد ميجريشن D1 من البناء
+        run: |
+          mkdir -p /tmp/w2d1
+          mv supabase/migrations/20261231016000_w2_d1_dashboard_tenant_scope.sql /tmp/w2d1/
+          ls -la /tmp/w2d1/
+
+      - name: Build the database from this commit's migrations
+        run: bash scripts/w2-db-build.sh start+reset
+
+      - name: بصمة → ميجريشن → اختبارات → تراجع → بصمة
+        run: |
+          set -euo pipefail
+          dburl() { npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p'; }
+          fp() { psql "$(dburl)" -X -At -f scripts/w2-schema-fingerprint.sql | sort > "$1"; echo "$1 lines=$(wc -l < "$1")"; }
+
+          DBU=$(dburl)
+          if [ -z "$DBU" ]; then echo "::error::W2-D1: مقدرتش أقرا DB_URL من supabase status"; exit 2; fi
+          if ! psql "$DBU" -X -q -v ON_ERROR_STOP=1 -f scripts/w2d1-fixture.sql > /tmp/d1-fixture.txt 2>&1; then
+            echo "::error::W2-D1: بيانات الاختبار فشلت — $(grep -i error /tmp/d1-fixture.txt | head -2 | tr '\n' ' ' | cut -c1-600)"
+            exit 1
+          fi
+          fp /tmp/d1-before.txt
+
+          if ! psql "$DBU" -X -q -v ON_ERROR_STOP=1 -f /tmp/w2d1/20261231016000_w2_d1_dashboard_tenant_scope.sql > /tmp/d1-mig.txt 2>&1; then
+            echo "::error::W2-D1: الميجريشن فشل — $(grep -i error /tmp/d1-mig.txt | head -2 | tr '\n' ' ' | cut -c1-600)"
+            exit 1
+          fi
+          fp /tmp/d1-after.txt
+
+          # أثر إيجابي سلوكي: الاختبارات على القاعدة اللي بعد الميجريشن
+          EXPECTED=$(tr -d '[:space:]' < scripts/w2-expected-count.txt)
+          DB="$(dburl)" bash scripts/w2d1-tests.sh > /tmp/d1-tests.txt 2>&1 || true
+          cat /tmp/d1-tests.txt
+          if ! grep -q "فشل 0" /tmp/d1-tests.txt || ! grep -q "نجح $EXPECTED " /tmp/d1-tests.txt; then
+            echo "::error::W2-D1: الاختبارات على القاعدة بعد الميجريشن مش $EXPECTED/0"
+            exit 1
+          fi
+          echo "::notice::W2-D1: الاختبارات بعد الميجريشن = $EXPECTED/0"
+
+          psql "$(dburl)" -X -q -v ON_ERROR_STOP=1 -f supabase/rollbacks/20261231016000_w2_d1_dashboard_tenant_scope.rollback.sql
+          fp /tmp/d1-rollback.txt
+
+          if [ -s /tmp/d1-after.txt ] && diff -q /tmp/d1-before.txt /tmp/d1-after.txt >/dev/null; then
+            echo "::error::W2-D1: الميجريشن ما غيّرش البصمة — الأثر الإيجابي مش مقيس"
+            exit 1
+          fi
+
+          diff /tmp/d1-before.txt /tmp/d1-rollback.txt > /tmp/d1-residue.txt || true
+          if [ -s /tmp/d1-residue.txt ]; then
+            echo "::error::W2-D1: التراجع ساب أثر — لازم صفر فرق في البصمة"
+            head -40 /tmp/d1-residue.txt
+            exit 1
+          fi
+          # المقارنة **بالمحتوى** (`diff` على بصمة مرتبة)، والـmd5 في الأنوتيشن عشان
+          # الدليل يبان من غير لوج. عدد السطور سياق مش دليل: سطر يتغيّر وسطر يتشال
+          # والعدد يفضل زي ما هو.
+          echo "::notice::W2-D1: md5 — قبل=$(md5sum < /tmp/d1-before.txt | cut -d' ' -f1) · بعد الميجريشن=$(md5sum < /tmp/d1-after.txt | cut -d' ' -f1) · بعد التراجع=$(md5sum < /tmp/d1-rollback.txt | cut -d' ' -f1)"
+          echo "::notice::W2-D1: أسطر — قبل=$(wc -l < /tmp/d1-before.txt) · بعد=$(wc -l < /tmp/d1-after.txt) · تراجع=$(wc -l < /tmp/d1-rollback.txt)"
+
+          SNAP=$(psql "$(dburl)" -X -At -c "select coalesce(to_regclass('private.w2d1_definition_snapshot')::text,'NULL')")
+          if [ "$SNAP" != "NULL" ]; then
+            echo "::error::W2-D1: جدول اللقطة لسه موجود بعد التراجع ($SNAP)"
+            exit 1
+          fi
+          echo "::notice::W2-D1: جدول اللقطة اتشال"
+
+      - name: مخرجات لو فشلت
+        if: failure()
+        run: |
+          for f in /tmp/d1-tests.txt /tmp/d1-residue.txt; do
+            if [ -f "$f" ]; then echo "=== $f"; tail -40 "$f"; fi
+          done
+
+      - name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true
