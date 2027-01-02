@@ -48,6 +48,23 @@ Deno.serve(async (req) => {
     }
     const userId = userData.user.id;
 
+    // Rate limit: telemetry is high-volume by design, so the ceiling is generous but bounded.
+    // Without it an authenticated caller can inflate slow_queries_log without limit.
+    const { data: rateLimitAllowed } = await supabase.rpc("check_rate_limit", {
+      _user_id: userId,
+      _endpoint: "log-event",
+    });
+    if (rateLimitAllowed === false) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Rate limit exceeded",
+          code: "RATE_LIMITED",
+        }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     let body: LogPayload;
     try {
       body = await req.json();
