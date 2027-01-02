@@ -88,7 +88,7 @@ export const DashboardChip = memo(function DashboardChip({
       className={cn(
         "shrink-0 inline-flex px-3 rounded-lg text-xs font-medium border",
         "text-foreground transition-all duration-200 active:scale-95",
-        // (مراجعة الشريك على #101، البند ٥) الشريحة اللي بتحمل سببًا مكتوبًا ليها
+        // (مراجعة الشريك على PR 101، البند ٥) الشريحة اللي بتحمل سببًا مكتوبًا ليها
         // **حد أقصى للعرض** والنص بيلفّ جوّاها. قبل كده الشريحة كانت بتتمدد على عرض
         // النص، فسبب واحد طويل بيوسّع الشريط ويدفن باقي الشرائح برّه الشاشة.
         note
