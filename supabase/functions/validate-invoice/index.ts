@@ -121,7 +121,19 @@ serve(async (req) => {
     }
 
     // Parse request body
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Invalid JSON body",
+          code: "INVALID_JSON",
+        }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
     const invoiceData: InvoiceData = body.invoice_data;
 
     if (!invoiceData) {
