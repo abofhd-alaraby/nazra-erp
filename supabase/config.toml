@@ -21,9 +21,6 @@ verify_jwt = true
 [functions.verify-totp]
 verify_jwt = true
 
-[functions.event-dispatcher]
-verify_jwt = false
-
 [functions.log-event]
 verify_jwt = false
 
