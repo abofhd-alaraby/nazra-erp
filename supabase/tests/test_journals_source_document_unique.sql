@@ -8,12 +8,30 @@
 begin;
 
 select set_config('request.headers', '{}', true);
-select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
+-- الهوية: مستخدم حقيقي من الشركة لو موجود. على قاعدة فيها حارس حساب (get_current_tenant
+-- بيرمي ACCOUNT_INACTIVE على مستخدم مش موجود) الهوية الوهمية بتوقف الاختبار عند تريجر
+-- مالهوش علاقة بالفهرست.
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub', coalesce(
+      (select user_id::text from public.user_tenants
+        where tenant_id = 'a0000000-0000-0000-0000-000000000001'
+        limit 1),
+      '11111111-1111-1111-1111-111111111111'
+    ),
+    'role', 'authenticated'
+  )::text,
+  true
+);
 
 do $$
 declare
   t        uuid := 'a0000000-0000-0000-0000-000000000001';
   per      uuid;
+  per_from date;
+  per_to   date;
+  jdate    date;
   doc_a    uuid := '99999999-0000-0000-0000-00000000000a';
   doc_b    uuid := '99999999-0000-0000-0000-00000000000b';
   j        uuid;
@@ -38,24 +56,41 @@ begin
     raise exception 'فشل: idx_journals_source لسه موجود، والميجريشن المفروض يشيله';
   end if;
 
-  -- الحارس الجزئي القديم ما اتشالش.
-  if not exists (select 1 from pg_indexes
-                  where schemaname='public' and tablename='journals'
-                    and indexname='ux_journals_expense_source') then
-    raise exception 'فشل: ux_journals_expense_source اتشال، والميجريشن مش المفروض تحذفه';
+  -- الحارس الجزئي القديم ما اتلمسش. الشرط مش «موجود» — ممكن يكون مش موجود أصلًا
+  -- (المنشورة قبل ميجريشنات مسار القرار مفيهاش الفهرست ده). الشرط إنه لو موجود،
+  -- يبقى بتعريفه الجزئي زي ما هو، مش متبدّل ولا متشال.
+  if exists (select 1 from pg_indexes
+              where schemaname='public' and tablename='journals'
+                and indexname='ux_journals_expense_source')
+     and not exists (select 1 from pg_indexes
+                      where schemaname='public' and tablename='journals'
+                        and indexname='ux_journals_expense_source'
+                        and indexdef ilike '%UNIQUE%'
+                        and indexdef ilike '%WHERE%') then
+    raise exception 'فشل: ux_journals_expense_source موجود لكن تعريفه اتغيّر';
   end if;
 
-  select id into per from public.fiscal_periods where tenant_id = t order by start_date limit 1;
+  -- الفترة المالية: اللي بتغطي 2027-01-02 لو موجودة، وإلا الأحدث. وتاريخ القيد بيتحسب
+  -- جوّا الفترة المختارة — تريجر enforce_fiscal_period_open بيرفض تاريخ برّاها.
+  select id, start_date, end_date into per, per_from, per_to
+  from public.fiscal_periods
+  where tenant_id = t
+  order by (start_date <= date '2027-01-02' and end_date >= date '2027-01-02') desc,
+           start_date desc
+  limit 1;
+
   if per is null then
     insert into public.fiscal_periods (name, start_date, end_date, tenant_id, status)
     values ('اختبار الفهرست الفريد', date '2027-01-01', date '2027-12-31', t, 'open')
-    returning id into per;
+    returning id, start_date, end_date into per, per_from, per_to;
   end if;
+
+  jdate := least(greatest(per_from, date '2027-01-02'), per_to);
 
   -- القيد الأول للمستند A.
   insert into public.journals (tenant_id, fiscal_period_id, journal_number, journal_date,
                                description, source_type, source_id, total_debit, total_credit)
-  values (t, per, 'T-UNIQ-1', date '2027-01-02', 'اختبار الفهرست الفريد', 'invoice', doc_a, 100, 100)
+  values (t, per, 'T-UNIQ-1', jdate, 'اختبار الفهرست الفريد', 'invoice', doc_a, 100, 100)
   returning id into j;
   if j is null then
     raise exception 'فشل: القيد الأول ماتكتبش';
@@ -66,7 +101,7 @@ begin
   begin
     insert into public.journals (tenant_id, fiscal_period_id, journal_number, journal_date,
                                  description, source_type, source_id, total_debit, total_credit)
-    values (t, per, 'T-UNIQ-2', date '2027-01-02', 'تكرار', 'invoice', doc_a, 100, 100);
+    values (t, per, 'T-UNIQ-2', jdate, 'تكرار', 'invoice', doc_a, 100, 100);
   exception when others then
     caught := sqlstate;
   end;
@@ -80,22 +115,22 @@ begin
   -- مستند تاني بنفس النوع: لازم يعدّي.
   insert into public.journals (tenant_id, fiscal_period_id, journal_number, journal_date,
                                description, source_type, source_id, total_debit, total_credit)
-  values (t, per, 'T-UNIQ-3', date '2027-01-02', 'مستند مختلف', 'invoice', doc_b, 50, 50);
+  values (t, per, 'T-UNIQ-3', jdate, 'مستند مختلف', 'invoice', doc_b, 50, 50);
 
   -- قيدين يدويين بلا مصدر: لازم يعدّوا الاتنين (الـnulls متمايزة).
   insert into public.journals (tenant_id, fiscal_period_id, journal_number, journal_date,
                                description, source_type, source_id, total_debit, total_credit)
-  values (t, per, 'T-UNIQ-4', date '2027-01-02', 'يدوي 1', 'manual', null, 10, 10);
+  values (t, per, 'T-UNIQ-4', jdate, 'يدوي 1', 'manual', null, 10, 10);
   insert into public.journals (tenant_id, fiscal_period_id, journal_number, journal_date,
                                description, source_type, source_id, total_debit, total_credit)
-  values (t, per, 'T-UNIQ-5', date '2027-01-02', 'يدوي 2', 'manual', null, 10, 10);
+  values (t, per, 'T-UNIQ-5', jdate, 'يدوي 2', 'manual', null, 10, 10);
 
   -- source_type فاضي: لازم يترفض بـ23502، لأن الفهرست بيسيبه بره لو عدّى.
   caught := null;
   begin
     insert into public.journals (tenant_id, fiscal_period_id, journal_number, journal_date,
                                  description, source_type, source_id, total_debit, total_credit)
-    values (t, per, 'T-UNIQ-6', date '2027-01-02', 'بلا نوع', null, doc_b, 10, 10);
+    values (t, per, 'T-UNIQ-6', jdate, 'بلا نوع', null, doc_b, 10, 10);
   exception when others then
     caught := sqlstate;
   end;
