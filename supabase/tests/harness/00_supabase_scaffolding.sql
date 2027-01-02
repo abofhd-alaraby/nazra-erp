@@ -60,9 +60,18 @@ CREATE TABLE IF NOT EXISTS auth.users (
 );
 
 -- The three auth helpers the migrations and the policies call. Same signatures as Supabase.
+-- Supabase's auth.uid() reads the singular claim first and falls back to the
+-- claims JSON. The local copy read only the singular, so a test that set
+-- `request.jwt.claims` (what PostgREST actually sets, and what every test in
+-- supabase/tests writes) got NULL here and a real uuid in CI: the same file
+-- measured two different things in the two places, which is the class of gap
+-- this harness exists to remove.
 CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid
 LANGUAGE sql STABLE AS $$
-  SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid
+  SELECT COALESCE(
+    NULLIF(current_setting('request.jwt.claim.sub', true), ''),
+    NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
+  )::uuid
 $$;
 
 CREATE OR REPLACE FUNCTION auth.role() RETURNS text
