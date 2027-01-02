@@ -51,10 +51,22 @@ grant  execute on function public.create_payment_posted(jsonb) to authenticated;
 | الفرق | القاعدة (مقيس) | الـEdge (بعد التوحيد) |
 |---|---|---|
 | `trim` | `' cash '` **بتتقبل** (`btrim` قبل التحقق) | `resolveReceiptMethod` بتعمل `trim` الأول — اختبارات وحدة |
-| **مسافات فقط / سلسلة فاضية** | `PAYMENT_METHOD_REQUIRED` (بعد `btrim` القيمة فاضية) | **نفس الكود `PAYMENT_METHOD_REQUIRED`** — كان `PAYMENT_METHOD_INVALID` قبل التصحيح |
+| **مسافات فقط / سلسلة فاضية** | `''` و`' '` ⇒ `PAYMENT_METHOD_REQUIRED` · `'\t\n'` ⇒ `PAYMENT_METHOD_INVALID` | **نفس التلاتة بنفس الأكواد** بعد تضييق الـtrim لمسافات `0x20` زي `btrim` بالظبط |
 | مبلغ موجب | `0` و`-5` ⇒ `INVALID_AMOUNT` | نفس الفحص قبل أي نداء، نفس الكود |
 | سماحية السنت | `due+0.01` **مقبولة** · `due+0.02` ⇒ `AMOUNT_EXCEEDS_DUE` | `amount > remaining + 0.01` |
 | فاتورة إلزامية | بلا `invoice_id` ⇒ `INVOICE_REQUIRED` | نفس الرفض بنفس الكود قبل النداء |
+
+**جدول المسافات — مقيس على الجانبين بنفس المدخلات:**
+
+| المدخل | القاعدة (`create_payment_posted`) | الـEdge (`resolveReceiptMethod`) |
+|---|---|---|
+| `''` | `PAYMENT_METHOD_REQUIRED` | `PAYMENT_METHOD_REQUIRED` |
+| `' '` | `PAYMENT_METHOD_REQUIRED` | `PAYMENT_METHOD_REQUIRED` |
+| `'\t\n'` | **`PAYMENT_METHOD_INVALID`** | **`PAYMENT_METHOD_INVALID`** |
+| `' cash '` | **مقبولة** | **مقبولة** |
+
+**وقبل التصحيح كان `'\t\n'` بيرجّع `REQUIRED` في الـEdge و`INVALID` في القاعدة** — لأن `trim()` في JS بيشيل tab وnewline و`btrim` في Postgres بيشيل المسافة `0x20` بس (مقاس: `btrim(E'\t\n') = ''` ⇒ **false**).
+**والاتجاه المختار: تضييق الـEdge ليطابق القاعدة، مش توسيع القاعدة** — المدخل غير الصالح بيترفض على الجانبين، ومفيش تغيير في سلوك القاعدة المنشورة.
 
 **أرقام القاعدة (نفس المعاملة، `nazra_m83`):**
 ```

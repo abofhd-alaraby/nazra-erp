@@ -84,9 +84,10 @@ export type ReceiptResolution =
  * 'credit' بيرجع NOT_A_RECEIPT برسالة مستقلة — مش INVALID: القيمة معروفة، بس مش دفعة.
  */
 export function resolveReceiptMethod(input: unknown): ReceiptResolution {
-  // trim الأول: القاعدة بتعمل btrim قبل التحقق (create_payment_posted)، فـ'cash ' بتتقبل هناك.
-  // من غير trim هنا، نفس القيمة بتتقبل في القاعدة وتترفض في الـEdge — فرق تحقق مش موجود.
-  const value = typeof input === 'string' ? input.trim() : input;
+  // نفس btrim: مسافات عادية بس. القاعدة بتعمل btrim قبل التحقق، فـ'cash ' بتتقبل هناك.
+  // مسافات عادية بس — زي btrim في Postgres بالظبط. trim() في JS بيشيل tab وnewline كمان،
+  // فـ'\t\n' كان بيبقى «فاضي» هنا و«غير معروف» في القاعدة: نفس المدخل، كودين.
+  const value = typeof input === 'string' ? input.replace(/^ +| +$/g, '') : input;
   if (isPaymentReceiptMethod(value)) return { ok: true, value };
   // مسافات فقط أو سلسلة فاضية: القاعدة بترمي PAYMENT_METHOD_REQUIRED (بعد btrim)، مش INVALID.
   if (value === '') {

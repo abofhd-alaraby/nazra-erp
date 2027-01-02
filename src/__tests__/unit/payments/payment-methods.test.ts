@@ -188,7 +188,13 @@ describe('PAYMENT_RECEIPT_METHODS', () => {
 describe("resolveReceiptMethod trims like the database does", () => {
   it("accepts a value with surrounding spaces, because create_payment_posted btrims first", () => {
     expect(resolveReceiptMethod("  cash  ")).toEqual({ ok: true, value: "cash" });
-    expect(resolveReceiptMethod("\tcash\n")).toEqual({ ok: true, value: "cash" });
+  });
+
+  it("does not strip a tab or a newline, because btrim does not", () => {
+    // مقيس على القاعدة: btrim لا يشيل tab ولا newline، فالقيمة تبقى غير معروفة ⇒ INVALID.
+    const r = resolveReceiptMethod("\tcash\n");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe("PAYMENT_METHOD_INVALID");
   });
 
   it("still refuses credit after trimming", () => {
@@ -200,10 +206,14 @@ describe("resolveReceiptMethod trims like the database does", () => {
   it("refuses a value that is only spaces with the database's code", () => {
     // create_payment_posted: NULLIF(btrim(...),'') IS NULL ⇒ PAYMENT_METHOD_REQUIRED.
     // INVALID هنا كان بيدي كود مختلف لنفس الحالة على الجانبين.
-    for (const v of ["   ", "", "\t\n"]) {
+    for (const v of ["   ", ""]) {
       const r = resolveReceiptMethod(v);
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.code).toBe("PAYMENT_METHOD_REQUIRED");
     }
+    // tab/newline مش مسافات عند btrim ⇒ INVALID، زي القاعدة بالظبط.
+    const tab = resolveReceiptMethod("\t\n");
+    expect(tab.ok).toBe(false);
+    if (!tab.ok) expect(tab.code).toBe("PAYMENT_METHOD_INVALID");
   });
 });
