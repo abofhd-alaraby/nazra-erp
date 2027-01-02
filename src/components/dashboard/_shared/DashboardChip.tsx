@@ -6,12 +6,7 @@ import { prefetchByPath } from "@/lib/prefetch";
 
 import { formatPercent } from "@/lib/format";
 export type ChipTone =
-  | "primary"
-  | "success"
-  | "warning"
-  | "destructive"
-  | "info"
-  | "muted";
+  "primary" | "success" | "warning" | "destructive" | "info" | "muted";
 
 const toneClasses: Record<
   ChipTone,
