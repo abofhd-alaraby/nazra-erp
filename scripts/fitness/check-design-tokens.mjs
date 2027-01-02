@@ -14,9 +14,16 @@
  *
  * Existing code still carries some of these, so the check runs against a
  * baseline (`design-tokens-baseline.json`): each file may keep the violations it
- * already had, and not one more. A file that drops below its baseline is fine;
- * run `node scripts/fitness/check-design-tokens.mjs --update-baseline` to lock the
- * improvement in and shrink the list.
+ * already had, and not one more.
+ *
+ * Shrinking the baseline is a hand edit, not a script run. `--update-baseline`
+ * rewrites every entry to whatever the code has at that moment, so a file that
+ * gained a violation is recorded as if it always had it: the raise becomes the
+ * budget and the check reports ok. That is the one move this file exists to
+ * refuse. Use it only to re-derive the whole baseline from a reviewed tree, and
+ * read the diff before you commit it. The `_note` key (the reason for each
+ * recorded debt entry) is carried over, but the entries it explains may have
+ * changed under it, so the note is not a substitute for reading the diff.
  *
  * Exempt: token definitions (`src/ui/tokens/**`), the stylesheet, tests and demos.
  */
@@ -116,13 +123,27 @@ if (process.argv.includes("--update-baseline")) {
   const sorted = Object.fromEntries(
     Object.entries(current).sort(([a], [b]) => a.localeCompare(b)),
   );
-  writeFileSync(BASELINE, JSON.stringify(sorted, null, 2) + "\n");
+  // `_note` records why each debt entry exists. It is not a file, and the counts
+  // written below are the current ones, so a rise is recorded here as a budget.
+  let note;
+  try {
+    note = JSON.parse(readFileSync(BASELINE, "utf8"))._note;
+  } catch {
+    note = undefined;
+  }
+  const written = note ? { _note: note, ...sorted } : sorted;
+  writeFileSync(BASELINE, JSON.stringify(written, null, 2) + "\n");
   const total = Object.values(sorted).reduce(
     (sum, h) => sum + Object.values(h).reduce((a, b) => a + b, 0),
     0,
   );
   console.log(
     `design-tokens baseline written: ${Object.keys(sorted).length} files, ${total} values`,
+  );
+  console.log(
+    "WARNING: every entry now equals what the code has, so any violation that grew" +
+      " was written as its budget. Read `git diff` before committing: this command" +
+      " records the state, it does not judge it.",
   );
   process.exit(0);
 }
@@ -158,9 +179,11 @@ for (const [file, hits] of Object.entries(current)) {
 
 const fixed = [];
 for (const [file, hits] of Object.entries(baseline)) {
-  // `_note` documents the reasons. It is a string, not a file: iterating it
-  // walked its characters and counted the digits in it as entries that "can be
-  // tightened", so the number this prints was wrong.
+  // The baseline is a map of file -> {rule: count}. `_note` breaks that shape:
+  // it is a string, and iterating it walked its characters and counted the digits
+  // inside it as entries that "can be tightened". Check the shape, not the name:
+  // anything that is not an object of counts is documentation and is skipped.
+  if (typeof hits !== "object" || hits === null) continue;
   if (file.startsWith("_")) continue;
   for (const [key, budget] of Object.entries(hits)) {
     const now = (current[file] || {})[key] || 0;
