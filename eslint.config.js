@@ -6,7 +6,19 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", ".output", ".vinxi", ".lovable"] },
+  {
+    ignores: [
+      "dist",
+      ".output",
+      ".vinxi",
+      ".lovable",
+      // (٢ يناير) حمولات الخادم المثبتة: مخرجات `scripts/w2d1-payload-dump.sh`
+      // (jq)، والبوابة بتقارنها **بايت ببايت** برد الخادم في كل تشغيل. تنسيقها
+      // بـprettier بيكسر المقارنة، فهي مش ملفات كود تتنسّق — زي
+      // `src/routeTree.gen.ts` اللي برّه prettier أصلًا.
+      "src/components/dashboard/__tests__/__server-payloads__/**",
+    ],
+  },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],
