@@ -100,42 +100,30 @@ jobs:
           fi
           SUPABASE_DB_URL="$DB_URL" node scripts/audits/check-tenant-guard.mjs
 
-      # The expense-decision gate: it is a gate only if something runs it, and it reports each
-      # stage separately so a failure cannot be read as the wrong one. The database was built
-      # by the steps above; psql ships on the runner image.
-      - id: expense
-        name: Expense decision gate
+      # Every SQL test the registry marks as a gate, on the database built above. One step, not
+      # nine: the registry is the list, and scripts/db/check-sql-test-registry.mjs is what makes
+      # the list complete. Before 2027-01-02 two of ten files were wired here and five of the ten
+      # could not fail - they set ON_ERROR_STOP off inside the file, so psql exited 0 while
+      # printing errors. The runner passes ON_ERROR_STOP=1 and reports each file separately, and
+      # it exits 2 (not 1) when it could not run at all, so "a test failed" and "the suite never
+      # ran" are two different results.
+      - id: registry
+        name: SQL test registry is complete
+        run: node scripts/db/check-sql-test-registry.mjs
+
+      - id: sql-tests
+        name: SQL tests (every registered gate)
         run: |
-          echo "STAGE build: ${{ steps.reset.outcome }}"
-          if ! command -v psql >/dev/null 2>&1; then
-            echo "STAGE privileges: NOT RUN (psql missing on this runner)"
-            echo "::error title=Expense decision gate::psql is missing on this runner — the gate did not run."
-            exit 2
-          fi
           DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
           if [ -z "$DB_URL" ]; then
-            echo "STAGE privileges: NOT RUN (no DB_URL)"
-            echo "::error title=Expense decision gate::could not read DB_URL — the gate did not run."
+            echo "::error title=SQL tests::could not read DB_URL — the suite did not run."
             exit 2
           fi
-
-          echo "STAGE privileges: running supabase/tests/expense_decision_gate.sql"
-          if psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/expense_decision_gate.sql; then
-            echo "STAGE privileges: PASS"
-          else
-            echo "STAGE privileges: FAIL"
-            echo "::error title=Expense decision gate::the privilege check failed. The database build passed; the behavioural suite did not run."
-            exit 1
+          if ! command -v psql >/dev/null 2>&1; then
+            echo "::error title=SQL tests::psql is missing on this runner — the suite did not run."
+            exit 2
           fi
-
-          echo "STAGE behavioural: running supabase/tests/test_expense_decision_actor.sql"
-          if psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/test_expense_decision_actor.sql; then
-            echo "STAGE behavioural: PASS"
-          else
-            echo "STAGE behavioural: FAIL"
-            echo "::error title=Expense decision gate::the behavioural suite failed. The database build and the privilege check passed."
-            exit 1
-          fi
+          node scripts/db/run-sql-tests.mjs --url "$DB_URL"
 
       # The tests above ran on the database Supabase built. This builds the same migrations a
       # second time with the local runner - the one a developer runs - and compares the two
@@ -168,7 +156,8 @@ jobs:
           O_START: ${{ steps.start.outcome }}
           O_RESET: ${{ steps.reset.outcome }}
           O_GUARD: ${{ steps.guard.outcome }}
-          O_EXPENSE: ${{ steps.expense.outcome }}
+          O_SQL_TESTS: ${{ steps.sql-tests.outcome }}
+          O_REGISTRY: ${{ steps.registry.outcome }}
           O_FINGERPRINT: ${{ steps.fingerprint.outcome }}
           O_TENANT_EVIDENCE: ${{ steps.tenant-evidence.outcome }}
           O_TENANT_GUARD: ${{ steps.tenant-guard.outcome }}
@@ -182,7 +171,8 @@ jobs:
             "tenant-isolation-evidence:$O_TENANT_EVIDENCE" \
             "tenant-isolation-guard:$O_TENANT_GUARD" \
             "tenant-write-guard:$O_GUARD" \
-            "expense-decision:$O_EXPENSE" \
+            "sql-tests:$O_SQL_TESTS" \
+            "sql-test-registry:$O_REGISTRY" \
             "schema-fingerprint:$O_FINGERPRINT"; do
             name=${pair%%:*}; outcome=${pair#*:}
             if [ "$outcome" != "success" ]; then

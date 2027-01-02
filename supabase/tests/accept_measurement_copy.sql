@@ -5,8 +5,23 @@
 --   التلاتة لازم يكونوا موجودين في auth.users بالفعل ومش أعضاء في أي شركة.
 -- السكربت كله في معاملة واحدة وبينتهي بـ ROLLBACK: نسخة القياس بتفضل زي ما هي.
 -- =====================================================================
-\set ON_ERROR_STOP off
+\set ON_ERROR_STOP on
 \set QUIET on
+
+-- 2027-01-02: الملف كان بيشتغل بـON_ERROR_STOP off، فطبع عشرين خطأ وخرج صفر.
+-- بقى بيفشل: ON_ERROR_STOP on فوق، ووقفة صريحة لو التلات هويات مش متحددة.
+\if :{?u1}
+\else
+do $$ begin raise exception 'ACCEPT ABORTED: pass the three existing users -v u1=<uuid> -v u2=<uuid> -v u3=<uuid>'; end $$;
+\endif
+\if :{?u2}
+\else
+do $$ begin raise exception 'ACCEPT ABORTED: -v u2=<uuid> is missing'; end $$;
+\endif
+\if :{?u3}
+\else
+do $$ begin raise exception 'ACCEPT ABORTED: -v u3=<uuid> is missing'; end $$;
+\endif
 
 begin;
 
@@ -111,6 +126,13 @@ insert into public.invoices (tenant_id, total_amount)
 values (public.get_current_tenant(), 111);
 \set grace_state :SQLSTATE
 rollback to savepoint s_grace;
+select set_config('acc.grace_state', :'grace_state', false);
+do $$
+begin
+  if current_setting('acc.grace_state') <> '00000' then
+    raise exception 'ACCEPT FAILED: الإدراج في فترة السماح اترفض بـ% — المتوقع 00000', current_setting('acc.grace_state');
+  end if;
+end $$;
 \echo '^^^ grace_state =' :grace_state '(لازم 00000 — الإدراج في فترة السماح مسموح)'
 
 update public.tenants
@@ -126,6 +148,13 @@ insert into public.invoices (tenant_id, total_amount)
 values (public.get_current_tenant(), 222);
 \set after_grace_state :SQLSTATE
 rollback to savepoint s_after_grace;
+select set_config('acc.after_grace_state', :'after_grace_state', false);
+do $$
+begin
+  if current_setting('acc.after_grace_state') <> '42501' then
+    raise exception 'ACCEPT FAILED: الكتابة بعد السماح عدّت بـ% — المتوقع 42501', current_setting('acc.after_grace_state');
+  end if;
+end $$;
 \echo '^^^ after_grace_state =' :after_grace_state '(لازم 42501 — بعد السماح الكتابة مرفوضة)'
 
 -- ٥) القراءة فقط على مستوى القاعدة
@@ -185,6 +214,13 @@ select set_config('request.jwt.claim.sub', current_setting('acc.u2'), true);
 truncate public.invoices;
 \set tr_state :SQLSTATE
 rollback to savepoint s_tr;
+select set_config('acc.tr_state', :'tr_state', false);
+do $$
+begin
+  if current_setting('acc.tr_state') <> '42501' then
+    raise exception 'ACCEPT FAILED: TRUNCATE عدّى بـ% — المتوقع 42501', current_setting('acc.tr_state');
+  end if;
+end $$;
 select :'tr_state' as truncate_sqlstate,
        (select count(*) from public.invoices
          where tenant_id = (:'b_json'::jsonb ->> 'tenant_id')::uuid) as b_rows_after;
