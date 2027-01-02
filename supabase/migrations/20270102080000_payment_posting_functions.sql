@@ -20,7 +20,7 @@ CREATE OR REPLACE FUNCTION public._assert_cash_register(p_tenant uuid, p_registe
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_reg record;
@@ -47,7 +47,7 @@ CREATE OR REPLACE FUNCTION public._payment_row_and_journal(p_tenant uuid, p_invo
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_payment_id uuid;
@@ -55,10 +55,6 @@ DECLARE
   v_journal uuid;
   v_debit_key text;
   v_invoice_number text;
-  v_total numeric(15,2);
-  v_paid numeric(15,2);
-  v_new_paid numeric(15,2);
-  v_new_status public.payment_status;
 BEGIN
   -- حارس تبعية: الدالة دي بتكتب على فاتورة، ومش بتاخد المستأجر من الجلسة.
   -- create_payment_posted بتتحقق قبلها، والحارس هنا يمنع أي نداء داخلي مستقبلي
@@ -86,22 +82,16 @@ BEGIN
     auth.uid()
   ) RETURNING id, payment_number INTO v_payment_id, v_payment_number;
 
-  -- تحديث الفاتورة في نفس المعاملة (كان شغل الـEdge قبل v7، وشاله v7 بالغلط)
-  SELECT i.invoice_number, COALESCE(i.total_amount,0), COALESCE(i.paid_amount,0)
-    INTO v_invoice_number, v_total, v_paid
+  -- مفيش كتابة على invoices.paid_amount هنا — عن قصد.
+  -- الحارس zzz_guard_invoice_paid_amount بيرجّع العمودين لقيمتهم القديمة ويرمي
+  -- RAISE NOTICE (مش exception) لأي كاتب غير معتمد، والتريجر
+  -- trg_sync_invoice_paid_amount على payments بيعيد الحساب عبر
+  -- public.recompute_invoice_paid_amount بعد إدخال الدفعة. الكتابة المباشرة هنا
+  -- كانت بتقرا paid_amount بعد ما التريجر عدّله، فبتحسب الضعف (١٠٠ + ١٠٠ = ٢٠٠
+  -- على فاتورة ٢٠٠)، وبعدين الحارس بيرميها في صمت. السطر اتشال عشان محدش
+  -- يقراه ويفتكر إنه هو اللي بيكتب.
+  SELECT i.invoice_number INTO v_invoice_number
     FROM public.invoices i WHERE i.id = p_invoice_id;
-
-  v_new_paid := v_paid + p_amount;
-  v_new_status := CASE
-    WHEN v_new_paid >= v_total THEN 'paid'::public.payment_status
-    WHEN v_new_paid > 0        THEN 'partial'::public.payment_status
-    ELSE 'pending'::public.payment_status
-  END;
-
-  UPDATE public.invoices i
-     SET paid_amount = v_new_paid,
-         payment_status = v_new_status
-   WHERE i.id = p_invoice_id;
 
   v_journal := public.post_document_atomic(
     CASE WHEN p_method = 'cash' THEN 'payment.received.cash' ELSE 'payment.received' END,
@@ -134,7 +124,7 @@ CREATE OR REPLACE FUNCTION public.create_payment_posted(p_payload jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_tenant uuid;

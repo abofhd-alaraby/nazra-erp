@@ -185,7 +185,41 @@ begin
   end if;
   raise notice 'PASS 8: الصلاحيات مقفولة صح على الداخلية ومفتوحة للمستخدم على العامة';
 
-  raise notice 'ALL PASS: 8 مجموعات';
+  -- ===== 9) الحزمة ما بترجّعش نسخة قديمة بصمت =====
+  -- كل شرط هنا بيقفل تغييرًا مقصودًا؛ لو رجع في نسخة لاحقة، الاختبار بيفشل.
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'public' and p.proname = '_payment_row_and_journal'
+                and p.prosrc like '%v_new_paid%') then
+    raise exception 'ASSERTION FAILED: _payment_row_and_journal رجعت للكتابة الميتة على paid_amount';
+  end if;
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'public' and p.proname = 'create_payment_posted'
+                and p.prosrc like '%v_due + 0.01%') then
+    raise exception 'ASSERTION FAILED: تسامح السنت رجع في مقارنة المتبقي';
+  end if;
+  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                  where n.nspname = 'public' and p.proname = 'create_payment_posted'
+                    and p.prosrc like '%AUTH_REQUIRED%') then
+    raise exception 'ASSERTION FAILED: رسالة المصادقة مش AUTH_REQUIRED';
+  end if;
+  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                  where n.nspname = 'public' and p.proname = '_payment_row_and_journal'
+                    and p.prosrc like '%INVOICE_TENANT_MISMATCH%') then
+    raise exception 'ASSERTION FAILED: حارس تبعية الفاتورة مش موجود';
+  end if;
+
+  -- ===== 10) search_path مثبّت في التلاتة =====
+  select count(*) = 3 into ok
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public'
+     and p.proname in ('create_payment_posted','_payment_row_and_journal','_assert_cash_register')
+     and array_to_string(p.proconfig, ',') = 'search_path=public, pg_temp';
+  if not ok then
+    raise exception 'ASSERTION FAILED: search_path مش مثبّت على public,pg_temp في التلاتة';
+  end if;
+  raise notice 'PASS 9-10: النسخة الجديدة مقصودة، وsearch_path مثبّت في التلاتة';
+
+  raise notice 'ALL PASS: 10 مجموعات';
 end $$;
 
 rollback;
