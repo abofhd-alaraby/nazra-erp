@@ -24,6 +24,14 @@
 -- public._payment_row_and_journal (موجودة في المستودع، 20270102080000). مفيش كائن
 -- جديد بيتعمل هنا، ومفيش كائن بيتشال.
 --
+-- شرط التطبيق: لازم يتطبق جوه معاملة واحدة — ممنوع autocommit.
+--   drop trigger و create trigger جملتين منفصلتين. لو الرانر لفّهم في معاملة واحدة
+--   (supabase db push / db reset)، الصفر بينهم غير مرئي ومفيش لحظة بلا حارس.
+--   لو اتطبقوا autocommit سطر سطر، فيه نافذة فاتورة نقدية تتاعمد بلا تحصيل.
+--
+-- وقفل الجدول: drop + create بياخدوا ACCESS EXCLUSIVE على public.invoices لحظة الـDDL.
+--   قصير، بس بيمنع الكتابة على الفواتير في اللحظة دي.
+--
 -- لا BEGIN/COMMIT هنا: الرانر بيملك المعاملة.
 
 CREATE OR REPLACE FUNCTION public.nz_collect_cash_invoice_on_approval()
