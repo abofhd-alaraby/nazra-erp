@@ -365,7 +365,11 @@ describe("Edge Function Security", () => {
         "الكمية المطلوبة غير متوفرة في المخزون",
       );
       expect(getErrorMessage("SELF_APPROVAL")).toBe(
-        "لا يمكنك الموافقة على مصروفاتك الخاصة",
+        "لا يمكنك اعتماد أو رفض مصروف أنت اللي أنشأته — لازم حد تاني يقرره",
+      );
+      expect(getErrorMessage("AUDIT_WRITE_FAILED")).toContain("لم يُحفظ");
+      expect(getErrorMessage("DECISION_FAILED")).toBe(
+        "تعذر تنفيذ القرار، يرجى المحاولة لاحقاً",
       );
     });
 

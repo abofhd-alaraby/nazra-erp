@@ -1,0 +1,12 @@
+{
+  "note": "Recorded tenant-isolation findings. A run fails when a category rises; it passes when the total falls or stays. Lower a number in the same PR that lowers the measurement, never on its own.",
+  "total": 104,
+  "categories": {
+    "X-1 column": 38,
+    "X-1 fk": 28,
+    "X-1 index": 6,
+    "X-1 missing tenant_id without exemption": 10,
+    "X-3 verb coverage": 15,
+    "X-4 grants": 7
+  }
+}

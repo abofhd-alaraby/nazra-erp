@@ -25,26 +25,33 @@
 
 /** The five values of public.payment_method, in the enum's order. */
 export const INVOICE_PAYMENT_METHODS = [
-  'cash',
-  'bank_transfer',
-  'credit',
-  'advance_payment',
-  'installment',
+  "cash",
+  "bank_transfer",
+  "credit",
+  "advance_payment",
+  "installment",
 ] as const;
 
 export type InvoicePaymentMethod = (typeof INVOICE_PAYMENT_METHODS)[number];
 
 /** Arabic labels for the picker, kept next to the values so the two cannot drift apart. */
-export const PAYMENT_METHOD_LABELS: Readonly<Record<InvoicePaymentMethod, string>> = {
-  cash: 'نقدي',
-  bank_transfer: 'تحويل بنكي',
-  credit: 'آجل',
-  advance_payment: 'دفعة مقدمة',
-  installment: 'تقسيط',
+export const PAYMENT_METHOD_LABELS: Readonly<
+  Record<InvoicePaymentMethod, string>
+> = {
+  cash: "نقدي",
+  bank_transfer: "تحويل بنكي",
+  credit: "آجل",
+  advance_payment: "دفعة مقدمة",
+  installment: "تقسيط",
 };
 
-export const PAYMENT_METHOD_OPTIONS: ReadonlyArray<{ value: InvoicePaymentMethod; label: string }> =
-  INVOICE_PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }));
+export const PAYMENT_METHOD_OPTIONS: ReadonlyArray<{
+  value: InvoicePaymentMethod;
+  label: string;
+}> = INVOICE_PAYMENT_METHODS.map((value) => ({
+  value,
+  label: PAYMENT_METHOD_LABELS[value],
+}));
 
 /**
  * Old names with NO value in the enum. The old Edge contract accepted credit_card and check,
@@ -57,11 +64,11 @@ export const PAYMENT_METHOD_OPTIONS: ReadonlyArray<{ value: InvoicePaymentMethod
  * that was closed. A value is only accepted when a real, currently-sent name needs it.
  */
 export const LEGACY_PAYMENT_METHODS_WITHOUT_EQUIVALENT = [
-  'bank',
-  'card',
-  'credit_card',
-  'debit_card',
-  'check',
+  "bank",
+  "card",
+  "credit_card",
+  "debit_card",
+  "check",
 ] as const;
 
 /**
@@ -69,13 +76,20 @@ export const LEGACY_PAYMENT_METHODS_WITHOUT_EQUIVALENT = [
  * stays so a future transition has one declared place to put an alias, and so that adding one
  * is a visible line in a diff rather than an inline coercion.
  */
-export const LEGACY_PAYMENT_METHOD_ALIASES: Readonly<Record<string, InvoicePaymentMethod>> = {};
+export const LEGACY_PAYMENT_METHOD_ALIASES: Readonly<
+  Record<string, InvoicePaymentMethod>
+> = {};
 
-export const PAYMENT_METHOD_INVALID = 'PAYMENT_METHOD_INVALID';
-export const PAYMENT_METHOD_UNMAPPABLE = 'PAYMENT_METHOD_UNMAPPABLE';
+export const PAYMENT_METHOD_INVALID = "PAYMENT_METHOD_INVALID";
+export const PAYMENT_METHOD_UNMAPPABLE = "PAYMENT_METHOD_UNMAPPABLE";
 
-export function isInvoicePaymentMethod(value: unknown): value is InvoicePaymentMethod {
-  return typeof value === 'string' && (INVOICE_PAYMENT_METHODS as readonly string[]).includes(value);
+export function isInvoicePaymentMethod(
+  value: unknown,
+): value is InvoicePaymentMethod {
+  return (
+    typeof value === "string" &&
+    (INVOICE_PAYMENT_METHODS as readonly string[]).includes(value)
+  );
 }
 
 export type PaymentMethodResolution =
@@ -102,8 +116,10 @@ export function resolvePaymentMethod(input: unknown): PaymentMethodResolution {
     return { ok: true, value: input, canonical: true };
   }
 
-  if (typeof input === 'string') {
-    if (Object.prototype.hasOwnProperty.call(LEGACY_PAYMENT_METHOD_ALIASES, input)) {
+  if (typeof input === "string") {
+    if (
+      Object.prototype.hasOwnProperty.call(LEGACY_PAYMENT_METHOD_ALIASES, input)
+    ) {
       return {
         ok: true,
         value: LEGACY_PAYMENT_METHOD_ALIASES[input],
@@ -111,7 +127,11 @@ export function resolvePaymentMethod(input: unknown): PaymentMethodResolution {
         alias: input,
       };
     }
-    if ((LEGACY_PAYMENT_METHODS_WITHOUT_EQUIVALENT as readonly string[]).includes(input)) {
+    if (
+      (LEGACY_PAYMENT_METHODS_WITHOUT_EQUIVALENT as readonly string[]).includes(
+        input,
+      )
+    ) {
       return {
         ok: false,
         code: PAYMENT_METHOD_UNMAPPABLE,
@@ -119,8 +139,18 @@ export function resolvePaymentMethod(input: unknown): PaymentMethodResolution {
         allowed: INVOICE_PAYMENT_METHODS,
       };
     }
-    return { ok: false, code: PAYMENT_METHOD_INVALID, received: input, allowed: INVOICE_PAYMENT_METHODS };
+    return {
+      ok: false,
+      code: PAYMENT_METHOD_INVALID,
+      received: input,
+      allowed: INVOICE_PAYMENT_METHODS,
+    };
   }
 
-  return { ok: false, code: PAYMENT_METHOD_INVALID, received: null, allowed: INVOICE_PAYMENT_METHODS };
+  return {
+    ok: false,
+    code: PAYMENT_METHOD_INVALID,
+    received: null,
+    allowed: INVOICE_PAYMENT_METHODS,
+  };
 }

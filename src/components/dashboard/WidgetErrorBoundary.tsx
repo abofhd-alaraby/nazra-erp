@@ -20,7 +20,7 @@ export class WidgetErrorBoundary extends React.Component<Props, State> {
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     // Keep error contained — do not crash the whole dashboard.
-    // eslint-disable-next-line no-console
+
     console.error(`[Widget:${this.props.name || "unknown"}]`, error, info);
   }
 

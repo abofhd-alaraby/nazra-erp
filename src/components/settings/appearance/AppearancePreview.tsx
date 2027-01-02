@@ -25,10 +25,10 @@ const invoiceList = [
 
 function statusClass(tone: string): string {
   if (tone === "success")
-    return "rounded-full bg-success/15 px-1.5 py-0.5 text-[9px] text-success-text";
+    return "rounded-full bg-success/15 px-1.5 py-0.5 text-4xs text-success-text";
   if (tone === "warning")
-    return "rounded-full bg-warning/15 px-1.5 py-0.5 text-[9px] text-warning-text";
-  return "rounded-full bg-destructive/10 px-1.5 py-0.5 text-[9px] text-destructive-text";
+    return "rounded-full bg-warning/15 px-1.5 py-0.5 text-4xs text-warning-text";
+  return "rounded-full bg-destructive/10 px-1.5 py-0.5 text-4xs text-destructive-text";
 }
 
 function InvoiceMini() {
@@ -38,7 +38,7 @@ function InvoiceMini() {
         <span className="text-xs font-semibold text-foreground">
           فاتورة جديدة
         </span>
-        <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-[9px] font-medium text-warning-text">
+        <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-4xs font-medium text-warning-text">
           مسودة
         </span>
       </div>
@@ -52,7 +52,7 @@ function InvoiceMini() {
             key={field.label}
             className="rounded border border-border px-1 py-0.5"
           >
-            <span className="block text-[9px] text-muted-foreground">
+            <span className="block text-4xs text-muted-foreground">
               {field.label}
             </span>
             <span className="block truncate text-[10px] font-medium text-foreground">
@@ -107,33 +107,33 @@ function PrintSheet({ scale }: { scale: number }) {
     <div className="rounded border border-border bg-card p-2 shadow-sm">
       <div className="flex items-start justify-between border-b border-border pb-1">
         <div>
-          <span className="block text-[9px] font-bold text-foreground">
+          <span className="block text-4xs font-bold text-foreground">
             شركة النيل للتجارة
           </span>
-          <span className="block text-[8px] text-muted-foreground">
+          <span className="block text-5xs text-muted-foreground">
             الرقم الضريبي 512-345-678
           </span>
-          <span className="block text-[8px] text-muted-foreground">
+          <span className="block text-5xs text-muted-foreground">
             القاهرة — مدينة نصر · 0100 000 0000
           </span>
         </div>
         <div className="text-end">
-          <span className="block text-[9px] font-semibold text-primary">
+          <span className="block text-4xs font-semibold text-primary">
             فاتورة ضريبية
           </span>
-          <span className="block text-[8px] tabular-nums text-muted-foreground">
+          <span className="block text-5xs tabular-nums text-muted-foreground">
             INV-1042
           </span>
-          <span className="block text-[8px] tabular-nums text-muted-foreground">
+          <span className="block text-5xs tabular-nums text-muted-foreground">
             17/12/2026
           </span>
         </div>
       </div>
-      <div className="mt-1 flex items-center justify-between text-[8px] text-muted-foreground">
+      <div className="mt-1 flex items-center justify-between text-5xs text-muted-foreground">
         <span>العميل: شركة النيل للتجارة — القاهرة</span>
         <span className="tabular-nums">الاستحقاق: 31/12/2026</span>
       </div>
-      <table className="mt-1 w-full text-[8px]">
+      <table className="mt-1 w-full text-5xs">
         <thead>
           <tr className="text-muted-foreground">
             <th className="py-0.5 text-start font-medium">الصنف</th>
@@ -156,7 +156,7 @@ function PrintSheet({ scale }: { scale: number }) {
           ))}
         </tbody>
       </table>
-      <div className="mt-1 ms-auto w-1/2 space-y-0.5 border-t border-border pt-1 text-[8px]">
+      <div className="mt-1 ms-auto w-1/2 space-y-0.5 border-t border-border pt-1 text-5xs">
         <div className="flex justify-between text-muted-foreground">
           <span>قبل الضريبة</span>
           <span className="tabular-nums">4,200.00</span>
@@ -181,9 +181,7 @@ function PhoneScreen() {
   return (
     <div className="mx-auto w-[64%] rounded-xl border-2 border-border bg-card p-1.5">
       <div className="flex items-center justify-between border-b border-border pb-1">
-        <span className="text-[9px] font-semibold text-foreground">
-          الفواتير
-        </span>
+        <span className="text-4xs font-semibold text-foreground">الفواتير</span>
         <span className="rounded bg-primary px-1 py-0.5 text-[7px] text-primary-foreground">
           جديدة
         </span>
@@ -195,7 +193,7 @@ function PhoneScreen() {
             className="rounded border border-border px-1 py-0.5"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[8px] font-medium tabular-nums text-foreground">
+              <span className="text-5xs font-medium tabular-nums text-foreground">
                 {invoice.id}
               </span>
               <span className={statusClass(invoice.tone)}>
@@ -206,7 +204,7 @@ function PhoneScreen() {
               <span className="text-[7px] text-muted-foreground">
                 شركة النيل للتجارة
               </span>
-              <span className="text-[8px] tabular-nums text-foreground">
+              <span className="text-5xs tabular-nums text-foreground">
                 {invoice.total}
               </span>
             </div>
@@ -231,7 +229,7 @@ function Block({
       <div className="mb-1 flex items-center justify-between gap-1">
         <span className="text-[11px] font-medium text-foreground">{title}</span>
         {note ? (
-          <span className="text-[9px] text-muted-foreground">{note}</span>
+          <span className="text-4xs text-muted-foreground">{note}</span>
         ) : null}
       </div>
       {children}
@@ -327,7 +325,7 @@ export function AppearancePreview({
                   <Hex value={rejected} /> كنص على أبيض ={" "}
                   <span className="tabular-nums">{rejectedRatio}:1</span>
                 </span>
-                <span className="ms-auto rounded-full bg-destructive/10 px-1.5 py-0.5 text-[9px] text-destructive-text">
+                <span className="ms-auto rounded-full bg-destructive/10 px-1.5 py-0.5 text-4xs text-destructive-text">
                   مرفوض
                 </span>
               </div>
@@ -343,7 +341,7 @@ export function AppearancePreview({
                 <button
                   type="button"
                   onClick={() => onApplySuggestion(suggested)}
-                  className="ms-auto rounded border border-border px-1.5 py-0.5 text-[9px] text-primary hover:bg-muted"
+                  className="ms-auto rounded border border-border px-1.5 py-0.5 text-4xs text-primary hover:bg-muted"
                 >
                   تطبيق الاقتراح
                 </button>
@@ -359,7 +357,7 @@ export function AppearancePreview({
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="grid h-3 w-3 place-items-center rounded-full bg-muted text-[8px] text-muted-foreground">
+                <span className="grid h-3 w-3 place-items-center rounded-full bg-muted text-5xs text-muted-foreground">
                   —
                 </span>
                 <span className="text-[10px] text-muted-foreground">

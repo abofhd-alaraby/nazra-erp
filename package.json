@@ -12,6 +12,9 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
+    "lint:blocking": "node scripts/lint-debt.mjs --blocking",
+    "lint:debt": "node scripts/lint-debt.mjs",
+    "lint:debt:update": "node scripts/lint-debt.mjs --write",
     "preview": "vite preview",
     "preflight": "bash scripts/preflight-check.sh",
     "preflight:fix": "bash scripts/preflight-check.sh --fix",
@@ -141,7 +144,7 @@
     "vaul": "^1.1.2",
     "vite-tsconfig-paths": "^6.0.2",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",

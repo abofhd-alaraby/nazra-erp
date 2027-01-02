@@ -20,7 +20,6 @@ export function assertAccessibleName(
   const hasName =
     !!props["aria-label"] || !!props["aria-labelledby"] || !!props.title;
   if (!hasName) {
-    // eslint-disable-next-line no-console -- allow-console: sink/logger
     console.warn(
       `[ui-primitives] ${componentName}: missing accessible name (aria-label, aria-labelledby, or title).`,
     );

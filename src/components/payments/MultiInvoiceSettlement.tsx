@@ -1,8 +1,6 @@
 import { useState, useMemo } from "react";
-import type { InvoicePaymentMethod } from "../../../supabase/functions/_shared/payment-methods";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
 import {
   Dialog,
   DialogContent,
@@ -40,7 +38,6 @@ export default function MultiInvoiceSettlement({
   preselectedCustomerId,
 }: Props) {
   const { toast } = useToast();
-  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [customerId, setCustomerId] = useState(preselectedCustomerId || "");
   const [totalAmount, setTotalAmount] = useState("");
@@ -48,6 +45,7 @@ export default function MultiInvoiceSettlement({
   const [selectedInvoices, setSelectedInvoices] = useState<Set<string>>(
     new Set(),
   );
+  const [cashRegisterId, setCashRegisterId] = useState<string>("");
 
   const { data: customers = [] } = useQuery({
     queryKey: ["customers-settlement"],
@@ -60,6 +58,19 @@ export default function MultiInvoiceSettlement({
       return data || [];
     },
     enabled: open,
+  });
+
+  const { data: cashRegisters = [] } = useQuery({
+    queryKey: ["cash-registers-settlement"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("cash_registers")
+        .select("id, name, current_balance")
+        .eq("is_active", true)
+        .order("name");
+      return data || [];
+    },
+    enabled: open && paymentMethod === "cash",
   });
 
   const { data: openInvoices = [] } = useQuery({
@@ -115,26 +126,35 @@ export default function MultiInvoiceSettlement({
 
   const settleMutation = useMutation({
     mutationFn: async () => {
-      const { data: tenantData } = await supabase.rpc("get_current_tenant");
+      // One call. settle_invoices_atomic writes the payment, its allocations and
+      // the journal inside a single transaction; the loop that used to live here
+      // inserted one payment per invoice, so a failure halfway left the customer
+      // half settled with no way to tell which half.
+      const allocations = distribution.allocations
+        .filter((a) => a.allocated > 0)
+        .map((a) => ({ invoice_id: a.invoiceId, amount: a.allocated }));
 
-      for (const alloc of distribution.allocations) {
-        if (alloc.allocated <= 0) continue;
-        const { error } = await supabase.from("payments").insert({
-          customer_id: customerId,
-          invoice_id: alloc.invoiceId,
-          amount: alloc.allocated,
-          payment_method: paymentMethod as
-            | "cash"
-            | "bank_transfer"
-            | "credit"
-            | "advance_payment"
-            | "installment",
-          payment_number: "",
-          created_by: user?.id,
-          tenant_id: tenantData ?? undefined,
-        });
-        if (error) throw error;
+      if (allocations.length === 0) {
+        throw new Error("مفيش توزيع صالح على أي فاتورة");
       }
+
+      const { data, error } = await supabase.rpc("settle_invoices_atomic", {
+        p_payload: {
+          customer_id: customerId,
+          payment_method: paymentMethod,
+          cash_register_id: paymentMethod === "cash" ? cashRegisterId : null,
+          allocations,
+        },
+      });
+
+      if (error) throw new Error(error.message);
+      if (data && (data as { success?: boolean }).success === false) {
+        const payload = data as { error?: string; message?: string };
+        throw new Error(
+          payload.message ?? payload.error ?? "SETTLEMENT_FAILED",
+        );
+      }
+      return data;
     },
     onSuccess: () => {
       toast({ title: "تم تسوية الفواتير بنجاح" });
@@ -144,8 +164,12 @@ export default function MultiInvoiceSettlement({
       onOpenChange(false);
       onSuccess();
     },
-    onError: () => {
-      toast({ title: "خطأ في عملية التسوية", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({
+        title: "خطأ في عملية التسوية",
+        description: error.message,
+        variant: "destructive",
+      });
     },
   });
 
@@ -219,6 +243,24 @@ export default function MultiInvoiceSettlement({
               </Select>
             </div>
           </div>
+
+          {paymentMethod === "cash" && (
+            <div>
+              <Label>الصندوق *</Label>
+              <Select value={cashRegisterId} onValueChange={setCashRegisterId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="اختر الصندوق" />
+                </SelectTrigger>
+                <SelectContent>
+                  {cashRegisters.map((r) => (
+                    <SelectItem key={r.id ?? ""} value={r.id ?? ""}>
+                      {r.name} · {formatMoney(Number(r.current_balance || 0))}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           {customerId && openInvoices.length > 0 && (
             <div>
@@ -294,6 +336,7 @@ export default function MultiInvoiceSettlement({
             disabled={
               !customerId ||
               distribution.allocations.length === 0 ||
+              (paymentMethod === "cash" && !cashRegisterId) ||
               settleMutation.isPending
             }
           >

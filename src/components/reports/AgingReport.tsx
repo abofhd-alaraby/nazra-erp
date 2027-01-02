@@ -59,7 +59,7 @@ const agingBuckets: AgingBucket[] = [
     label: "حرج (>90 يوم)",
     minDays: 91,
     maxDays: null,
-    color: "hsl(142 76% 36%)",
+    color: "hsl(var(--success))",
     icon: AlertCircle,
   },
 ];

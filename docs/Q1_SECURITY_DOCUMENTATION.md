@@ -166,16 +166,47 @@
 ### `approve-expense`
 **الغرض**: سير عمل الموافقة على المصروفات
 
-**التحققات**:
-1. ✅ Only admin/accountant can approve
-2. ✅ Cannot self-approve (except admin)
+**مين بينادي إيه** (مطابق للكود):
+- الشاشة → `secureOperations.approveExpense()` → الـEdge Function `approve-expense` → `public.decide_expense()`.
+- مسار استكمال الترحيل (مصروف `approved` والترحيل فشل) → نفس الـEdge، بس بينادي `public.repair_expense_posting()` اللي بتفحص الدور والشركة وقاعدة القرار الذاتي **وتستدعي `post_document_atomic()` في نفس المعاملة** — الفحص عند موضع الأثر نفسه، مش نداء قبله. الفاعل المسجّل بيسري على الصفوف اللي بتتكتب جوّه المعاملة دي بس؛ مفيش توريث لطلب تاني.
+- `public.approve_expense_posted()` مسار قاعدة بيانات مباشر (بيستخدم `auth.uid()`)، مالوش مستدعي على الشجرة، وبيستخدم نفس القاعدتين المشتركتين.
+- **مفيش `assert_expense_repair_allowed()`**: اتشالت في `20270101140000` لأنها كانت بتفحص في معاملة قبل الأثر؛ بديلها `repair_expense_posting()`.
+- أي كتابة مباشرة على `public.expenses` من جلسة عميل بتمر على ترجر `trg_expense_decision_guard` اللي بيفرض نفس القاعدتين.
+
+**التحققات** (نسخة واحدة لكل قاعدة، في `expense_decision_permitted` و`expense_self_decision_allowed`):
+1. ✅ Only admin/accountant of that company can approve or reject (`expense_decision_permitted`; شركة ناقصة = رفض)
+2. ✅ Cannot decide your own expense — **approval AND rejection** (a rejection is not a safe alternative to an approval). One exception, the same everywhere: an admin of that company (`public.expense_self_decision_allowed`)
 3. ✅ Only pending expenses can be processed
 4. ✅ Rejection requires reason
+5. ✅ مصروف نقدي (`payment_method = 'cash'`) مايتعمدش من غير صندوق (`register_id`) — وإلا `CASH_MOVEMENT_REQUIRED`
+6. ✅ صاحب القرار الأصلي محفوظ: `decision_by` بيتحرك مع آخر قرار، و`original_decision_by` بيتسجل مرة واحدة ومايتغيّرش
+
+**نسبة الفعل للمستخدم** (`20270101120000`):
+- الفاعل بيتاخد من الهوية الموثّقة في الـEdge Function (`claims.sub`)، مش من قيمة في جسم الطلب، وبيتسجل قبل التحديث في `app.actor_id`.
+- `log_activity()` و`track_changes()` بيقروا الفاعل من `private.audit_actor()`، فـ`activity_logs.user_id` و`audit_trail.user_id` بينسبوا الفعل لصاحبه على مسار الرفض والاعتماد الاتنين.
+- التحقق مش على العدد بس: `decide_expense()` بيتأكد إن **صف جديد** اتضاف في نفس المعاملة (`created_at = now()`) في **الاتنين** `activity_logs` و`audit_trail`، ومنسوب للفاعل نفسه، وإلا بيرمي ويترجع كله.
+- الحركة النقدية بتتأكد بعد التحديث (صف `cash_transactions` للمصروف موجود) — مش مفترضة من وجود المحفز.
+- لو أي من دول فشل: القرار بيفشل بالكامل (`AUDIT_WRITE_FAILED` / `CASH_MOVEMENT_*`) — مفيش اعتماد بلا أثر.
+
+**حدود المعاملة — المسارين مختلفين، ومحدش يفتكر إنهم واحد:**
+- **الاعتماد العادي:** القرار + الحركة النقدية + صفّي التدقيق في **معاملة واحدة** (استدعاء واحد لـ`decide_expense`). **القيد المحاسبي (GL) في طلب ومعاملة تانية** (`post_document_atomic`)، وعشانه فيه `POSTED_FAILED_AFTER_SAVE` ومسار إصلاح.
+- **الاستكمال:** الفحص + الترحيل (`post_document_atomic`) في **معاملة واحدة** (`repair_expense_posting`).
+- **الإنشاء:** إدخال جديد لازم يبقى `pending` بلا قرار — **إلا التحميل** عبر `public.import_decided_expense()` (مفتوح لـ`service_role` بس)، ووقتها الفاعل اللي بتديه الدالة هو اللي بيتسجل و`original_decision_by` يفضل NULL.
+- **الحذف:** مصروف متخذ فيه قرار **مايتحذفش**؛ الـpending بيتحذف بفاعل مسموح.
+- **التعديل:** أي تعديل بيمر على الحارس، وأي محاولة لتغيير حقل قرار في تعديل مش قرار بترجع `DECISION_FIELDS_READ_ONLY`.
+- **البوابة:** `supabase/tests/expense_decision_gate.sql` بتفشل لو أي منحة (مباشرة/عمود/جدول/دالة/`PUBLIC`/موروثة/افتراضية) بتخلي `anon` أو `authenticated` يكتبوا قرار. غياب صف مش إثبات عدم وجود منحة (superuser والمالك بيتخطوا)، وتعريف RLS مش إثبات نفاذها.
+- **`description` و`receipt_url`** وصفيين: بيتعدّلوا بعد القرار، بيتسجلوا في التدقيق، ومابيأثروش على الحركة النقدية ولا القيد.
+- **مسارات الكتابة:** update/insert/delete كلها بتعدّي على نفس الحارس وتجميد الحقول، ومفيش مسار بيقرر من غير `decide_expense()` (الاختبارات ٤٢/٤٣).
+- **مسار قرار واحد:** `approve_expense_posted()` اتشال (`20270101210000`) — كان تعريف SQL قائم لوحده بلا أي مستدعي، وبيكتب `status`/`approved_by` بقاعدة تانية. القرار بقى في `decide_expense()` بس.
+- **الصف المتقرر متجمّد:** بعد `approved`/`rejected` ممنوع يتغيّر `amount`, `payment_method`, `register_id`, `expense_date`, `supplier_id`, `category_id`, `tenant_id`, `expense_number`, `created_by`. (`description` و`receipt_url` لسه قابلين للتعديل.) **مفيش طريق تصحيح تلقائي للصف المتقرر** — محتاج عكس قرار، وده مش موجود بعد.
+- **الأثر النقدي والقيد ليهم دالة واحدة:** `expense_effect_sync()` — والتحميل بيمشي عليها، لأن `AFTER UPDATE OF status` مابيشتغلش على INSERT.
+- **منحتا UPDATE وINSERT على `expenses` محدودتين بأعمدة العمل** (`20270101200000`): `REVOKE` على الجدول ثم `GRANT (الأعمدة)` — أعمدة القرار مش جوّه المنحة، فالرفض بصلاحية (`42501`) من غير ما نعتمد على الحارس. فحص ما بعد التطبيق: `select column_name from public.expense_decision_grant_audit where api_can_update or api_can_insert;` لازم مايرجّعش أي عمود قرار. والتحميل ليه دالة واحدة `import_decided_expense()` بمنحة `EXECUTE` لـ`service_role` بس، من غير أي فحص claims.
+- **مسار واحد للقرار:** تغيير الحالة من أي كتابة مباشرة بيترفض بـ`DECISION_PATH_REQUIRED`؛ القرار من `decide_expense()` بس (و`approve_expense_posted` بقت بتناديها). حقول القرار (`status`/`approved_by`/`rejection_reason`/`decision_by`/`decision_at`/`original_decision_by`) **مش بتتغيّر** في تعديل مش قرار، وبتتاخد من الفاعل الموثّق مش من البيان.
 
 **العمليات عند الموافقة**:
 - Update expense status → 'approved'
-- Update cash_register balance
-- Create cash_transaction record
+- حركة النقدية بيكتبها ترجر `sync_expense_cash_movement` جوّه نفس المعاملة
+- ترحيل القيد (GL) بعد كده، وممكن يتستكمل لو فشل
 
 ---
 

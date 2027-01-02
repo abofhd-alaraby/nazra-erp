@@ -105,7 +105,7 @@ export function useCustomerDetail(id: string | undefined) {
   const [mobileSecondaryReady, setMobileSecondaryReady] = useState(!isMobile);
   // Use a stable effect to defer extra mobile queries by ~600ms after mount.
   // (Plain setState in useEffect avoids extra renders before the deferral.)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!isMobile || mobileSecondaryReady) return;
     const t = setTimeout(() => setMobileSecondaryReady(true), 600);

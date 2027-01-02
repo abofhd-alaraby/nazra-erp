@@ -45,7 +45,6 @@ export function markPhase(
     }
 
     if (import.meta.env.DEV) {
-      // eslint-disable-next-line no-console
       console.log(
         `[boot] ${phase} +${deltaSinceLast}ms (total ${deltaSinceStart}ms)`,
       );

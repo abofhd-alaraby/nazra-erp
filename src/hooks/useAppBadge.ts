@@ -10,7 +10,7 @@ export function useAppBadge() {
   const setBadge = useCallback(
     async (count: number) => {
       if (!isSupported) {
-        import.meta.env.DEV &&
+        if (import.meta.env.DEV)
           console.log("[App Badge] Not supported in this browser");
         return false;
       }
@@ -22,12 +22,12 @@ export function useAppBadge() {
               setAppBadge: (count: number) => Promise<void>;
             }
           ).setAppBadge(count);
-          import.meta.env.DEV && console.log(`[App Badge] Set to ${count}`);
+          if (import.meta.env.DEV) console.log(`[App Badge] Set to ${count}`);
         } else {
           await (
             navigator as unknown as { clearAppBadge: () => Promise<void> }
           ).clearAppBadge();
-          import.meta.env.DEV && console.log("[App Badge] Cleared");
+          if (import.meta.env.DEV) console.log("[App Badge] Cleared");
         }
         return true;
       } catch (error) {
@@ -45,7 +45,7 @@ export function useAppBadge() {
       await (
         navigator as unknown as { clearAppBadge: () => Promise<void> }
       ).clearAppBadge();
-      import.meta.env.DEV && console.log("[App Badge] Cleared");
+      if (import.meta.env.DEV) console.log("[App Badge] Cleared");
       return true;
     } catch (error) {
       console.error("[App Badge] Error clearing:", error);

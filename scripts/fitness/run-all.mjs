@@ -56,10 +56,22 @@ const ACTIVE = [
   "check-typography-tokens.mjs",
   "check-spacing-elevation.mjs",
   "check-no-new-ui-kit-imports.mjs",
-  // PH1A (BND-05 — Tenant → Data, enforcing)
-  "check-tenant-column-and-rls-completeness.mjs",
   // OPA-UI-001 (table header semantics — enforcing)
   "check-table-header-semantics.mjs",
+];
+
+/**
+ * Checks that cannot run here any more, with the reason. They are not "pass" and
+ * they are not silently skipped: the reason is printed, and the place they moved
+ * to is a gate of its own. An entry here without a live home elsewhere is a
+ * missing check, not a green one.
+ */
+const MOVED = [
+  {
+    name: "check-tenant-column-and-rls-completeness.mjs",
+    to: "db-gates · step `Tenant isolation guard`, right after `tenant-evidence`",
+    why: "it reads scripts/audits/output/tenant-isolation-report.json, which is produced by the database build in that same run — this workflow has no database and no artifact",
+  },
 ];
 
 const PENDING = [
@@ -76,6 +88,9 @@ const PENDING = [
   "check-ui-api-uniformity.mjs",
 ];
 
+for (const m of MOVED)
+  console.log(`[fitness:run-all] MOVED ${m.name} → ${m.to} — ${m.why}`);
+
 let failed = 0;
 for (const name of [...ACTIVE, ...PENDING]) {
   const r = spawnSync(process.execPath, [resolve(__dirname, name)], {
@@ -86,6 +101,6 @@ for (const name of [...ACTIVE, ...PENDING]) {
 
 console.log("");
 console.log(
-  `[fitness:run-all] active=${ACTIVE.length} pending=${PENDING.length} failures=${failed}`,
+  `[fitness:run-all] active=${ACTIVE.length} pending=${PENDING.length} moved=${MOVED.length} failures=${failed}`,
 );
 process.exit(failed === 0 ? 0 : 1);

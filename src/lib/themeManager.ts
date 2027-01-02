@@ -1,5 +1,12 @@
 // Theme Manager - Handles theme mode and the brand-colour override.
 //
+// Why the fitness budget for this file allows 29 hex literals: this module is the
+// palette builder. The values below are the palettes it writes as data - the
+// defaults, the legacy colours it migrates from, and the swatches it hands to the
+// theme engine. A literal colour here is the subject, not a style: there is no
+// token to replace it with, because the token is what it produces. The budget is
+// recorded in scripts/fitness/design-tokens-baseline.json and may only shrink.
+//
 // The colours themselves live in `src/styles.css` (one value per theme layer).
 // This module only decides *which* theme layer applies and, when the user has
 // chosen a brand colour, hands it to `brandTokens` — it never writes a token

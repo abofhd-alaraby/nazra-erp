@@ -8,8 +8,7 @@ import {
 const phoneRegex = /^[+]?[(]?[0-9]{1,4}[)]?[-\s./0-9]*$/;
 const optionalString = z.string().max(500).optional().or(z.literal(""));
 const optionalEmail = z
-  .string()
-  .email("البريد الإلكتروني غير صالح")
+  .email({ error: "البريد الإلكتروني غير صالح" })
   .max(255)
   .optional()
   .or(z.literal(""));
@@ -99,8 +98,7 @@ export const customerWriteSchema = z
       .or(z.literal(""))
       .or(z.literal(null)),
     email: z
-      .string()
-      .email()
+      .email({ error: "Invalid email" })
       .max(255)
       .optional()
       .or(z.literal(""))
@@ -379,8 +377,7 @@ export const supplierWriteSchema = z
       .or(z.literal(""))
       .or(z.literal(null)),
     email: z
-      .string()
-      .email()
+      .email({ error: "Invalid email" })
       .max(255)
       .optional()
       .or(z.literal(""))
@@ -429,8 +426,7 @@ export const supplierImportSchema = z.object({
   name: z.string().trim().min(1, "اسم المورد مطلوب").max(200),
   phone: z.string().max(20).optional().or(z.literal("")),
   email: z
-    .string()
-    .email("بريد إلكتروني غير صالح")
+    .email({ error: "بريد إلكتروني غير صالح" })
     .max(255)
     .optional()
     .or(z.literal("")),

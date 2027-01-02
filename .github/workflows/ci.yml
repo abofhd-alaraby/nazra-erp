@@ -68,7 +68,7 @@ jobs:
         run: npm run test
 
   lint:
-    name: Lint
+    name: Lint (blocking)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -78,8 +78,28 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
-      - name: Lint
-        run: npm run lint
+      # Every rule that is not debt. The debt rules are turned off for this run only,
+      # in the script, so the config and the code are untouched. A rule added to the
+      # config later is blocking by default: it fails here until someone classifies
+      # it, which is the direction a check should fail in.
+      - name: Lint (blocking)
+        run: npm run lint:blocking
+
+  lint-debt:
+    name: Lint (debt)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      # The recorded debt, per rule and per file. It fails on growth and passes on a
+      # reduction; the table prints on every run so the number stays visible.
+      - name: Lint (debt)
+        run: npm run lint:debt
 
   w2d1-guard:
     name: W2-D1 source guard

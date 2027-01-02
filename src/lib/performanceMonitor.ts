@@ -36,7 +36,7 @@ function getRating(
   return "poor";
 }
 
-let metricsStore: PerformanceMetrics = {
+const metricsStore: PerformanceMetrics = {
   fcp: null,
   lcp: null,
   cls: null,
@@ -65,7 +65,7 @@ function reportMetric(name: string, value: number) {
   if (import.meta.env.DEV) {
     const emoji =
       rating === "good" ? "✅" : rating === "needs-improvement" ? "⚠️" : "❌";
-    import.meta.env.DEV &&
+    if (import.meta.env.DEV)
       console.log(
         `[Performance] ${emoji} ${name.toUpperCase()}: ${value.toFixed(2)}ms (${rating})`,
       );
@@ -232,7 +232,7 @@ function measureTTI() {
         const tti = navigationEntry.domInteractive;
         metricsStore.tti = tti;
         if (import.meta.env.DEV) {
-          import.meta.env.DEV &&
+          if (import.meta.env.DEV)
             console.log(
               `[Performance] ℹ️ TTI (estimated): ${tti.toFixed(2)}ms`,
             );
@@ -324,16 +324,16 @@ export function logBundleInfo(): void {
       0,
     );
 
-    import.meta.env.DEV && console.log("[Performance] 📦 Bundle Analysis:");
-    import.meta.env.DEV &&
+    if (import.meta.env.DEV) console.log("[Performance] 📦 Bundle Analysis:");
+    if (import.meta.env.DEV)
       console.log(
         `  JS: ${(totalJsSize / 1024).toFixed(2)} KB (${jsResources.length} files)`,
       );
-    import.meta.env.DEV &&
+    if (import.meta.env.DEV)
       console.log(
         `  CSS: ${(totalCssSize / 1024).toFixed(2)} KB (${cssResources.length} files)`,
       );
-    import.meta.env.DEV &&
+    if (import.meta.env.DEV)
       console.log(
         `  Total: ${((totalJsSize + totalCssSize) / 1024).toFixed(2)} KB`,
       );

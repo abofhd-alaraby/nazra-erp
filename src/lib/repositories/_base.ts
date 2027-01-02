@@ -101,7 +101,6 @@ function repoLogger(
   };
   try {
     if (import.meta.env?.DEV) {
-      // eslint-disable-next-line no-console
       console.error("[repo]", payload, rawError);
       return;
     }

@@ -1,10 +1,13 @@
 import { describe, it, expect } from "vitest";
 import {
   customerSchema,
+  customerWriteSchema,
   productSchema,
   invoiceFormSchema,
   paymentSchema,
   supplierSchema,
+  supplierWriteSchema,
+  supplierImportSchema,
   warehouseSchema,
   categorySchema,
 } from "@/lib/validations";
@@ -41,6 +44,49 @@ describe("customerSchema", () => {
 
     const result = customerSchema.safeParse(invalidEmail);
     expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(
+        result.error.issues.find((issue) => issue.path[0] === "email")?.message,
+      ).toBe("البريد الإلكتروني غير صالح");
+    }
+  });
+
+  it("preserves write and import email messages", () => {
+    const invalidCustomer = customerWriteSchema.safeParse({
+      name: "عميل",
+      email: "invalid-email",
+    });
+    expect(invalidCustomer.success).toBe(false);
+    if (!invalidCustomer.success) {
+      expect(
+        invalidCustomer.error.issues.find((issue) => issue.path[0] === "email")
+          ?.message,
+      ).toBe("Invalid email");
+    }
+
+    const invalidSupplier = supplierWriteSchema.safeParse({
+      name: "مورد",
+      email: "invalid-email",
+    });
+    expect(invalidSupplier.success).toBe(false);
+    if (!invalidSupplier.success) {
+      expect(
+        invalidSupplier.error.issues.find((issue) => issue.path[0] === "email")
+          ?.message,
+      ).toBe("Invalid email");
+    }
+
+    const invalidImport = supplierImportSchema.safeParse({
+      name: "مورد",
+      email: "invalid-email",
+    });
+    expect(invalidImport.success).toBe(false);
+    if (!invalidImport.success) {
+      expect(
+        invalidImport.error.issues.find((issue) => issue.path[0] === "email")
+          ?.message,
+      ).toBe("بريد إلكتروني غير صالح");
+    }
   });
 
   it("should accept valid phone numbers", () => {

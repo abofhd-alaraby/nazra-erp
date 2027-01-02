@@ -82,7 +82,6 @@ export function WorkspaceProvider({
   const setActiveWorkspace = useCallback(
     (id: WorkspaceId | null) => {
       if (id !== null && !registry.has(id)) {
-        // eslint-disable-next-line no-console -- allow-console: sink/logger
         console.warn(`[ui-shell] cannot activate unknown workspace "${id}"`);
         return;
       }

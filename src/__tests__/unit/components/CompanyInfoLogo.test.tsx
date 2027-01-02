@@ -41,12 +41,10 @@ function mount() {
 }
 describe("company invoice header logo", () => {
   beforeEach(() => {
-    mocks.sign
-      .mockReset()
-      .mockImplementation(async (path: string) => ({
-        data: { signedUrl: `https://assets.example.test/${path}?signed=true` },
-        error: null,
-      }));
+    mocks.sign.mockReset().mockImplementation(async (path: string) => ({
+      data: { signedUrl: `https://assets.example.test/${path}?signed=true` },
+      error: null,
+    }));
     mocks.settings.mockResolvedValue({
       data: {
         id: "settings",

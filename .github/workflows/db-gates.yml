@@ -66,6 +66,30 @@ jobs:
           grep -iE 'ERROR|FATAL|duplicate key' /tmp/db-reset.log | tail -5 || true
           exit 1
 
+      # BND-05 evidence. It is produced here, from this commit's database, and read
+      # by check-tenant-column-and-rls-completeness in the fitness suite. It is NOT
+      # committed: audit outputs are measurements, and the opposite exception in
+      # .gitignore is gone with this change. The report carries GITHUB_RUN_ID, and
+      # the guard compares it, so a stale artifact from an earlier run cannot stand
+      # in for this one. The probes run inside a rolled-back transaction.
+      - id: tenant-evidence
+        name: Tenant isolation evidence (BND-05)
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "tenant-evidence: could not read DB_URL from supabase status — the evidence cannot be produced, and a guard with no evidence is not a guard."
+            exit 2
+          fi
+          SUPABASE_DB_URL="$DB_URL" node scripts/audits/tenant-isolation-audit.mjs
+
+      # The guard that reads the artifact lives here, next to the step that writes it.
+      # It used to run in the fitness suite, in a workflow with no database: it could
+      # only ever report the artifact as missing. Moved, not skipped — run-all prints
+      # where it went.
+      - id: tenant-guard
+        name: Tenant isolation guard
+        run: node scripts/fitness/check-tenant-column-and-rls-completeness.mjs
+
       - id: guard
         name: Tenant write guard coverage
         run: |
@@ -75,6 +99,59 @@ jobs:
             exit 2
           fi
           SUPABASE_DB_URL="$DB_URL" node scripts/audits/check-tenant-guard.mjs
+
+      # The expense-decision gate: it is a gate only if something runs it, and it reports each
+      # stage separately so a failure cannot be read as the wrong one. The database was built
+      # by the steps above; psql ships on the runner image.
+      - id: expense
+        name: Expense decision gate
+        run: |
+          echo "STAGE build: ${{ steps.reset.outcome }}"
+          if ! command -v psql >/dev/null 2>&1; then
+            echo "STAGE privileges: NOT RUN (psql missing on this runner)"
+            echo "::error title=Expense decision gate::psql is missing on this runner — the gate did not run."
+            exit 2
+          fi
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "STAGE privileges: NOT RUN (no DB_URL)"
+            echo "::error title=Expense decision gate::could not read DB_URL — the gate did not run."
+            exit 2
+          fi
+
+          echo "STAGE privileges: running supabase/tests/expense_decision_gate.sql"
+          if psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/expense_decision_gate.sql; then
+            echo "STAGE privileges: PASS"
+          else
+            echo "STAGE privileges: FAIL"
+            echo "::error title=Expense decision gate::the privilege check failed. The database build passed; the behavioural suite did not run."
+            exit 1
+          fi
+
+          echo "STAGE behavioural: running supabase/tests/test_expense_decision_actor.sql"
+          if psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/test_expense_decision_actor.sql; then
+            echo "STAGE behavioural: PASS"
+          else
+            echo "STAGE behavioural: FAIL"
+            echo "::error title=Expense decision gate::the behavioural suite failed. The database build and the privilege check passed."
+            exit 1
+          fi
+
+      # The tests above ran on the database Supabase built. This builds the same migrations a
+      # second time with the local runner - the one a developer runs - and compares the two
+      # databases function by function, table by table, policy by policy. Without this step,
+      # "green locally" and "green here" are two different claims that happen to share a word.
+      - id: fingerprint
+        name: The local build matches the CI build
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "::error title=Schema fingerprint::could not read DB_URL — the comparison did not run."
+            exit 2
+          fi
+          node scripts/db/build-local-db.mjs --url "$DB_URL" --database nazra_local_ci
+          LOCAL_URL=$(printf '%s' "$DB_URL" | sed -E 's#/[^/?]*(\?|$)#/nazra_local_ci\1#')
+          node scripts/audits/check-schema-fingerprint.mjs --a "$DB_URL" --b "$LOCAL_URL"
 
       - id: stop
         name: Stop local Supabase
@@ -91,6 +168,10 @@ jobs:
           O_START: ${{ steps.start.outcome }}
           O_RESET: ${{ steps.reset.outcome }}
           O_GUARD: ${{ steps.guard.outcome }}
+          O_EXPENSE: ${{ steps.expense.outcome }}
+          O_FINGERPRINT: ${{ steps.fingerprint.outcome }}
+          O_TENANT_EVIDENCE: ${{ steps.tenant-evidence.outcome }}
+          O_TENANT_GUARD: ${{ steps.tenant-guard.outcome }}
         run: |
           fail=0
           for pair in \
@@ -98,7 +179,11 @@ jobs:
             "init:$O_INIT" \
             "start:$O_START" \
             "build-from-scratch:$O_RESET" \
-            "tenant-write-guard:$O_GUARD"; do
+            "tenant-isolation-evidence:$O_TENANT_EVIDENCE" \
+            "tenant-isolation-guard:$O_TENANT_GUARD" \
+            "tenant-write-guard:$O_GUARD" \
+            "expense-decision:$O_EXPENSE" \
+            "schema-fingerprint:$O_FINGERPRINT"; do
             name=${pair%%:*}; outcome=${pair#*:}
             if [ "$outcome" != "success" ]; then
               echo "::error title=Gate $name: $outcome::A gate that did not run is not a gate."
@@ -109,3 +194,123 @@ jobs:
             fi
           done
           exit $fail
+
+  # القياس الحقيقي لسلوك المرحلة ١أ: سكربت القياس بيطبّق الحزمة على قاعدة مبنية من
+  # ميجريشنات الكوميت، بيقيس ٨٦ خطوة، وبيتراجع في الآخر (معاملة + ROLLBACK).
+  #
+  # ليه job لوحده: لو القياس فشل، لازم يبان كـcheck فاشل باسمه، مش يندفن جوه نجاح
+  # بناء القاعدة.
+  #
+  # شرط الفشل هنا هو «السكربت متاح والقياس مش قادر يشتغل»، مش «الكوميت لامس supabase/
+  # والسكربت مش موجود». السكربت بيقيس إغلاق تسجيل المرحلة ١أ، وPR بيضيف مفاتيح ترحيل
+  # مالوش دعوة يشيل قياس تسجيل — تحمير الفروع على حاجة مالهاش علاقة بيها بيموّت الإشارة.
+  #
+  #   * السكربت متاح (في الكوميت أو على الفرع الأساسي) — القياس لازم يشتغل. أي طريق
+  #     بيخلص من غيره (مفيش DB_URL، مفيش psql/pg_dump، فشل القاعدة المؤقتة، فشل النسخ)
+  #     ::error وفشل.
+  #   * السكربت مش متاح في الاتنين — notice واضحة إن مفيش سكربت قياس على الفرع الأساسي
+  #     فمفيش قياس اتعمل، والخطوات الباقية بتتخطى، والـjob أخضر. مفيش حاجة تتقاس، ومفيش
+  #     فشل. القياس نفسه مسؤولية الفرع اللي بيضيفه (#91/#120).
+  #
+  # القرار جوه خطوة مش `paths` على الـjob: الـjob المتخطي بيطلع check بحالة skipped،
+  # والـcheck المتخطي المطلوب على main بيمنع الدمج. كده الـcheck بيرجّع نتيجة على كل PR.
+  phase1a-measurement:
+    # The name carries the state. The measurement script
+    # (supabase/tests/measure_phase1_signup_lockdown.sql) is not on main yet, so on a
+    # commit without it this job reports success after doing nothing but printing a
+    # notice. A green check called "Phase 1a measurement" reads as "the measurement
+    # passed" when nothing was measured, so the label says what it is: informational,
+    # not a gate. Rename it back the day the script lands and the job actually runs.
+    name: Phase 1a measurement [informational]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - id: scope
+        name: Is a measurement script available?
+        run: |
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -f supabase/tests/measure_phase1_signup_lockdown.sql ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "القياس: السكربت موجود في الكوميت ده."
+            exit 0
+          fi
+          if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ] \
+             && git cat-file -e "$BASE^{commit}" 2>/dev/null \
+             && git cat-file -e "$BASE:supabase/tests/measure_phase1_signup_lockdown.sql" 2>/dev/null; then
+            # السكربت من الفرع الأساسي بيتكتب في مكانه عشان الخطوة اللي بعدها تلاقيه.
+            mkdir -p supabase/tests
+            git show "$BASE:supabase/tests/measure_phase1_signup_lockdown.sql" > supabase/tests/measure_phase1_signup_lockdown.sql
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "القياس: السكربت مش في الكوميت، لكنه موجود على الفرع الأساسي ($BASE) — القياس بيشتغل."
+            exit 0
+          fi
+          echo "available=false" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Phase 1a measurement::مفيش سكربت قياس على الكوميت ده ولا على الفرع الأساسي (supabase/tests/measure_phase1_signup_lockdown.sql) — مفيش قياس اتعمل، ومفيش فشل. السكربت بيتضاف في #91/#120."
+
+      - id: init
+        if: steps.scope.outputs.available == 'true'
+        name: Local Supabase config
+        run: |
+          if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+
+      - id: start
+        if: steps.scope.outputs.available == 'true'
+        name: Start local Supabase
+        run: npx --yes supabase@2 start
+
+      - id: reset
+        if: steps.scope.outputs.available == 'true'
+        name: Build the database from this commit's migrations
+        run: npx --yes supabase@2 db reset --yes
+
+      - id: measure
+        if: steps.scope.outputs.available == 'true'
+        name: Run the Phase 1a measurement
+        run: |
+          set -o pipefail
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "::error title=Phase 1a measurement::مقدرتش أقرأ DB_URL — القياس ماتعملش، والبوابة بتفشل."
+            exit 1
+          fi
+          for bin in psql pg_dump; do
+            if ! command -v "$bin" >/dev/null 2>&1; then
+              echo "::error title=Phase 1a measurement::$bin مش موجود على الـrunner — القياس ماتعملش، والبوابة بتفشل."
+              exit 1
+            fi
+          done
+
+          TEMP_DB=phase1a_measure
+          # التنضيف دايمًا، نجح القياس أو فشل.
+          cleanup() { psql "$DB_URL" -c "drop database if exists $TEMP_DB" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+
+          # السكربت بيرفض يشتغل على قاعدة اسمها postgres (اسم قاعدة المنشورة)،
+          # فبنقيس على نسخة، والقاعدة الأصلية بتفضل زي ما هي.
+          #
+          # النسخة بـpg_dump/psql مش `create database ... template postgres`:
+          # التمبلت بيفشل لو أي جلسة تانية ماسكة القاعدة (PostgREST/GoTrue/Realtime
+          # بيفضلوا متصلين)، وده مقيس: «source database is being accessed by other
+          # users». وبنحافظ على المنح (بلا --no-privileges) لأن سكربت القياس بيقيس
+          # has_table_privilege/has_function_privilege.
+          BASE="${DB_URL%/*}"
+          if ! psql "$DB_URL" -v ON_ERROR_STOP=1 -c "create database $TEMP_DB"; then
+            echo "::error title=Phase 1a measurement::مقدرتش أعمل قاعدة مؤقتة ($TEMP_DB) — القياس ماتعملش، والبوابة بتفشل. السبب فوق في اللوج."
+            exit 1
+          fi
+          if ! pg_dump --no-owner "$DB_URL" | psql "$BASE/$TEMP_DB" -v ON_ERROR_STOP=1 >/tmp/phase1a-copy.log 2>&1; then
+            echo "::error title=Phase 1a measurement::نسخ القاعدة فشل — القياس ماتعملش، والبوابة بتفشل. آخر سطور اللوج:"
+            tail -5 /tmp/phase1a-copy.log || true
+            exit 1
+          fi
+
+          psql "$BASE/$TEMP_DB" -v ON_ERROR_STOP=1 -f supabase/tests/measure_phase1_signup_lockdown.sql
+
+      - id: stop
+        if: always() && steps.scope.outputs.available == 'true'
+        name: Stop local Supabase
+        run: npx --yes supabase@2 stop --no-backup || true

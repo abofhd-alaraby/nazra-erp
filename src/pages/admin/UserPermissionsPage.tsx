@@ -474,12 +474,12 @@ function UserPermissionsPageInner() {
         <div className="ms-auto flex items-center gap-2 rounded-lg border bg-card px-3 py-1.5">
           <div>
             <div className="text-[11px] font-semibold">كل الصلاحيات</div>
-            <div className="text-[9px] text-muted-foreground">
+            <div className="text-4xs text-muted-foreground">
               {isAdminUser ? "ممنوحة بحكم دور مدير النظام" : "مدير النظام فقط"}
             </div>
           </div>
           <Switch checked={isAdminUser} disabled />
-          <span className="rounded bg-muted px-1.5 text-[9px] font-semibold text-muted-foreground">
+          <span className="rounded bg-muted px-1.5 text-4xs font-semibold text-muted-foreground">
             مقفول
           </span>
         </div>
@@ -584,7 +584,7 @@ function UserPermissionsPageInner() {
                       <span className="flex-1">
                         {s.label}
                         {s.adminOnly && (
-                          <span className="ms-2 rounded bg-muted px-1.5 text-[9px]">
+                          <span className="ms-2 rounded bg-muted px-1.5 text-4xs">
                             مدير النظام فقط
                           </span>
                         )}
@@ -723,7 +723,7 @@ function UserPermissionsPageInner() {
                                 title="مختلف عن صلاحية الدور"
                               />
                             )}
-                            <span className="ms-auto text-[9px] text-muted-foreground">
+                            <span className="ms-auto text-4xs text-muted-foreground">
                               {override === null
                                 ? "موروث"
                                 : override

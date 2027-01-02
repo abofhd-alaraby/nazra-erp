@@ -7740,6 +7740,10 @@ export type Database = {
         Args: { _active: boolean; _user_id: string };
         Returns: Json;
       };
+      settle_invoices_atomic: {
+        Args: { p_payload: Json };
+        Returns: Json;
+      };
       storage_tenant_from_path: { Args: { _name: string }; Returns: string };
       switch_user_tenant: {
         Args: { _tenant_id: string; _user_id: string };

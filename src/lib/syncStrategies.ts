@@ -99,7 +99,7 @@ export function resolveConflict<T extends { updated_at?: string }>(
     case "client-first":
       return { winner: "local", data: localData };
 
-    case "last-write-wins":
+    case "last-write-wins": {
       const localTime = new Date(localData.updated_at || 0).getTime();
       const serverTime = new Date(serverData.updated_at || 0).getTime();
 
@@ -107,11 +107,13 @@ export function resolveConflict<T extends { updated_at?: string }>(
         return { winner: "local", data: localData };
       }
       return { winner: "server", data: serverData };
+    }
 
-    case "merge":
+    case "merge": {
       // دمج بسيط: الخادم كأساس مع تطبيق التغييرات المحلية
       const merged = { ...serverData, ...localData };
       return { winner: "local", data: merged };
+    }
 
     default:
       return { winner: "server", data: serverData };
