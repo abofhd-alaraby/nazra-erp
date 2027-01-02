@@ -1,4 +1,4 @@
--- rollback for 20270102150000_stock_tenant_consistency
+-- rollback for 20270102160000_stock_tenant_consistency
 -- Restores the single-column foreign keys with the actions they had, and drops the three
 -- unique constraints the composite keys needed. After this the tenant of a stock row is no
 -- longer tied to the tenant of its product, its warehouse or its variant by the database.
