@@ -97,7 +97,7 @@ export function UnifiedExportMenu({
   const isDocumentMode = !!documentType && !!documentData;
   const isReportMode = !!reportTitle && !!rows && !!columns;
 
-  const safeFilename = filename.replace(/[^\p{L}\p{N}_\-]/gu, "_");
+  const safeFilename = filename.replace(/[^\p{L}\p{N}_-]/gu, "_");
   const datedName = `${safeFilename}_${new Date().toISOString().split("T")[0]}`;
 
   const handlePdf = async () => {

@@ -22,6 +22,17 @@ describe("pdfConfigSchema", () => {
     expect(cfg.behavior.scale).toBe(2);
   });
 
+  it("safe-parses empty input into full page defaults", () => {
+    const result = tryBuildPdfConfig({});
+    if (!result.success) throw result.error;
+
+    expect(result.data.page).toEqual({
+      size: "A4",
+      orientation: "portrait",
+      margins: { top: 15, right: 12, bottom: 15, left: 12 },
+    });
+  });
+
   it("merges partial overrides", () => {
     const cfg = buildPdfConfig({
       page: {

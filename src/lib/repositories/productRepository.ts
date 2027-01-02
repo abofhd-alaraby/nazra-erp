@@ -32,7 +32,6 @@ export interface ProductPagination {
   pageSize: number;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function applyFilters<
   T extends { or: (...a: any[]) => any; eq: (...a: any[]) => any },
 >(query: T, filters: ProductFilters): T {

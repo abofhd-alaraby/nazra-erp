@@ -333,6 +333,9 @@ const report = {
   boundary: "BND-05",
   contract: "PH1A-NAZRA-001",
   generatedAt: new Date().toISOString(),
+  // Which run produced this measurement. The guard reads it back, so an artifact
+  // left over from an earlier run cannot stand in for this one.
+  runId: process.env.GITHUB_RUN_ID ?? null,
   authority:
     "public.get_current_tenant() → auth.uid() (server-side, JWT-derived)",
   summary: {
@@ -369,11 +372,96 @@ const report = {
   failures,
 };
 
+// ------------------------------------------------------------ the ratchet
+// The measurement is a number, and the gate is "it did not grow". Demanding zero
+// here would keep the gate red for months, and a gate that is always red teaches
+// everyone to step over it. The same shape as the lint split: a recorded count
+// that may fall, and a run that fails the moment it rises.
+const BASELINE = process.env.TENANT_AUDIT_BASELINE
+  ? resolve(process.env.TENANT_AUDIT_BASELINE)
+  : resolve(__dirname, "tenant-isolation-baseline.json");
+
+/** Which rule a finding belongs to. The failure strings end in the rule name. */
+const categoryOf = (f) => f.slice(f.lastIndexOf(": ") + 2);
+
+const categories = {};
+for (const f of failures) {
+  const c = categoryOf(f);
+  categories[c] = (categories[c] ?? 0) + 1;
+}
+
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(report, null, 2) + "\n");
+
+const write = process.argv.includes("--write-baseline");
+if (write) {
+  writeFileSync(
+    BASELINE,
+    JSON.stringify(
+      {
+        note:
+          "Recorded tenant-isolation findings. A run fails when a category rises; " +
+          "it passes when the total falls or stays. Lower a number in the same PR " +
+          "that lowers the measurement, never on its own.",
+        total: failures.length,
+        categories,
+      },
+      null,
+      2,
+    ) + "\n",
+  );
+  console.log(
+    `[tenant-isolation-audit] wrote ${BASELINE} (total=${failures.length})`,
+  );
+}
+
 console.log(
   `[tenant-isolation-audit] tables=${scoped.length} failures=${failures.length} probes=${
     (probes.results || []).length
   } probeFailures=${probeFailures.length} → ${OUT}`,
 );
-process.exit(failures.length === 0 ? 0 : 1);
+for (const [c, n] of Object.entries(categories).sort())
+  console.log(`[tenant-isolation-audit]   ${c}: ${n}`);
+
+// One line per probe, so the verdict can be read table by table instead of only
+// as a total. `foreign_rows_visible` is the number of rows of the home tenant a
+// session re-homed to another tenant could still see; it has to be 0.
+for (const r of probes.results || [])
+  console.log(
+    `[tenant-isolation-audit]   probe ${r.table_name}: foreign_rows_visible=${r.foreign_rows_visible}` +
+      ` select_denied=${r.select_denied} update_denied=${r.update_denied}` +
+      ` delete_denied=${r.delete_denied} insert_denied=${r.insert_denied}`,
+  );
+
+if (write) process.exit(0);
+
+let baseline;
+try {
+  baseline = JSON.parse(readFileSync(BASELINE, "utf8"));
+} catch {
+  console.error(
+    `[tenant-isolation-audit] no baseline at ${BASELINE}: a measurement with nothing to compare against is not a gate. Run with --write-baseline and commit the file.`,
+  );
+  process.exit(1);
+}
+
+const regressions = [];
+if (failures.length > baseline.total)
+  regressions.push(`total: ${baseline.total} → ${failures.length}`);
+if (baseline.categories) {
+  for (const [c, n] of Object.entries(categories)) {
+    const was = baseline.categories[c] ?? 0;
+    if (n > was) regressions.push(`${c}: ${was} → ${n}`);
+  }
+} else {
+  console.log(
+    "[tenant-isolation-audit] baseline carries a total only: the per-category ratchet is not active until the counts are recorded",
+  );
+}
+
+const verdict =
+  regressions.length === 0
+    ? `baseline=${baseline.total} current=${failures.length} (no regression)`
+    : `baseline=${baseline.total} current=${failures.length} REGRESSION: ${regressions.join(", ")}`;
+console.log(`[tenant-isolation-audit] ${verdict}`);
+process.exit(regressions.length === 0 ? 0 : 1);

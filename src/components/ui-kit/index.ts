@@ -25,7 +25,7 @@ if (import.meta.env?.DEV) {
   const g = globalThis as { __LOVABLE_UIKIT_DEPRECATED__?: boolean };
   if (!g.__LOVABLE_UIKIT_DEPRECATED__) {
     g.__LOVABLE_UIKIT_DEPRECATED__ = true;
-    // eslint-disable-next-line no-console
+
     console.warn(
       "[ui-kit] `@/components/ui-kit/**` is deprecated (UX-3A Wave 2, ADR-0028). " +
         "Migrate to `@/ui/primitives/**` or `@/ui/composites/**`. " +

@@ -210,7 +210,6 @@ export function initSentry(): void {
       });
     })
     .catch((err) => {
-      // eslint-disable-next-line no-console
       console.warn("[sentry] init failed", err);
     });
 }

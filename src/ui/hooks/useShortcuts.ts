@@ -14,6 +14,5 @@ export function useShortcuts(bindings: readonly ShortcutBinding[]) {
     const cleanups = bindings.map((b) => registry.register(b));
     return () => cleanups.forEach((c) => c());
     // bindings identity is the caller's responsibility (memoize if dynamic).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [registry, bindings]);
 }

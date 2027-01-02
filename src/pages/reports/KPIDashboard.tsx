@@ -422,7 +422,7 @@ const KPIDashboard = () => {
                   <Bar
                     dataKey="netProfit"
                     name="صافي الربح"
-                    fill="hsl(142, 76%, 36%)"
+                    fill="hsl(var(--success))"
                     radius={[4, 4, 0, 0]}
                   />
                 </BarChart>
@@ -456,7 +456,7 @@ const KPIDashboard = () => {
                     type="monotone"
                     dataKey="netMargin"
                     name="هامش صافي"
-                    stroke="hsl(142, 76%, 36%)"
+                    stroke="hsl(var(--success))"
                     strokeWidth={2}
                     dot={{ r: 4 }}
                   />
@@ -488,7 +488,7 @@ const KPIDashboard = () => {
                   <Bar
                     dataKey="collected"
                     name="المحصّل"
-                    fill="hsl(142, 76%, 36%)"
+                    fill="hsl(var(--success))"
                     radius={[4, 4, 0, 0]}
                   />
                 </BarChart>

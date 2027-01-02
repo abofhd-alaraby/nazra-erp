@@ -24,6 +24,73 @@ interface ApprovalResult {
   details?: Record<string, unknown>;
 }
 
+/**
+ * The decision is made by public.decide_expense(), which raises '<CODE>: <message>'.
+ * The code decides the HTTP answer; the message is kept for the operator.
+ */
+function decisionFailure(error: { code?: string; message?: string } | null) {
+  const raw = (error?.message ?? "").trim();
+  const head = (raw.split(":")[0] ?? "").trim().toUpperCase();
+  const known: Record<string, { status: number; code: string; error: string }> =
+    {
+      NO_ACTOR: {
+        status: 401,
+        code: "UNAUTHORIZED",
+        error: "الطلب بلا فاعل موثّق",
+      },
+      NOT_FOUND: {
+        status: 404,
+        code: "NOT_FOUND",
+        error: "Expense not found",
+      },
+      PERMISSION_DENIED: {
+        status: 403,
+        code: "NO_PERMISSION",
+        error: "Only admins and accountants can approve expenses",
+      },
+      SELF_DECISION: {
+        status: 403,
+        code: "SELF_APPROVAL",
+        error:
+          "مينفعش تقرر مصروف أنت اللي أنشأته — لا اعتماد ولا رفض من المُنشئ",
+      },
+      INVALID_STATUS: {
+        status: 400,
+        code: "INVALID_STATUS",
+        error: raw || "Expense is not pending",
+      },
+      MISSING_REASON: {
+        status: 400,
+        code: "MISSING_REASON",
+        error: "Rejection reason is required",
+      },
+      INVALID_ACTION: {
+        status: 400,
+        code: "INVALID_ACTION",
+        error: "Unknown action",
+      },
+      AUDIT_WRITE_FAILED: {
+        status: 500,
+        code: "AUDIT_WRITE_FAILED",
+        error:
+          "القرار ما اتحفظش: سجل النشاط ما اتكتبش. مفيش تغيير على المصروف — أعد المحاولة.",
+      },
+      AUDIT_ACTOR_MISMATCH: {
+        status: 500,
+        code: "AUDIT_WRITE_FAILED",
+        error:
+          "القرار ما اتحفظش: سجل النشاط مش منسوب للفاعل. مفيش تغيير على المصروف — أعد المحاولة.",
+      },
+    };
+  const hit = known[head];
+  if (hit) return hit;
+  return {
+    status: 500,
+    code: "DECISION_FAILED",
+    error: raw || "فشل تنفيذ القرار",
+  };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -156,31 +223,11 @@ serve(async (req) => {
       );
     }
 
-    // 1. Check if user has admin or accountant role
-    console.log("[approve-expense] Checking user role...");
-    const { data: isAdmin } = await supabaseAdmin.rpc("has_role", {
-      _user_id: userId,
-      _role: "admin",
-    });
-
-    const { data: isAccountant } = await supabaseAdmin.rpc("has_role", {
-      _user_id: userId,
-      _role: "accountant",
-    });
-
-    if (!isAdmin && !isAccountant) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Only admins and accountants can approve expenses",
-          code: "NO_PERMISSION",
-        }),
-        {
-          status: 403,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
+    // 1. Role, self-decision and status are decided in the database, in one place:
+    //    public.decide_expense() below. This function no longer keeps its own copy of the
+    //    rule — the copy that lived here was the one that disagreed with
+    //    public.approve_expense_posted() about the admin exception, and the role check here
+    //    ran on the service-role key, where has_role() has no session to read a company from.
 
     // Resolve user's tenant (REQUIRED for tenant-scoped service-role queries)
     const { data: tenantRow } = await supabaseAdmin
@@ -257,6 +304,12 @@ serve(async (req) => {
     // failed; nothing else may run again — the status, the cash movement and the register
     // are already written — so the journal is the only work left, and post_document_atomic
     // returns the existing journal for this document instead of writing a second one.
+    //
+    // The check is not a call before the effect: repair_expense_posting() verifies the role,
+    // the company and the self-decision rule and calls post_document_atomic() in the same
+    // transaction, so a caller that fails the check cannot reach the journal at all. The
+    // actor it records covers only the rows written inside that transaction — nothing is
+    // inherited from an earlier request.
     if (approvalData.action === "approve" && expense.status === "approved") {
       const repairTenant = (expense as { tenant_id?: string }).tenant_id;
       if (!repairTenant) {
@@ -272,16 +325,40 @@ serve(async (req) => {
           },
         );
       }
+
       try {
-        const { postDocument } = await import("../_shared/posting.ts");
-        const journalId = await postDocument(supabaseAdmin, {
-          event: "expense.approved",
-          sourceType: "expense",
-          sourceId: expense.id,
-          tenantId: repairTenant,
-          ctx: { amount: Number(expense.amount) || 0 },
-          description: `مصروف رقم ${expense.expense_number}`,
-        });
+        const { data: journalId, error: repairError } = await supabaseAdmin.rpc(
+          "repair_expense_posting",
+          {
+            p_expense_id: expense.id,
+            p_actor: userId,
+            p_tenant_id: repairTenant,
+          },
+        );
+
+        if (repairError || !journalId) {
+          const failure = decisionFailure(repairError);
+          console.error(
+            `[approve-expense] [${correlationId}] repair refused: ${repairError?.message ?? "no journal"}`,
+          );
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: failure.error,
+              code: failure.code,
+              details: { db_code: repairError?.code ?? null },
+            }),
+            {
+              status: failure.status,
+              headers: {
+                ...corsHeaders,
+                "Content-Type": "application/json",
+                "x-correlation-id": correlationId,
+              },
+            },
+          );
+        }
+
         console.log(
           `[approve-expense] Repaired posting for expense ${expense.id}: journal ${journalId}`,
         );
@@ -325,101 +402,54 @@ serve(async (req) => {
       }
     }
 
-    // 3. Check current status
-    if (expense.status !== "pending") {
+    // 3. Decide — one database transaction.
+    //    public.decide_expense() checks the role, the self-decision ban (creator cannot
+    //    approve and cannot reject, admin of that company excepted), the status and the
+    //    rejection reason; then it writes the status change and the activity-log row
+    //    together. The actor it records is userId, taken from the verified token above —
+    //    never from the request body — so the audit row names the user who decided.
+    //    If the audit row cannot be written the whole call fails: the decision does not
+    //    stand without the record of who made it (AUDIT_WRITE_FAILED below).
+    console.log("[approve-expense] Recording decision...");
+    const { data: decision, error: decisionError } = await supabaseAdmin.rpc(
+      "decide_expense",
+      {
+        p_expense_id: approvalData.expense_id,
+        p_action: approvalData.action,
+        p_actor: userId,
+        p_tenant_id: tenantId,
+        p_reason: approvalData.rejection_reason ?? null,
+      },
+    );
+
+    if (decisionError) {
+      const failure = decisionFailure(decisionError);
+      console.error(
+        `[approve-expense] [${correlationId}] decision refused: ${decisionError.code ?? "?"} ${decisionError.message ?? ""}`,
+      );
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Cannot ${approvalData.action} expense with status: ${expense.status}`,
-          code: "INVALID_STATUS",
-          details: { current_status: expense.status },
+          error: failure.error,
+          code: failure.code,
+          details: { db_code: decisionError.code ?? null },
         }),
         {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: failure.status,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json",
+            "x-correlation-id": correlationId,
+          },
         },
       );
     }
 
-    // 4. Check user is not approving their own expense (unless admin)
-    if (!isAdmin && expense.created_by === userId) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Cannot approve your own expense",
-          code: "SELF_APPROVAL",
-        }),
-        {
-          status: 403,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    // 5. Update expense status
-    console.log("[approve-expense] Updating expense status...");
-    const updateData: Record<string, unknown> = {
-      status: approvalData.action === "approve" ? "approved" : "rejected",
-      approved_by: userId,
-    };
-
-    if (approvalData.action === "reject") {
-      updateData.rejection_reason = approvalData.rejection_reason;
-    }
-
-    const { error: updateError } = await supabaseAdmin
-      .from("expenses")
-      .update(updateData)
-      .eq("id", approvalData.expense_id);
-
-    if (updateError) {
-      console.error("[approve-expense] Update error:", updateError);
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Failed to update expense",
-          code: "UPDATE_FAILED",
-        }),
-        {
-          status: 500,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    // 6. If approved, update cash register balance (if register_id exists)
-    if (approvalData.action === "approve" && expense.register_id) {
-      console.log("[approve-expense] Updating cash register balance...");
-      const { data: register } = await supabaseAdmin
-        .from("cash_registers")
-        .select("current_balance")
-        .eq("id", expense.register_id)
-        .eq("tenant_id", tenantId)
-        .single();
-
-      if (register) {
-        const newBalance = (register.current_balance || 0) - expense.amount;
-        await supabaseAdmin
-          .from("cash_registers")
-          .update({ current_balance: newBalance })
-          .eq("id", expense.register_id)
-          .eq("tenant_id", tenantId);
-
-        // Create cash transaction record
-        await supabaseAdmin.from("cash_transactions").insert({
-          tenant_id: tenantId,
-          register_id: expense.register_id,
-          transaction_type: "withdrawal",
-          amount: -expense.amount,
-          balance_after: newBalance,
-          reference_type: "expense",
-          reference_id: expense.id,
-          description: `مصروف: ${expense.description || expense.expense_number}`,
-          created_by: userId,
-          transaction_number: `TXN-${Date.now()}`,
-        });
-      }
-    }
+    // The cash movement is not written here: public.sync_expense_cash_movement() (trigger
+    // on expenses, AFTER UPDATE OF status) writes it inside the same transaction, with
+    // created_by = the actor decide_expense() recorded. The hand-written register update
+    // and 'withdrawal' insert that used to sit here contradicted that trigger, failed
+    // silently, and produced an audit row with no actor.
 
     // 6.5 Auto-post to GL on approval (idempotent at DB level).
     if (approvalData.action === "approve") {
@@ -467,6 +497,7 @@ serve(async (req) => {
     }
 
     console.log("[approve-expense] Expense processed successfully");
+    const decided = decision as { status?: string; actor?: string } | null;
     const result: ApprovalResult = {
       success: true,
       message:
@@ -476,7 +507,11 @@ serve(async (req) => {
       details: {
         expense_number: expense.expense_number,
         amount: expense.amount,
-        new_status: approvalData.action === "approve" ? "approved" : "rejected",
+        new_status:
+          decided?.status ??
+          (approvalData.action === "approve" ? "approved" : "rejected"),
+        // The actor the audit row carries. Same value decide_expense() was given.
+        decided_by: decided?.actor ?? userId,
       },
     };
 
@@ -484,7 +519,6 @@ serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
-    console.error("[approve-expense] Unexpected error:", error);
     console.error("[approve-expense] Unexpected error:", error);
     return new Response(
       JSON.stringify({

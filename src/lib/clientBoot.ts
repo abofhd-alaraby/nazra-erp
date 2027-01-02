@@ -27,7 +27,6 @@ function assertSupabaseEnv(): void {
   if (!key || typeof key !== "string" || key.trim() === "")
     missing.push("VITE_SUPABASE_PUBLISHABLE_KEY");
   if (missing.length > 0) {
-    // eslint-disable-next-line no-console
     console.error(
       `[boot] Missing required environment variables: ${missing.join(", ")}. ` +
         `Reconnect Lovable Cloud or restore the .env file before continuing.`,
@@ -108,26 +107,22 @@ export function runClientBoot(): void {
   try {
     installGlobalErrorHandlers();
   } catch (err) {
-    // eslint-disable-next-line no-console
     console.warn("[boot] installGlobalErrorHandlers failed", err);
   }
   try {
     initSentry();
   } catch (err) {
-    // eslint-disable-next-line no-console
     console.warn("[boot] initSentry failed", err);
   }
   cleanupGhostServiceWorkers();
   try {
     initializeTheme();
   } catch (err) {
-    // eslint-disable-next-line no-console
     console.warn("[boot] initializeTheme failed", err);
   }
   try {
     measureWebVitals();
   } catch (err) {
-    // eslint-disable-next-line no-console
     console.warn("[boot] measureWebVitals failed", err);
   }
   try {

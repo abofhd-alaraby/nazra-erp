@@ -117,7 +117,7 @@ export async function loadArabicFont(
 
   for (const url of config.urls) {
     try {
-      import.meta.env.DEV &&
+      if (import.meta.env.DEV)
         console.log(`[Font] Trying to load "${config.name}" from: ${url}`);
       const response = await fetch(url);
       if (!response.ok) {
@@ -162,7 +162,7 @@ export async function loadArabicFont(
       }
       const base64 = btoa(binary);
 
-      import.meta.env.DEV &&
+      if (import.meta.env.DEV)
         console.log(
           `[Font] ✅ "${config.name}" loaded successfully (${Math.round(arrayBuffer.byteLength / 1024)}KB)`,
         );
@@ -416,12 +416,18 @@ function reshapeArabicSegment(text: string): string {
 export function sanitizeBidiText(text: string): string {
   if (!text) return text;
   // Remove all Unicode Bidi control characters
-  return text
-    .replace(
-      /[\u200E\u200F\u061C\u200B\u200C\u200D\uFEFF\u202A-\u202E\u2066-\u2069]/g,
-      "",
-    )
-    .replace(/\s{2,}/g, " "); // collapse multiple spaces
+  return (
+    text
+      // The class is the set of bidi marks and joiners that Arabic shaping has to be
+      // free of: U+200C/U+200D are joiners, so the class is flagged as misleading, but
+      // matching them one by one is the whole point of the strip.
+      .replace(
+        // eslint-disable-next-line no-misleading-character-class -- the joiners are what is being removed
+        /[\u200E\u200F\u061C\u200B\u200C\u200D\uFEFF\u202A-\u202E\u2066-\u2069]/g,
+        "",
+      )
+      .replace(/\s{2,}/g, " ")
+  ); // collapse multiple spaces
 }
 
 // Direction types for Bidi algorithm

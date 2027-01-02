@@ -67,7 +67,8 @@ try {
 const problems = [];
 const perFile = new Map();
 for (const list of Object.values(report.findings)) {
-  for (const f of list) perFile.set(f.file, (perFile.get(f.file) ?? 0) + f.count);
+  for (const f of list)
+    perFile.set(f.file, (perFile.get(f.file) ?? 0) + f.count);
 }
 const total = [...perFile.values()].reduce((a, b) => a + b, 0);
 
@@ -88,7 +89,9 @@ for (const entry of scope.exempt ?? []) {
     continue;
   }
   if (!perFile.has(entry.file)) {
-    problems.push(`exempt entry for a file not in the inventory: ${entry.file}`);
+    problems.push(
+      `exempt entry for a file not in the inventory: ${entry.file}`,
+    );
     continue;
   }
   exempt.add(entry.file);
@@ -121,13 +124,17 @@ for (const [file, count] of perFile) {
 
 for (const s of separate) {
   const verdict = s.count <= s.budget ? "ok" : "OVER";
-  console.log(`${PREFIX} ${s.label}: findings=${s.count} budget=${s.budget} ${verdict}`);
+  console.log(
+    `${PREFIX} ${s.label}: findings=${s.count} budget=${s.budget} ${verdict}`,
+  );
   if (s.count > s.budget) {
     problems.push(`${s.label} is ${s.count - s.budget} over its own budget`);
   }
 }
 
-const target = scope.target ? ` target=${scope.target} by ${scope.targetBy}` : "";
+const target = scope.target
+  ? ` target=${scope.target} by ${scope.targetBy}`
+  : "";
 console.log(
   `${PREFIX} findings=${main} budget=${scope.budget}${target} (inventory total ${total}, exempt ${[...exempt].length} file(s))`,
 );

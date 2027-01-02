@@ -61,12 +61,10 @@ describe("coaRepository", () => {
     const updateMock = vi.fn().mockReturnThis();
     const eqMock = vi.fn().mockReturnThis();
     const selectMock = vi.fn().mockReturnThis();
-    const singleMock = vi
-      .fn()
-      .mockResolvedValue({
-        data: { id: "abc", current_balance: 0 },
-        error: null,
-      });
+    const singleMock = vi.fn().mockResolvedValue({
+      data: { id: "abc", current_balance: 0 },
+      error: null,
+    });
 
     fromMock.mockReturnValueOnce({
       update: updateMock,
