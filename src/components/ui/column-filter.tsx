@@ -194,6 +194,11 @@ export function describeFilter(
 export interface ColumnFilterHeaderProps {
   label: string;
   className?: string;
+  /**
+   * Freeze this header at the given inline-start offset. Used by tables that
+   * scroll sideways: the column that identifies the row stays put.
+   */
+  stickyAt?: number;
   /** Sorting */
   sortKey?: string;
   sortConfig?:
@@ -243,6 +248,7 @@ export function measureColumnWidth(cell: HTMLTableCellElement): number {
 export function ColumnFilterHeader({
   label,
   className,
+  stickyAt,
   sortKey,
   sortConfig,
   onSort,
@@ -349,8 +355,21 @@ export function ColumnFilterHeader({
   return (
     <TableHead
       ref={cellRef}
-      className={cn("relative whitespace-nowrap", className)}
-      style={width ? { width, minWidth: width, maxWidth: width } : undefined}
+      className={cn(
+        "relative whitespace-nowrap",
+        stickyAt !== undefined && "sticky z-20 bg-card",
+        className,
+      )}
+      style={
+        stickyAt !== undefined
+          ? {
+              ...(width ? { width, minWidth: width, maxWidth: width } : {}),
+              insetInlineStart: stickyAt,
+            }
+          : width
+            ? { width, minWidth: width, maxWidth: width }
+            : undefined
+      }
       aria-sort={sortKey ? ariaSort : undefined}
     >
       <div className="flex items-center gap-1 overflow-hidden">

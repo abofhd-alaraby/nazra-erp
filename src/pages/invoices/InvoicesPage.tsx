@@ -360,6 +360,13 @@ const DENSITY_ICON = [
 const SELECT_COL_PX = 40;
 /** One ⋮ trigger per row; the actions themselves live in its menu. */
 const ACTIONS_COL_PX = 40;
+
+/**
+ * The invoice number freezes after the two fixed columns: with the column panel
+ * open on a narrow screen the table scrolls sideways, and the number is the one
+ * thing a reader needs to stay oriented. 40 + 40 = where it starts.
+ */
+const STICKY_IDENTITY_START_PX = SELECT_COL_PX + ACTIONS_COL_PX;
 // 160, not 220: the sum of the columns has to stay within the card, or the
 // left edge clips the last column,
 // which cut the approval column at the left edge — the defect this screen was
@@ -923,6 +930,14 @@ const InvoicesPage = () => {
                   query={list.searchQuery}
                 />
               </EntityLink>
+              {isOverdue(invoice) && (
+                // The approved v4 list asks for an overdue badge separate from the
+                // due-state column: the column says how late, this says "late" at
+                // the identity the reader is already looking at.
+                <span className="rounded-xs bg-destructive/10 px-1 py-px text-3xs font-semibold text-destructive-text whitespace-nowrap">
+                  متأخرة
+                </span>
+              )}
               {isEditedRecently(invoice.updated_at) && (
                 <span
                   aria-label="اتعدلت خلال آخر 24 ساعة"
@@ -1173,6 +1188,11 @@ const InvoicesPage = () => {
                   <ColumnFilterHeader
                     key={col.key}
                     label={col.label}
+                    stickyAt={
+                      col.key === "invoice_number"
+                        ? STICKY_IDENTITY_START_PX
+                        : undefined
+                    }
                     className={
                       previewBeforeKey === col.key ? previewClass : undefined
                     }
@@ -1236,7 +1256,8 @@ const InvoicesPage = () => {
                     }}
                   >
                     <TableCell
-                      className="relative"
+                      className="relative sticky z-20 bg-inherit"
+                      style={{ insetInlineStart: 0 }}
                       onClick={(e) => e.stopPropagation()}
                     >
                       {isOverdue(invoice) && (
@@ -1255,7 +1276,10 @@ const InvoicesPage = () => {
                         aria-label={`تحديد فاتورة ${invoice.invoice_number}`}
                       />
                     </TableCell>
-                    <TableCell className="bg-transparent">
+                    <TableCell
+                      className="sticky z-20 bg-inherit"
+                      style={{ insetInlineStart: SELECT_COL_PX }}
+                    >
                       <div
                         className="flex items-center justify-center"
                         onClick={(e) => e.stopPropagation()}
@@ -1337,12 +1361,19 @@ const InvoicesPage = () => {
                       return (
                         <TableCell
                           key={col.key}
+                          style={
+                            col.key === "invoice_number"
+                              ? { insetInlineStart: STICKY_IDENTITY_START_PX }
+                              : undefined
+                          }
                           className={cn(
                             numeric
                               ? "whitespace-nowrap tabular-nums"
                               : mergedIdentity && col.key === "invoice_number"
                                 ? "whitespace-normal align-top"
                                 : "truncate whitespace-nowrap",
+                            col.key === "invoice_number" &&
+                              "sticky z-10 bg-inherit",
                             previewBeforeKey === col.key && previewClass,
                           )}
                         >
