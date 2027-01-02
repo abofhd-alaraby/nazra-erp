@@ -126,7 +126,9 @@ describe("مسار إصلاح العضوية الافتراضية", () => {
       "future_status_v2",
     );
     const missing = describeTenantRepairError(undefined);
-    expect((missing.error?.cause as { status?: string | null }).status).toBeNull();
+    expect(
+      (missing.error?.cause as { status?: string | null }).status,
+    ).toBeNull();
     // الحالة المعروفة ما بتتحوّلش لخطأ
     expect(describeTenantRepairError("ok").retry).toBe(true);
   });
@@ -142,7 +144,9 @@ describe("مسار إصلاح العضوية الافتراضية", () => {
       ),
       "utf8",
     );
-    const fromJson = [...sql.matchAll(/'status',\s*'([a-z_]+)'/g)].map((m) => m[1]);
+    const fromJson = [...sql.matchAll(/'status',\s*'([a-z_]+)'/g)].map(
+      (m) => m[1],
+    );
     // آخر حالة بتتولد من CASE مش من حرف ثابت. (مراجعة ٢ يناير) القايمة البيضا
     // `'(repaired|ok)'` كانت بتخلي أي حالة جديدة تطلع من فرع `CASE` (زي
     // `then 'skipped'`) تفوت الاتنين: `'status',` متبوع بـ`case` مش بنص، والحالة
