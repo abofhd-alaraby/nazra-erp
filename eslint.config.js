@@ -12,10 +12,12 @@ export default tseslint.config(
       ".output",
       ".vinxi",
       ".lovable",
-      // (٢ يناير) حمولات الخادم المثبتة: مخرجات `scripts/w2d1-payload-dump.sh`
-      // (jq)، والبوابة بتقارنها **بايت ببايت** برد الخادم في كل تشغيل. تنسيقها
-      // بـprettier بيكسر المقارنة، فهي مش ملفات كود تتنسّق — زي
-      // `src/routeTree.gen.ts` اللي برّه prettier أصلًا.
+      // (٢ يناير) حمولات الخادم المثبتة: مخرجات `scripts/w2d1-payload-dump.sh` (jq)،
+      // والبوابة بتقارنها **بايت ببايت** برد الخادم في كل تشغيل (`diff -r`).
+      // **ملحوظة:** eslint أصلًا مش بيلينت `.json` (`files` هنا `**/*.{ts,tsx}`)،
+      // فالسطر ده **حزام إضافي مش هو الحماية**. الحماية الحقيقية إن المسار مستثنى في
+      // `.prettierignore` — لأن `npm run format` = `prettier --write .` هو اللي كان
+      // بيعيد تنسيقها ويكسر المقارنة.
       "src/components/dashboard/__tests__/__server-payloads__/**",
     ],
   },

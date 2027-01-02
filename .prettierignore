@@ -16,3 +16,9 @@ bun.lock
 src/**/*.css
 src/styles.css
 src/routeTree.gen.ts
+# (٢ يناير) حمولات الخادم المثبتة: مخرجات `scripts/w2d1-payload-dump.sh` (jq)،
+# والبوابة بتقارنها **بايت ببايت** برد الخادم في كل تشغيل (`diff -r` في
+# `.github/workflows/w2-d1-gate.yml`). `npm run format` = `prettier --write .`
+# كان بيعيد تنسيقها ويكسر المقارنة — فبتتستثنى هنا. الاستثناء في eslint.config.js
+# حزام إضافي، مش هو الحماية.
+src/components/dashboard/__tests__/__server-payloads__
