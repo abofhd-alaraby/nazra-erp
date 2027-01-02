@@ -162,13 +162,38 @@ begin
   ok := false;
   begin
     perform public.create_payment_posted(jsonb_build_object(
-      'invoice_id', inv, 'amount', 10, 'payment_method', 'bank',
+      'invoice_id', inv, 'amount', 10, 'payment_method', 'bank_transfer',
       'payment_date', current_date, 'cash_register_id', reg2));
   exception when others then
     if sqlerrm like 'REGISTER_TENANT_MISMATCH%' then ok := true; else raise exception 'ASSERTION FAILED: متوقع REGISTER_TENANT_MISMATCH وطلع: %', sqlerrm; end if;
   end;
   if not ok then raise exception 'ASSERTION FAILED: صندوق شركة تانية عدّى على دفعة بنكية'; end if;
   raise notice 'PASS 7: صندوق شركة تانية اترفض على دفعة بنكية';
+
+  -- ===== 7ب) سلبي: مبلغ غير رقمي ⇒ كود مفهوم مش خطأ cast خام =====
+  ok := false;
+  begin
+    perform public.create_payment_posted(jsonb_build_object(
+      'invoice_id', inv, 'amount', 'abc', 'payment_method', 'cash',
+      'payment_date', current_date, 'cash_register_id', reg));
+  exception when others then
+    if sqlerrm like 'INVALID_AMOUNT%' then ok := true;
+    else raise exception 'ASSERTION FAILED: متوقع INVALID_AMOUNT وطلع: %', sqlerrm; end if;
+  end;
+  if not ok then raise exception 'ASSERTION FAILED: مبلغ غير رقمي عدّى'; end if;
+
+  -- ===== 7ج) سلبي: طريقة دفع مش من الـenum ⇒ كود مفهوم =====
+  ok := false;
+  begin
+    perform public.create_payment_posted(jsonb_build_object(
+      'invoice_id', inv, 'amount', 10, 'payment_method', 'crypto',
+      'payment_date', current_date, 'cash_register_id', reg));
+  exception when others then
+    if sqlerrm like 'INVALID_PAYMENT_METHOD%' then ok := true;
+    else raise exception 'ASSERTION FAILED: متوقع INVALID_PAYMENT_METHOD وطلع: %', sqlerrm; end if;
+  end;
+  if not ok then raise exception 'ASSERTION FAILED: طريقة دفع غير معروفة عدّت'; end if;
+  raise notice 'PASS 7ب-7ج: التحويلات الغلط بترجّع أكواد مفهومة';
 
   -- ===== 8) الصلاحيات: الداخلية مش متاحة للمستخدمين =====
   if has_function_privilege('authenticated','public._payment_row_and_journal(uuid,uuid,numeric,text,date,text,text,uuid)','EXECUTE') then
@@ -219,7 +244,7 @@ begin
   end if;
   raise notice 'PASS 9-10: النسخة الجديدة مقصودة، وsearch_path مثبّت في التلاتة';
 
-  raise notice 'ALL PASS: 10 مجموعات';
+  raise notice 'ALL PASS: 12 مجموعة';
 end $$;
 
 rollback;

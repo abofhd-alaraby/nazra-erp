@@ -134,6 +134,8 @@ DECLARE
   v_payment_date date;
   v_due numeric(15,2);
   v_payload_customer uuid;
+  v_invoice_id uuid;
+  v_register uuid;
 BEGIN
   PERFORM set_config('app.writer', 'create_payment_posted', true);
 
@@ -159,20 +161,52 @@ BEGIN
       USING ERRCODE = 'check_violation';
   END IF;
 
-  v_amount := round(COALESCE((p_payload->>'amount')::numeric, 0), 2);
+  -- تحويلات محروسة: قيمة غلط بترجّع كود مفهوم بدل خطأ cast خام بيطلع للمستخدم
+  -- بصيغة Postgres الداخلية (invalid input syntax for type ...).
+  BEGIN
+    v_invoice_id := NULLIF(p_payload->>'invoice_id','')::uuid;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE EXCEPTION 'INVALID_INVOICE_ID: invoice_id مش معرّف صالح' USING ERRCODE = 'check_violation';
+  END;
+
+  BEGIN
+    v_amount := round(COALESCE((p_payload->>'amount')::numeric, 0), 2);
+  EXCEPTION WHEN OTHERS THEN
+    RAISE EXCEPTION 'INVALID_AMOUNT: المبلغ مش رقم صالح' USING ERRCODE = 'check_violation';
+  END;
   IF v_amount <= 0 THEN
     RAISE EXCEPTION 'INVALID_AMOUNT: مبلغ الدفعة لازم يكون أكبر من صفر' USING ERRCODE = 'check_violation';
   END IF;
 
-  v_method := COALESCE(NULLIF(p_payload->>'payment_method',''), 'cash');
-  v_payment_date := COALESCE(NULLIF(p_payload->>'payment_date','')::date, CURRENT_DATE);
-  v_payload_customer := NULLIF(p_payload->>'customer_id','')::uuid;
+  BEGIN
+    v_method := COALESCE(NULLIF(p_payload->>'payment_method',''), 'cash')::public.payment_method::text;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE EXCEPTION 'INVALID_PAYMENT_METHOD: طريقة الدفع مش من القيم المسموحة' USING ERRCODE = 'check_violation';
+  END;
+
+  BEGIN
+    v_payment_date := COALESCE(NULLIF(p_payload->>'payment_date','')::date, CURRENT_DATE);
+  EXCEPTION WHEN OTHERS THEN
+    RAISE EXCEPTION 'INVALID_PAYMENT_DATE: تاريخ الدفعة مش تاريخ صالح' USING ERRCODE = 'check_violation';
+  END;
+
+  BEGIN
+    v_payload_customer := NULLIF(p_payload->>'customer_id','')::uuid;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE EXCEPTION 'INVALID_CUSTOMER_ID: customer_id مش معرّف صالح' USING ERRCODE = 'check_violation';
+  END;
+
+  BEGIN
+    v_register := NULLIF(p_payload->>'cash_register_id','')::uuid;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE EXCEPTION 'INVALID_CASH_REGISTER_ID: cash_register_id مش معرّف صالح' USING ERRCODE = 'check_violation';
+  END;
 
   SELECT i.id, i.tenant_id, i.status, i.approval_status, i.customer_id,
          COALESCE(i.total_amount,0) AS total_amount, COALESCE(i.paid_amount,0) AS paid_amount
     INTO v_invoice
     FROM public.invoices i
-   WHERE i.id = (p_payload->>'invoice_id')::uuid
+   WHERE i.id = v_invoice_id
    FOR UPDATE;
 
   IF v_invoice.id IS NULL THEN
@@ -217,20 +251,20 @@ BEGIN
   -- وغير النقدي: لو اتبعت صندوق، لازم يكون من نفس الشركة برضه — من غير كده
   -- دفعة بنكية تقدر تشاور على صندوق شركة تانية.
   IF v_method = 'cash' THEN
-    IF NULLIF(p_payload->>'cash_register_id','') IS NULL THEN
+    IF v_register IS NULL THEN
       RAISE EXCEPTION 'REGISTER_REQUIRED: الدفعة النقدية لازم يكون لها صندوق'
         USING ERRCODE = 'check_violation';
     END IF;
-    PERFORM public._assert_cash_register(v_tenant, (p_payload->>'cash_register_id')::uuid);
-  ELSIF NULLIF(p_payload->>'cash_register_id','') IS NOT NULL THEN
-    PERFORM public._assert_cash_register(v_tenant, (p_payload->>'cash_register_id')::uuid);
+    PERFORM public._assert_cash_register(v_tenant, v_register);
+  ELSIF v_register IS NOT NULL THEN
+    PERFORM public._assert_cash_register(v_tenant, v_register);
   END IF;
 
   RETURN public._payment_row_and_journal(
     v_tenant, v_invoice.id, v_amount, v_method, v_payment_date,
     NULLIF(p_payload->>'reference_number',''),
     NULLIF(p_payload->>'notes',''),
-    NULLIF(p_payload->>'cash_register_id','')::uuid
+    v_register
   );
 END;
 $function$
