@@ -195,6 +195,52 @@ begin
   if not ok then raise exception 'ASSERTION FAILED: طريقة دفع غير معروفة عدّت'; end if;
   raise notice 'PASS 7ب-7ج: التحويلات الغلط بترجّع أكواد مفهومة';
 
+  -- ===== 7د) المعرّفات والتاريخ الغلط ⇒ كود لكل واحد =====
+  ok := false;
+  begin
+    perform public.create_payment_posted(jsonb_build_object(
+      'invoice_id', 'not-a-uuid', 'amount', 10, 'payment_method', 'cash',
+      'payment_date', current_date, 'cash_register_id', reg));
+  exception when others then
+    if sqlerrm like 'INVALID_INVOICE_ID%' then ok := true;
+    else raise exception 'ASSERTION FAILED: متوقع INVALID_INVOICE_ID وطلع: %', sqlerrm; end if;
+  end;
+  if not ok then raise exception 'ASSERTION FAILED: invoice_id غلط عدّى'; end if;
+
+  ok := false;
+  begin
+    perform public.create_payment_posted(jsonb_build_object(
+      'invoice_id', inv, 'amount', 10, 'payment_method', 'cash',
+      'payment_date', 'not-a-date', 'cash_register_id', reg));
+  exception when others then
+    if sqlerrm like 'INVALID_PAYMENT_DATE%' then ok := true;
+    else raise exception 'ASSERTION FAILED: متوقع INVALID_PAYMENT_DATE وطلع: %', sqlerrm; end if;
+  end;
+  if not ok then raise exception 'ASSERTION FAILED: تاريخ غلط عدّى'; end if;
+
+  ok := false;
+  begin
+    perform public.create_payment_posted(jsonb_build_object(
+      'invoice_id', inv, 'amount', 10, 'payment_method', 'cash',
+      'payment_date', current_date, 'cash_register_id', reg, 'customer_id', 'not-a-uuid'));
+  exception when others then
+    if sqlerrm like 'INVALID_CUSTOMER_ID%' then ok := true;
+    else raise exception 'ASSERTION FAILED: متوقع INVALID_CUSTOMER_ID وطلع: %', sqlerrm; end if;
+  end;
+  if not ok then raise exception 'ASSERTION FAILED: customer_id غلط عدّى'; end if;
+
+  ok := false;
+  begin
+    perform public.create_payment_posted(jsonb_build_object(
+      'invoice_id', inv, 'amount', 10, 'payment_method', 'cash',
+      'payment_date', current_date, 'cash_register_id', 'not-a-uuid'));
+  exception when others then
+    if sqlerrm like 'INVALID_CASH_REGISTER_ID%' then ok := true;
+    else raise exception 'ASSERTION FAILED: متوقع INVALID_CASH_REGISTER_ID وطلع: %', sqlerrm; end if;
+  end;
+  if not ok then raise exception 'ASSERTION FAILED: cash_register_id غلط عدّى'; end if;
+  raise notice 'PASS 7د: الأربعة الباقيين بيفحصوا كل واحد بكوده';
+
   -- ===== 8) الصلاحيات: الداخلية مش متاحة للمستخدمين =====
   if has_function_privilege('authenticated','public._payment_row_and_journal(uuid,uuid,numeric,text,date,text,text,uuid)','EXECUTE') then
     raise exception 'ASSERTION FAILED: authenticated يقدر ينادي _payment_row_and_journal';
@@ -242,7 +288,7 @@ begin
   if not ok then
     raise exception 'ASSERTION FAILED: search_path مش مثبّت على public,pg_temp في التلاتة';
   end if;
-  raise notice 'PASS 9-10: النسخة الجديدة مقصودة، وsearch_path مثبّت في التلاتة';
+  raise notice 'PASS 9-10 (فحص نصي على prosrc، مش سلوكي): النسخة الجديدة مقصودة، وsearch_path مثبّت في التلاتة';
 
   raise notice 'ALL PASS: 12 مجموعة';
 end $$;

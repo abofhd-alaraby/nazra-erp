@@ -165,13 +165,13 @@ BEGIN
   -- بصيغة Postgres الداخلية (invalid input syntax for type ...).
   BEGIN
     v_invoice_id := NULLIF(p_payload->>'invoice_id','')::uuid;
-  EXCEPTION WHEN OTHERS THEN
+  EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range OR invalid_datetime_format THEN
     RAISE EXCEPTION 'INVALID_INVOICE_ID: invoice_id مش معرّف صالح' USING ERRCODE = 'check_violation';
   END;
 
   BEGIN
     v_amount := round(COALESCE((p_payload->>'amount')::numeric, 0), 2);
-  EXCEPTION WHEN OTHERS THEN
+  EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range OR invalid_datetime_format THEN
     RAISE EXCEPTION 'INVALID_AMOUNT: المبلغ مش رقم صالح' USING ERRCODE = 'check_violation';
   END;
   IF v_amount <= 0 THEN
@@ -180,25 +180,25 @@ BEGIN
 
   BEGIN
     v_method := COALESCE(NULLIF(p_payload->>'payment_method',''), 'cash')::public.payment_method::text;
-  EXCEPTION WHEN OTHERS THEN
+  EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range OR invalid_datetime_format THEN
     RAISE EXCEPTION 'INVALID_PAYMENT_METHOD: طريقة الدفع مش من القيم المسموحة' USING ERRCODE = 'check_violation';
   END;
 
   BEGIN
     v_payment_date := COALESCE(NULLIF(p_payload->>'payment_date','')::date, CURRENT_DATE);
-  EXCEPTION WHEN OTHERS THEN
+  EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range OR invalid_datetime_format THEN
     RAISE EXCEPTION 'INVALID_PAYMENT_DATE: تاريخ الدفعة مش تاريخ صالح' USING ERRCODE = 'check_violation';
   END;
 
   BEGIN
     v_payload_customer := NULLIF(p_payload->>'customer_id','')::uuid;
-  EXCEPTION WHEN OTHERS THEN
+  EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range OR invalid_datetime_format THEN
     RAISE EXCEPTION 'INVALID_CUSTOMER_ID: customer_id مش معرّف صالح' USING ERRCODE = 'check_violation';
   END;
 
   BEGIN
     v_register := NULLIF(p_payload->>'cash_register_id','')::uuid;
-  EXCEPTION WHEN OTHERS THEN
+  EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range OR invalid_datetime_format THEN
     RAISE EXCEPTION 'INVALID_CASH_REGISTER_ID: cash_register_id مش معرّف صالح' USING ERRCODE = 'check_violation';
   END;
 
