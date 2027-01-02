@@ -2,7 +2,9 @@
 -- repair_metrics() موجودة على القاعدة المنشورة وغايبة عن المستودع.
 -- دالة قراءة فقط (SQL · STABLE · security invoker) بترجّع ٩ مقاييس لكل مستأجر،
 -- وسطحها RPC على PostgREST لأن authenticated عنده EXECUTE عليها.
--- النص منسوخ من pg_get_functiondef على المنشورة كما هو.
+-- النص منسوخ من pg_get_functiondef على المنشورة، مع إضافة واحدة: فلتر صريح على الشركة الحالية
+-- في آخر الدالة. الحماية كانت كلها من RLS، ولو الدالة اتحوّلت SECURITY DEFINER يوم ما التسريب بيرجع
+-- بصفر تعديل في المنطق. الفلتر بيسيب service_role زي ما هو (get_current_tenant() بترجّع null بلا هوية).
 -- مفيش منادي ليها لا في كود المستودع ولا في أي دالة تانية على المنشورة — القياس وقت الحاجة بس.
 
 CREATE OR REPLACE FUNCTION public.repair_metrics()
@@ -10,6 +12,7 @@ CREATE OR REPLACE FUNCTION public.repair_metrics()
  LANGUAGE sql
  STABLE
 AS $function$
+  select * from (
   with cash as (
     select a.tenant_id, sum(coalesce(e.debit_amount,0) - coalesce(e.credit_amount,0)) v
     from chart_of_accounts a left join journal_entries e on e.account_id = a.id
@@ -42,7 +45,10 @@ AS $function$
   union all select 'net_profit', r.tenant_id, round(coalesce(r.v,0) - coalesce(x.v,0),2) from rev r full join exp x using (tenant_id)
   union all select 'cash_book_net', s.tenant_id, round(s.v,2) from csh s
   union all select 'trial_debit', t.tenant_id, round(t.d,2) from tb t
-  union all select 'trial_credit', t.tenant_id, round(t.c,2) from tb t;
+  union all select 'trial_credit', t.tenant_id, round(t.c,2) from tb t
+  ) m
+  where public.get_current_tenant() is null
+     or m.tenant_id = public.get_current_tenant();
 $function$
 
 ;

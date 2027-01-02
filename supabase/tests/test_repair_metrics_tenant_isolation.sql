@@ -1,9 +1,9 @@
 -- test_repair_metrics_tenant_isolation.sql
--- هل repair_metrics() بتسرّب صفوف شركة لشركة تانية؟ بتتنفّذ بجلسة authenticated حقيقية،
--- مش بصلاحية postgres، لأن الحماية كلها RLS على chart_of_accounts وjournal_entries.
--- المتوقع: مستخدم أدمن في شركة أ بس يشوف tenant_id واحد (أ) · والمستخدم بلا دور يشوف صفر صفوف.
+-- هل repair_metrics() بتسرّب صفوف شركة لشركة تانية؟ بجلسة authenticated حقيقية، مش postgres.
+-- تلات حالات: (١) النص كما هو · (٢) الدالة محوّلة SECURITY DEFINER جوّه المعاملة — الفلتر لازم يمسك
+-- برضه، وده اللي بيثبت إن الحماية مش معتمدة على RLS لوحدها · (٣) service_role بلا هوية.
+-- المتوقع: أدمن أ يشوف شركة أ بس (١ مستأجر) في الحالتين الأولى والتانية · service_role يشوف الكل.
 -- ملاحظة: على بناء محلي ممكن تحتاج grant usage on schema auth to authenticated قبل التشغيل.
--- التشغيل: psql -d <db> -f supabase/tests/test_repair_metrics_tenant_isolation.sql
 begin;
 select set_config('request.headers','{}',true), set_config('request.jwt.claims','{"role":"authenticated"}',true);
 do $$
@@ -40,12 +40,26 @@ begin
 end $$;
 
 grant usage on schema auth to authenticated;
-grant execute on function auth.uid() to authenticated;
 set local role authenticated;
-select auth.uid() as who,
-       (select count(distinct tenant_id) from public.repair_metrics()) as tenants_seen,
-       (select count(*) from public.repair_metrics()) as rows_seen,
-       (select string_agg(distinct tenant_id::text, ',') from public.repair_metrics()) as tenant_ids,
-       (select string_agg(tenant_id::text||'='||value, ' · ') from public.repair_metrics() where metric='gl_cash') as gl_cash;
+select 'invoker/أدمن أ' as حالة,
+       (select count(distinct tenant_id) from public.repair_metrics()) as مستأجرين,
+       (select count(*) from public.repair_metrics()) as صفوف;
+reset role;
+
+-- الاختبار الحاسم: نحوّلها SECURITY DEFINER جوّه المعاملة. بالنص المنشورة (بلا فلتر) كانت هتسرّب شركة ب.
+alter function public.repair_metrics() security definer;
+set local role authenticated;
+select 'secdef/أدمن أ' as حالة,
+       (select count(distinct tenant_id) from public.repair_metrics()) as مستأجرين,
+       (select count(*) from public.repair_metrics()) as صفوف;
+reset role;
+
+-- مسار الخدمة: بلا هوية، get_current_tenant() بترجّع null، فالمفروض يشوف الشركتين
+select set_config('request.jwt.claims','{"role":"service_role"}',true);
+select set_config('request.jwt.claim.sub','',true);
+set local role service_role;
+select 'service_role' as حالة,
+       (select count(distinct tenant_id) from public.repair_metrics()) as مستأجرين,
+       (select count(*) from public.repair_metrics()) as صفوف;
 reset role;
 rollback;
