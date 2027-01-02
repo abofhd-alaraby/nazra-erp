@@ -16,7 +16,6 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 2
 SCAFFOLD="${W2D1_SCAFFOLD:-/tmp/harness/supabase_scaffold.sql}"
-[ -f "$SCAFFOLD" ] || { echo "::error::W2-D1 guard: ملف السكافولد مش موجود: $SCAFFOLD"; exit 2; }
 
 FAILS=0
 TOKEN="guard$(date +%s)$$"
@@ -34,6 +33,7 @@ if [ -n "${W2D1_GUARD_DB:-}" ]; then
   fi
   echo "MODE=attached-db"
 else
+  [ -f "$SCAFFOLD" ] || { echo "::error::W2-D1 guard: ملف السكافولد مش موجود: $SCAFFOLD"; exit 2; }
   psql -q -c "create database \"$DBNAME\"" || { echo "::error::W2-D1 guard: مش قادر أعمل القاعدة"; exit 2; }
   trap 'psql -q -c "drop database if exists \"'"$DBNAME"'\"" >/dev/null 2>&1' EXIT
 fi
