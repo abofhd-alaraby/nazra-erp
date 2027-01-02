@@ -1,4 +1,4 @@
--- 20270102160000_audit_redaction.sql
+-- 20270102170000_audit_redaction.sql
 -- تقنيع الأسرار قبل ما تتكتب في جدولَي التدقيق. تلات كائنات على المنشورة وغايبة عن المستودع:
 --   audit_trail_redact    BEFORE INSERT ON audit_trail  → audit_redact_row(before_value/after_value)
 --   activity_logs_redact  BEFORE INSERT ON activity_logs → activity_logs_redact_row(new_values/old_values)

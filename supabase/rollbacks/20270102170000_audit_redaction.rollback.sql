@@ -1,4 +1,4 @@
--- rollback: 20270102160000_audit_redaction
+-- rollback: 20270102170000_audit_redaction
 drop trigger if exists activity_logs_redact on public.activity_logs;
 drop trigger if exists audit_trail_redact on public.audit_trail;
 
