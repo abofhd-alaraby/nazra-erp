@@ -273,7 +273,7 @@
     "palette": 3
   },
   "src/pages/admin/UserPermissionsPage.tsx": {
-    "textpx": 28,
+    "textpx": 24,
     "palette": 19
   },
   "src/pages/admin/UsersPage.tsx": {
@@ -288,9 +288,6 @@
   },
   "src/pages/credit-notes/CreditNoteDetailsPage.tsx": {
     "textpx": 2
-  },
-  "src/pages/dev/DesignSystemPage.tsx": {
-    "textpx": 6
   },
   "src/pages/dev/PdfJobsPage.tsx": {
     "textpx": 1
